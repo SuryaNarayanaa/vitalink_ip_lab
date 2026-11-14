@@ -7,15 +7,18 @@ import 'package:frontend/core/query/patient_query_keys.dart';
 import 'package:frontend/core/widgets/common/file_preview_modal.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:intl/intl.dart';
+import 'package:frontend/features/patient/data/patient_repository.dart';
 import 'package:file_picker/file_picker.dart';
 
 class PatientUpdateINRPage extends StatefulWidget {
+  final PatientRepository? repository;
   final bool embedInShell;
   final ValueChanged<int>? onTabChanged;
 
   const PatientUpdateINRPage({
     super.key,
     this.embedInShell = false,
+    this.repository,
     this.onTabChanged,
   });
 
@@ -95,12 +98,13 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     return UseMutation<void, Map<String, dynamic>>(
       options: MutationOptions<void, Map<String, dynamic>>(
         mutationFn: (variables) =>
-            AppDependencies.patientRepository.submitINRReport(
-              inrValue: variables['inr_value'],
-              testDate: variables['test_date'],
-              fileBytes: variables['file_bytes'],
-              fileName: variables['file_name'],
-            ),
+            (widget.repository ?? AppDependencies.patientRepository)
+                .submitINRReport(
+                  inrValue: variables['inr_value'],
+                  testDate: variables['test_date'],
+                  fileBytes: variables['file_bytes'],
+                  fileName: variables['file_name'],
+                ),
         onSuccess: (data, variables) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -116,13 +120,15 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
           queryClient.invalidateQueries(PatientQueryKeys.recordsFull());
           queryClient.invalidateQueries(PatientQueryKeys.profileFull());
 
-          if (widget.embedInShell) {
-            widget.onTabChanged?.call(3);
-          } else {
-            Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRoutes.patientHealthReports);
-          }
+          queryClient.invalidateQueries(PatientQueryKeys.inrHistory());
+          setState(() {
+            _inrValueController.clear();
+            _selectedFile = null;
+            _selectedDate = DateTime.now();
+            _testDateController.text = DateFormat(
+              'dd-MM-yyyy',
+            ).format(_selectedDate);
+          });
         },
         onError: (error, variables) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -364,8 +370,8 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     return UseQuery<List<Map<String, dynamic>>>(
       options: QueryOptions(
         queryKey: PatientQueryKeys.inrHistory(),
-        queryFn: () =>
-            AppDependencies.patientRepository.getINRHistory(includeUrls: true),
+        queryFn: () => (widget.repository ?? AppDependencies.patientRepository)
+            .getINRHistory(includeUrls: true),
       ),
       builder: (context, query) {
         if (query.isLoading) {

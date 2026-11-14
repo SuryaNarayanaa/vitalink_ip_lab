@@ -124,7 +124,11 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                     maxX: span,
                     minY: 0,
                     maxY: math
-                        .max(5, points.map((p) => p.value).reduce(math.max) + 1)
+                        .max(
+                          5,
+                          (points.map((p) => p.value).reduce(math.max) + 1)
+                              .ceil(),
+                        )
                         .toDouble(),
                     gridData: FlGridData(show: true, drawVerticalLine: false),
                     borderData: FlBorderData(show: false),
@@ -139,6 +143,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                         sideTitles: SideTitles(
                           showTitles: true,
                           reservedSize: 34,
+                          interval: 1,
                           getTitlesWidget: (value, meta) => Text(
                             value.toStringAsFixed(1),
                             style: const TextStyle(fontSize: 10),

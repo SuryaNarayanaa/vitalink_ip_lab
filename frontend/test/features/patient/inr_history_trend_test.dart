@@ -52,6 +52,18 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('fractional maximum does not crowd the adjacent Y-axis title', (
+    tester,
+  ) async {
+    await mount(tester, [
+      {'date': '12-11-2026', 'inr': 5.2},
+    ]);
+    expect(find.text('6.2'), findsNothing);
+    final top = tester.getRect(find.text('7.0'));
+    final next = tester.getRect(find.text('6.0'));
+    expect(top.bottom, lessThan(next.top));
+    expect(tester.takeException(), isNull);
+  });
   for (final width in [390.0, 768.0, 1440.0]) {
     testWidgets(
       'six-month and yearly dropdown include correct boundaries at $width',

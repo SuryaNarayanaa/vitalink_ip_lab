@@ -26,9 +26,7 @@ class PatientRepository {
   }) async {
     await _apiClient.put(
       '$_patientBasePath/profile',
-      data: <String, dynamic>{
-        'demographics': demographics,
-      },
+      data: <String, dynamic>{'demographics': demographics},
     );
   }
 
@@ -43,7 +41,8 @@ class PatientRepository {
       throw Exception('Profile data is incomplete');
     }
 
-    final profile = _asStringKeyMap(patient['profile_id']) ?? <String, dynamic>{};
+    final profile =
+        _asStringKeyMap(patient['profile_id']) ?? <String, dynamic>{};
     final demographics =
         _asStringKeyMap(profile['demographics']) ?? <String, dynamic>{};
     final medicalConfig =
@@ -88,16 +87,18 @@ class PatientRepository {
       'kinPhone': nextOfKin['phone'] ?? 'N/A',
       'instructions': medicalConfig['instructions'] ?? [],
       'weeklyDosage': profile['weekly_dosage'] ?? {},
+      'targetINRMin': targetInr['min'],
+      'targetINRMax': targetInr['max'],
       'healthLogs': healthLogs,
       // Flatten latest log per type for home / monitoring cards.
       'sideEffects':
           healthLogDescription(healthLogs, 'SIDE_EFFECT') ?? 'None Reported',
       'lifestyleChanges':
-          healthLogDescription(healthLogs, 'LIFESTYLE') ?? 'Stable',
+          healthLogDescription(healthLogs, 'LIFESTYLE') ?? 'Not recorded',
       'otherMedication':
-          healthLogDescription(healthLogs, 'OTHER_MEDS') ?? 'None',
+          healthLogDescription(healthLogs, 'OTHER_MEDS') ?? 'Not recorded',
       'prolongedIllness':
-          healthLogDescription(healthLogs, 'ILLNESS') ?? 'None',
+          healthLogDescription(healthLogs, 'ILLNESS') ?? 'Not recorded',
       'medicalHistory': profile['medical_history'] ?? [],
       'doctorUpdatesUnreadCount': doctorUpdates?['unread_count'] ?? 0,
       'latestDoctorUpdate': doctorUpdates?['latest'],
@@ -150,8 +151,9 @@ class PatientRepository {
     final recent = response['recent_missed_doses'];
     final missed = response['missed_doses'];
     return {
-      'recent_missed_doses':
-          recent is List ? recent.cast<String>() : <String>[],
+      'recent_missed_doses': recent is List
+          ? recent.cast<String>()
+          : <String>[],
       'missed_doses': missed is List ? missed.cast<String>() : <String>[],
     };
   }
@@ -165,10 +167,7 @@ class PatientRepository {
     if (fileBytes == null || fileName == null) {
       await _apiClient.post(
         '$_patientBasePath/reports',
-        data: {
-          'inr_value': inrValue,
-          'test_date': testDate,
-        },
+        data: {'inr_value': inrValue, 'test_date': testDate},
       );
       _invalidateReportFetch();
       return;
@@ -181,10 +180,7 @@ class PatientRepository {
     });
 
     // Route through ApiClient so 401 → refresh → retry applies like other patient APIs.
-    await _apiClient.post(
-      '$_patientBasePath/reports',
-      data: formData,
-    );
+    await _apiClient.post('$_patientBasePath/reports', data: formData);
     _invalidateReportFetch();
   }
 
@@ -194,23 +190,14 @@ class PatientRepository {
   }) async {
     await _apiClient.post(
       '$_patientBasePath/health-logs',
-      data: {
-        'type': type,
-        'description': description,
-      },
+      data: {'type': type, 'description': description},
     );
   }
 
-  Future<void> markDoseAsTaken({
-    required String date,
-    required double dose,
-  }) async {
+  Future<void> markDoseAsTaken({required String date, double? dose}) async {
     await _apiClient.post(
       '$_patientBasePath/dosage',
-      data: {
-        'date': date,
-        'dose': dose,
-      },
+      data: {'date': date, if (dose != null) 'dose': dose},
     );
   }
 
@@ -257,7 +244,9 @@ class PatientRepository {
   ///
   /// [includeUrls] requests server-side S3 presigns for each report file. Keep
   /// false for charts/home; set true only when the UI will open attachments.
-  Future<Map<String, dynamic>> getReportBundle({bool includeUrls = false}) async {
+  Future<Map<String, dynamic>> getReportBundle({
+    bool includeUrls = false,
+  }) async {
     final report = await _fetchReport(includeUrls: includeUrls);
     return {
       'history': _parseINRHistory(report),
@@ -411,13 +400,13 @@ class PatientRepository {
     final min = rawMin is num
         ? rawMin.toDouble()
         : rawMin is String
-            ? double.tryParse(rawMin)
-            : null;
+        ? double.tryParse(rawMin)
+        : null;
     final max = rawMax is num
         ? rawMax.toDouble()
         : rawMax is String
-            ? double.tryParse(rawMax)
-            : null;
+        ? double.tryParse(rawMax)
+        : null;
     if (min != null &&
         max != null &&
         min.isFinite &&
@@ -443,7 +432,8 @@ class PatientRepository {
         'dosage': '${weeklyDosage['monday'] ?? 5}mg',
         'frequency': 'As per schedule',
         'startDate': formatDate(medicalConfig['therapy_start_date']),
-        'instructions': (medicalConfig['instructions'] as List?)?.join(', ') ??
+        'instructions':
+            (medicalConfig['instructions'] as List?)?.join(', ') ??
             'Follow doctor instructions',
       });
     }
@@ -514,10 +504,7 @@ class PatientRepository {
   }) async {
     final response = await _apiClient.get(
       '$_patientBasePath/doctor-updates',
-      queryParameters: {
-        'unread_only': unreadOnly.toString(),
-        'limit': limit,
-      },
+      queryParameters: {'unread_only': unreadOnly.toString(), 'limit': limit},
     );
 
     final updates = response['updates'] as List? ?? const [];
@@ -535,8 +522,9 @@ class PatientRepository {
   }
 
   Future<Map<String, dynamic>> getDoctorUpdatesSummary() async {
-    final response =
-        await _apiClient.get('$_patientBasePath/doctor-updates/summary');
+    final response = await _apiClient.get(
+      '$_patientBasePath/doctor-updates/summary',
+    );
     return {
       'unread_count': (response['unread_count'] as num?)?.toInt() ?? 0,
       'latest': response['latest'],
@@ -560,8 +548,9 @@ class PatientRepository {
     final data = raw['data'] is Map<String, dynamic>
         ? raw['data'] as Map<String, dynamic>
         : <String, dynamic>{};
-    final notifications =
-        (data['notifications'] as List? ?? const []).map((item) {
+    final notifications = (data['notifications'] as List? ?? const []).map((
+      item,
+    ) {
       final row = item as Map<String, dynamic>;
       return {
         'id': row['_id']?.toString() ?? '',
@@ -582,8 +571,9 @@ class PatientRepository {
   }
 
   Future<int> getNotificationsUnreadCount() async {
-    final data =
-        await _apiClient.get(AppStrings.patientNotificationsUnreadPath);
+    final data = await _apiClient.get(
+      AppStrings.patientNotificationsUnreadPath,
+    );
     return (data['unread_count'] as num?)?.toInt() ?? 0;
   }
 

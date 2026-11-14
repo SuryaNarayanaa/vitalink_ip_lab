@@ -25,6 +25,8 @@ final fixtureHistory = <String, dynamic>{
 class FixturePatientRepository extends PatientRepository {
   FixturePatientRepository() : super(apiClient: ApiClient());
   @override
+  Future<int> getNotificationsUnreadCount() async => 2;
+  @override
   Future<Map<String, dynamic>> getMissedDoses() async => {
     'recent_missed_doses': ['12-11-2026'],
     'missed_doses': ['02-02-2026', '03-02-2026'],

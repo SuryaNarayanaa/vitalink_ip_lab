@@ -1,5 +1,6 @@
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:frontend/features/patient/data/patient_repository.dart';
 import 'package:frontend/core/widgets/index.dart';
 import 'package:frontend/app/routers.dart';
@@ -46,10 +47,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
           options: MutationOptions<void, Map<String, dynamic>>(
             mutationFn: (variables) =>
                 (widget.repository ?? AppDependencies.patientRepository)
-                    .markDoseAsTaken(
-                      date: variables['date'],
-                      dose: variables['dose'],
-                    ),
+                    .markDoseAsTaken(date: variables['date']),
             onSuccess: (data, variables) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -84,7 +82,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                   onRetry: () => query.refetch(),
                 ),
               );
-            } else if (query.isLoading || !query.hasData) {
+            } else if (!query.hasData) {
               body = KeyedSubtree(
                 key: const ValueKey('patient-dosage-loading'),
                 child: PageSkeleton(
@@ -98,7 +96,12 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
               body = KeyedSubtree(
                 key: const ValueKey('patient-dosage-ready'),
                 child: RefreshIndicator(
-                  onRefresh: () async => query.refetch(),
+                  onRefresh: () async {
+                    QueryClientProvider.of(context).invalidateQueries(
+                      PatientQueryKeys.dosageCalendar(3),
+                    );
+                    await query.refetch();
+                  },
                   child: SingleChildScrollView(
                     padding: PortalLayout.pagePadding(
                       embedInShell: widget.embedInShell,
@@ -162,6 +165,15 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                             ),
                           ),
                           PortalLayout.sectionSpacerTight,
+                          _TodayDoseSection(
+                            repository:
+                                widget.repository ??
+                                AppDependencies.patientRepository,
+                            recording: mutation.isLoading,
+                            onRecord: (date) =>
+                                _showMarkAsTakenDialog(date, mutation),
+                          ),
+                          PortalLayout.sectionSpacerTight,
                           DosageSection(
                             title: AppCopy.text('text.missed_doses_22386d06'),
                             subtitle: AppCopy.text(
@@ -185,39 +197,24 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                                   ),
                                 )
                               else
-                                LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final isCompact =
-                                        constraints.maxWidth < 360;
-                                    return GridView.builder(
-                                      shrinkWrap: true,
-                                      physics:
-                                          const NeverScrollableScrollPhysics(),
-                                      gridDelegate:
-                                          SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: isCompact ? 2 : 3,
-                                            crossAxisSpacing:
-                                                PortalLayout.itemGap,
-                                            mainAxisSpacing:
-                                                PortalLayout.itemGap,
-                                            childAspectRatio: isCompact
-                                                ? 2.8
-                                                : 2.5,
-                                          ),
-                                      itemCount: recentDoses.length,
-                                      itemBuilder: (context, index) {
-                                        final date =
-                                            recentDoses[index] as String;
-                                        return DosageDateCard(
-                                          date: date,
+                                Wrap(
+                                  spacing: PortalLayout.itemGap,
+                                  runSpacing: PortalLayout.itemGap,
+                                  children: [
+                                    for (final value in recentDoses)
+                                      SizedBox(
+                                        width: 180,
+                                        height: 64,
+                                        child: DosageDateCard(
+                                          date: value as String,
+                                          isClickable: !mutation.isLoading,
                                           onTap: () => _showMarkAsTakenDialog(
-                                            date,
+                                            value,
                                             mutation,
                                           ),
-                                        );
-                                      },
-                                    );
-                                  },
+                                        ),
+                                      ),
+                                  ],
                                 ),
                             ],
                           ),
@@ -371,10 +368,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                       ? null
                       : () {
                           Navigator.pop(context);
-                          mutation.mutate({
-                            'date': date,
-                            'dose': 5.0, // Default dose value
-                          });
+                          mutation.mutate({'date': date});
                         },
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -436,4 +430,97 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
         break;
     }
   }
+}
+
+/// Uses the server's clinical date and recording state, never the device clock.
+class _TodayDoseSection extends StatelessWidget {
+  const _TodayDoseSection({
+    required this.repository,
+    required this.recording,
+    required this.onRecord,
+  });
+  final PatientRepository repository;
+  final bool recording;
+  final ValueChanged<String> onRecord;
+
+  @override
+  Widget build(BuildContext context) => UseQuery<Map<String, dynamic>>(
+    options: QueryOptions<Map<String, dynamic>>(
+      queryKey: PatientQueryKeys.dosageCalendar(3),
+      staleTime: Duration.zero,
+      queryFn: () => repository.getDosageCalendar(),
+    ),
+    builder: (context, query) {
+      Widget content;
+      if (query.isError) {
+        content = ApiErrorState(
+          error: query.error,
+          onRetry: () => query.refetch(),
+          compact: true,
+        );
+      } else if (query.isLoading || !query.hasData) {
+        content = const LinearProgressIndicator();
+      } else {
+        final history = query.data!['dose_history'] as Map?;
+        final todayKey = history?['today']?.toString();
+        final today = DateTime.tryParse(todayKey ?? '');
+        final days = history?['days'] as List? ?? const [];
+        final matches = days.whereType<Map>().where(
+          (day) => day['date'] == todayKey,
+        );
+        final day = matches.isEmpty ? null : matches.first;
+        final state = day?['state'];
+        final amount = day?['amount'];
+        final canRecord =
+            today != null &&
+            state == 'pending' &&
+            amount is num &&
+            amount.isFinite &&
+            amount > 0;
+        final message = switch (state) {
+          'taken' => "Today's dose is recorded as taken.",
+          'not_scheduled' => 'No dose is scheduled for today.',
+          'pending' when canRecord =>
+            "Record today's scheduled dose after taking it.",
+          _ =>
+            "Today's schedule is unavailable. Refresh or contact your doctor.",
+        };
+        content = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (today != null) Text(DateFormat('dd-MM-yyyy').format(today)),
+            const SizedBox(height: 8),
+            Text(message),
+            if (canRecord)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: ElevatedButton.icon(
+                  key: const ValueKey('record-todays-dose'),
+                  onPressed: recording
+                      ? null
+                      : () => onRecord(DateFormat('dd-MM-yyyy').format(today)),
+                  icon: const Icon(Icons.check),
+                  label: Text(
+                    recording
+                        ? 'Recording dose...'
+                        : "Mark today's dose as taken",
+                  ),
+                ),
+              ),
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Today's dose",
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          content,
+        ],
+      );
+    },
+  );
 }

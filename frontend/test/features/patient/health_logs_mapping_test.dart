@@ -247,9 +247,9 @@ void main() {
       final profile = await repo.getProfile();
 
       expect(profile['sideEffects'], 'None Reported');
-      expect(profile['lifestyleChanges'], 'Stable');
-      expect(profile['otherMedication'], 'None');
-      expect(profile['prolongedIllness'], 'None');
+      expect(profile['lifestyleChanges'], 'Not recorded');
+      expect(profile['otherMedication'], 'Not recorded');
+      expect(profile['prolongedIllness'], 'Not recorded');
     });
   });
 

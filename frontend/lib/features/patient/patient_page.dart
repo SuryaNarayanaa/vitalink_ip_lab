@@ -48,7 +48,6 @@ class _PatientPageState extends State<PatientPage> {
             'history': reportBundle['history'],
             'latestINR': latestINRData['value'],
             'latestINRDate': latestINRData['date'],
-            'latestINRIsCritical': latestINRData['isCritical'],
             'latestINRHasData': latestINRData['hasData'],
           };
         },
@@ -76,21 +75,6 @@ class _PatientPageState extends State<PatientPage> {
           final latestINRDate = data['latestINRDate']?.toString() ?? 'N/A';
           final history = data['history'] as List;
           final latestInrHasData = data['latestINRHasData'] == true;
-          final patientCondition = latestInrHasData
-              ? ((data['latestINRIsCritical'] == true)
-                    ? 'Critical'
-                    : 'Not Critical')
-              : 'Not Available';
-          final patientConditionColor = patientCondition == 'Critical'
-              ? const Color(0xFFB91C1C)
-              : patientCondition == 'Not Critical'
-              ? const Color(0xFF166534)
-              : const Color(0xFF374151);
-          final patientConditionBg = patientCondition == 'Critical'
-              ? const Color(0xFFFEE2E2)
-              : patientCondition == 'Not Critical'
-              ? const Color(0xFFDCFCE7)
-              : const Color(0xFFF3F4F6);
 
           body = KeyedSubtree(
             key: const ValueKey('patient-home-ready'),
@@ -174,31 +158,10 @@ class _PatientPageState extends State<PatientPage> {
                             ),
                           ),
                           PortalLayout.labelSpacer,
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: PortalLayout.itemGap,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: patientConditionBg,
-                              borderRadius: BorderRadius.circular(
-                                PortalLayout.pillRadius,
-                              ),
-                            ),
-                            child: Text(
-                              AppCopy.text(
-                                'text.condition_value1_a33e288c',
-                                arguments: {
-                                  'value1': (patientCondition).toString(),
-                                },
-                              ),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: patientConditionColor,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
+                          PatientInrContext(
+                            reading: latestInrHasData ? latestINR : null,
+                            min: profile['targetINRMin'] as num?,
+                            max: profile['targetINRMax'] as num?,
                           ),
                           const Padding(
                             padding: EdgeInsets.symmetric(
@@ -208,7 +171,10 @@ class _PatientPageState extends State<PatientPage> {
                           ),
                           _buildRowItem(
                             label: AppCopy.text('text.target_inr_625b0bf'),
-                            value: profile['targetINR'] ?? '2.0 - 3.0',
+                            value: patientTargetDisplay(
+                              profile['targetINRMin'] as num?,
+                              profile['targetINRMax'] as num?,
+                            ),
                             valueStyle: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w900,
@@ -475,7 +441,7 @@ class _PatientPageState extends State<PatientPage> {
                               profile,
                               type: 'LIFESTYLE',
                               mappedKey: 'lifestyleChanges',
-                              fallback: 'Stable',
+                              fallback: 'Not recorded',
                             ),
                           ),
                           _buildHealthNote(
@@ -484,7 +450,7 @@ class _PatientPageState extends State<PatientPage> {
                               profile,
                               type: 'OTHER_MEDS',
                               mappedKey: 'otherMedication',
-                              fallback: 'None',
+                              fallback: 'Not recorded',
                             ),
                           ),
                           _buildHealthNote(
@@ -493,7 +459,7 @@ class _PatientPageState extends State<PatientPage> {
                               profile,
                               type: 'ILLNESS',
                               mappedKey: 'prolongedIllness',
-                              fallback: 'None',
+                              fallback: 'Not recorded',
                             ),
                           ),
                         ],
@@ -1002,4 +968,58 @@ class _PatientPageState extends State<PatientPage> {
         break;
     }
   }
+}
+
+/// Factual target comparison, never a clinician condition or urgency assessment.
+class PatientInrContext extends StatelessWidget {
+  const PatientInrContext({super.key, this.reading, this.min, this.max});
+  final double? reading;
+  final num? min;
+  final num? max;
+  @override
+  Widget build(BuildContext context) {
+    final validTarget = patientTargetDisplay(min, max) != 'Not recorded';
+    final hasReading = reading != null && reading!.isFinite && reading! > 0;
+    final within =
+        hasReading && validTarget && reading! >= min! && reading! <= max!;
+    final label = !hasReading
+        ? 'No INR recorded'
+        : !validTarget
+        ? 'INR target not available'
+        : reading! < min!
+        ? 'Latest INR: Below target'
+        : reading! > max!
+        ? 'Latest INR: Above target'
+        : 'Latest INR: Within target';
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: PortalLayout.itemGap,
+        vertical: 6,
+      ),
+      decoration: BoxDecoration(
+        color: within ? const Color(0xFFDCFCE7) : const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(PortalLayout.pillRadius),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: within ? const Color(0xFF166534) : const Color(0xFF374151),
+        ),
+      ),
+    );
+  }
+}
+
+String patientTargetDisplay(num? min, num? max) {
+  if (min == null ||
+      max == null ||
+      !min.isFinite ||
+      !max.isFinite ||
+      min <= 0 ||
+      min >= max) {
+    return 'Not recorded';
+  }
+  return '$min - $max';
 }

@@ -712,7 +712,15 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
   }
 
   Future<void> _saveProfile() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      final field = _formKey.currentState!.validateGranularly().first;
+      await Scrollable.ensureVisible(
+        field.context,
+        alignment: 0.2,
+        duration: const Duration(milliseconds: 200),
+      );
+      return;
+    }
 
     setState(() {
       _isLoading = true;
@@ -873,6 +881,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
                                 children: [
                                   _buildTextField(
                                     controller: _ageController,
+                                    validator: validatePatientAge,
                                     label: AppCopy.text('text.age_8ecbe13c'),
                                     icon: Icons.calendar_today_outlined,
                                     keyboardType: TextInputType.number,
@@ -892,6 +901,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
                                   Expanded(
                                     child: _buildTextField(
                                       controller: _ageController,
+                                      validator: validatePatientAge,
                                       label: AppCopy.text('text.age_8ecbe13c'),
                                       icon: Icons.calendar_today_outlined,
                                       keyboardType: TextInputType.number,
@@ -1194,4 +1204,14 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
       ),
     );
   }
+}
+
+/// The persisted patient age is optional, but provided values are integral 1-120.
+String? validatePatientAge(String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  final age = int.tryParse(value.trim());
+  if (age == null || age < 1 || age > 120) {
+    return 'Enter a whole-number age between 1 and 120';
+  }
+  return null;
 }
