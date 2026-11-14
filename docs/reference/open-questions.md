@@ -1,5 +1,9 @@
 # Open questions and assumptions
 
+## Local web QA verification gaps, 2026-11-14
+
+A behavior audit of commit `8ef2e7422fd6a5278f26e6a726b9de54dc8e2c69` reproduced patient, doctor and Application Admin issues against a disposable local web stack. The local report distinguishes confirmed behavior from the unconfirmed product intent of sending a successful INR submission to the Side Effects form. Hosted acceptance, physical-device browsers, complete screen-reader testing, Hospital Admin/Auditor runtime flows, live file/SMS/notification integrations, production MFA, concurrency and production-scale latency remain unverified. A caught web query-cache initialization exception establishes fallback behavior, not clinical-record loss. One logout-history probe reached the browser's prior `about:blank` entry and is not an app blank-screen defect. Recheck these areas independently before claiming complete app coverage or deployment readiness. No application fixes were made in this audit.
+
 ## GCP database and storage evaluation, 2026-10-28
 
 The [database and storage research](gcp-database-storage-research.md) compares options against inspected source. A target provider/engine is not selected. Actual hosting/tier, volumes, traffic, object inventory, region, budget, downtime tolerance, recovery objectives and data-location requirements remain unverified. Firestore partial-index replacements, PostgreSQL query/schema parity, Cloud Storage authorization/purge semantics, migration reconciliation, backup restoration and cost/performance need isolated evaluation. No production data or infrastructure changed; ADR-0002 and ADR-0005 remain the accepted implementation records.
@@ -170,3 +174,8 @@ The existing hosted Next delay was measured at 3.30-3.61 seconds. The preload ch
 ## Patient INR trend acceptance, 2026-11-13
 
 Current-month, six-calendar-month and twelve-calendar-month trend views were verified locally with synthetic records. Hosted rollout and authenticated patient acceptance remain unverified. Windows follow the device calendar date; a server-authoritative clinical clock for this presentation filter is not implemented. No new API aggregation or clinical inference is introduced.
+
+
+## QA follow-up acceptance, 2026-11-14
+
+The local follow-up implementation resolves the previously unconfirmed post-INR destination by keeping the patient on the INR screen, clearing the draft and refreshing Previous Reports. This is a reversible workflow choice for fewer screen changes; hosted clinical acceptance remains pending. Authenticated deep-link restoration is role-scoped; retaining an intended route through a new login or forced password change is not implemented by this fix. Full external integration, physical-device and screen-reader acceptance remain separate from local regression checks.

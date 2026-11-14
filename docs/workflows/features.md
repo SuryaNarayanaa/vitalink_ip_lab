@@ -264,3 +264,11 @@ The patient dashboard INR History Trend defaults to the current calendar month t
 
 Doctor Add Patient supports independent, removable medical-history rows up to the existing API limit of 50, serializing the existing medical_history array. The administrator analytics page only requests and displays INR compliance for tenant scope with tenant.analytics.read. Personal Security has one content heading in addition to shell navigation context.
 
+
+
+## Web workflow and accessibility follow-ups, 2026-11-14
+
+Authenticated startup restores a requested named route only when it belongs to the stored active user role. Bootstrap still enforces temporary/expired-password and inactive-account gates first; unsupported or cross-role routes land at the authorized role home. Login fields retain labels after entry and password visibility exposes Show/Hide password actions; doctor patient detail has a named Back action.
+
+Web startup deliberately uses the query library's in-memory cache without its unsupported native path-provider initializer. Native initialization is unchanged. This does not introduce persistent browser storage for clinical queries.
+

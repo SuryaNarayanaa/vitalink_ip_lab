@@ -6,7 +6,9 @@ import 'package:frontend/features/login/models/login_models.dart';
 
 /// Resolves the correct landing route from persisted session state.
 class SessionBootstrapPage extends StatefulWidget {
-  const SessionBootstrapPage({super.key});
+  const SessionBootstrapPage({super.key, this.requestedRoute});
+
+  final String? requestedRoute;
 
   @override
   State<SessionBootstrapPage> createState() => _SessionBootstrapPageState();
@@ -57,13 +59,19 @@ class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
       }
 
       if (user.isAdmin) {
-        return const _BootstrapDestination(AppRoutes.adminDashboard);
+        return _BootstrapDestination(
+          resolveSessionLandingRoute('ADMIN', widget.requestedRoute),
+        );
       }
       if (user.isDoctor) {
-        return const _BootstrapDestination(AppRoutes.doctorDashboard);
+        return _BootstrapDestination(
+          resolveSessionLandingRoute('DOCTOR', widget.requestedRoute),
+        );
       }
       if (user.isPatient) {
-        return const _BootstrapDestination(AppRoutes.patient);
+        return _BootstrapDestination(
+          resolveSessionLandingRoute('PATIENT', widget.requestedRoute),
+        );
       }
 
       await _cleanupSession();
@@ -89,10 +97,33 @@ class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
+}
+
+/// Only restore routes belonging to the authenticated role. Password and
+/// inactive-account gates are evaluated before this function is used.
+String resolveSessionLandingRoute(String role, String? requestedRoute) {
+  final routes = switch (role) {
+    'PATIENT' => [
+      AppRoutes.patient,
+      AppRoutes.patientRecords,
+      AppRoutes.patientProfile,
+      AppRoutes.patientUpdateINR,
+      AppRoutes.patientTakeDosage,
+      AppRoutes.patientDosageCalendar,
+      AppRoutes.patientHealthReports,
+      AppRoutes.patientNotifications,
+    ],
+    'DOCTOR' => [
+      AppRoutes.doctorDashboard,
+      AppRoutes.doctorAddPatient,
+      AppRoutes.doctorNotifications,
+    ],
+    'ADMIN' => [AppRoutes.adminDashboard],
+    _ => [AppRoutes.login],
+  };
+  return routes.contains(requestedRoute) ? requestedRoute! : routes.first;
 }
 
 class _BootstrapDestination {

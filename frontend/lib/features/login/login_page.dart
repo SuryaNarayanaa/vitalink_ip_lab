@@ -654,6 +654,7 @@ class _LoginPageState extends State<LoginPage> {
         validator: validator,
         style: GoogleFonts.poppins(fontSize: 15),
         decoration: InputDecoration(
+          labelText: hintText,
           hintText: hintText,
           hintStyle: GoogleFonts.poppins(color: Colors.grey[500], fontSize: 15),
           prefixIcon: Padding(
@@ -701,6 +702,7 @@ class _LoginPageState extends State<LoginPage> {
             obscureText: _obscurePassword,
             suffixIcon: IconButton(
               onPressed: _togglePasswordVisibility,
+              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
               icon: Icon(
                 _obscurePassword
                     ? Icons.visibility_off_outlined

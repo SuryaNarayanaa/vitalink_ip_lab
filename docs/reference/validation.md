@@ -1,5 +1,11 @@
 # Documentation validation report
 
+## Parallel local QA repairs, 2026-11-14
+
+Three delegated implementation groups repaired the patient dosage, patient presentation/report forms, and doctor/admin findings; integration work repaired route restoration, login labels and web cache startup. The existing APIs and persistence models are unchanged. All 218 Flutter tests passed (198 existing plus 20 new), including server-dated dose recording/state refresh, immediate INR history invalidation, profile age bounds, target-relative context, chart spacing, history row serialization, administrator scope gating and login/route checks. Full Dart analysis passed with no diagnostics. The production web build, documentation validator, strict MkDocs build and whitespace checks passed. The mechanical UI detector returned no findings.
+
+Local production-browser checks passed for target context, recording today and observing taken-state refresh, calendar notification access, calendar reload restoration, immediate INR history visibility without a tab redirect, and absence of the native cache initialization error. Evidence is recorded under the ignored local output/qa-fixes-2026-11-14 artifacts. Widget tests do not by themselves establish deep-link behavior: the first browser reload exposed the platform route-name mismatch, and startup was changed to capture the browser fragment before Navigator initializes. Hosted deployment, full physical-device/screen-reader checks and live external integrations remain unverified. No OpenAPI, Mermaid, Structurizr or model inputs changed in this repair.
+
 ## Restored cards and responsive doctor table, 2026-11-13
 
 The table's intrinsic width left most of a large viewport unused. Restored the Cards/Table choice with Cards as the default, one-to-four responsive columns, shared selection and explicit View details actions. The table now has a minimum width equal to its viewport and wider name cells on desktop. View switching preserves filters, search and selection; both views enable the existing selected-patient Reports flow.
