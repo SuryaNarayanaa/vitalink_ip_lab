@@ -258,3 +258,9 @@ Dosage Management shows only the existing recent missed-dose list from the last 
 After submitting an INR, the patient remains on the INR screen, with the draft cleared and Previous Reports refreshed. The patient dashboard describes the reading relative to the recorded individual target instead of interpreting a false legacy critical flag as a reassuring clinical condition. Missing monitoring entries say Not recorded rather than asserting stable lifestyle or no illness/medications. Profile age validation matches the persisted integer range of 1–120. Chart bounds use spaced ticks to avoid a fractional maximum colliding with its neighbor.
 
 The patient dashboard INR History Trend defaults to the current calendar month through today. Its Period dropdown also offers the current and previous five calendar months, or the current and previous eleven calendar months, both through today. The exact start/end dates and result count are visible below the selector. The client filters the already loaded history, sorts by test date and positions every result by elapsed days, without averaging readings. Axis labels include month context, longer views include the year, and touched points show full dates and INR values. Empty periods show No INR results in this period rather than borrowing older results. Invalid dates/values and future results are excluded. The device's current calendar date selects the window; no new API, clinical target rule or server aggregation is introduced.
+
+
+## Doctor and administrator QA follow-ups, 2026-11-14
+
+Doctor Add Patient supports independent, removable medical-history rows up to the existing API limit of 50, serializing the existing medical_history array. The administrator analytics page only requests and displays INR compliance for tenant scope with tenant.analytics.read. Personal Security has one content heading in addition to shell navigation context.
+

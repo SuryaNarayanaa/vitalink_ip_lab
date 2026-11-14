@@ -14,15 +14,21 @@ import 'package:frontend/features/admin/data/admin_repository.dart';
 import 'package:frontend/features/admin/models/admin_access_model.dart';
 import 'package:frontend/features/admin/models/admin_stats_model.dart';
 
+bool canShowInrCompliance(AdminAccessModel access) =>
+    access.scope == AdminScope.tenant &&
+    access.can(AdminCapabilities.tenantAnalyticsRead);
+
 class AnalyticsDashboardPage extends StatefulWidget {
-  const AnalyticsDashboardPage({super.key});
+  const AnalyticsDashboardPage({super.key, this.repository});
+  final AdminRepository? repository;
 
   @override
   State<AnalyticsDashboardPage> createState() => _AnalyticsDashboardPageState();
 }
 
 class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
-  final AdminRepository _repo = AppDependencies.adminRepository;
+  late final AdminRepository _repo =
+      widget.repository ?? AppDependencies.adminRepository;
   String _selectedPeriod = '30d';
 
   Future<_AnalyticsDashboardAggregate> _fetchDashboardAggregate(
@@ -39,7 +45,7 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
     final trendsFuture = canLoadAnalytics
         ? _loadWithAuthStatus(() => _repo.getTrends(period: _selectedPeriod))
         : Future.value(const _AuthLoadResult<RegistrationTrends>.skipped());
-    final complianceFuture = canLoadAnalytics
+    final complianceFuture = canShowInrCompliance(access)
         ? _loadWithAuthStatus(_repo.getCompliance)
         : Future.value(const _AuthLoadResult<InrComplianceStats>.skipped());
     final workloadFuture = Future.value(
@@ -204,14 +210,15 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
                                 denied: aggregate?.trendsDenied ?? false,
                               ),
                             ),
-                            SizedBox(
-                              width: isDesktop ? (width - 16) / 2 : width,
-                              height: chartHeight,
-                              child: _ComplianceChart(
-                                compliance: aggregate?.compliance,
-                                denied: aggregate?.complianceDenied ?? false,
+                            if (canShowInrCompliance(access))
+                              SizedBox(
+                                width: isDesktop ? (width - 16) / 2 : width,
+                                height: chartHeight,
+                                child: _ComplianceChart(
+                                  compliance: aggregate?.compliance,
+                                  denied: aggregate?.complianceDenied ?? false,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ],

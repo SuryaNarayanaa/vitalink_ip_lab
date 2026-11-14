@@ -111,6 +111,7 @@ class _ViewPatientPageState extends State<ViewPatientPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           icon: const Icon(Icons.arrow_back, color: Color(0xFF1F2937)),
           onPressed: () => Navigator.of(context).pop(),
         ),

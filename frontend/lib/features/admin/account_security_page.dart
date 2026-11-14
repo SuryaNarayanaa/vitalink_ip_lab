@@ -393,7 +393,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
             ),
           ],
         );
-        return adminPageScaffold(context, 'Personal Security', content);
+        return SizedBox.expand(child: content);
       },
     );
   }

@@ -12,6 +12,30 @@ import 'package:frontend/features/doctor/data/doctor_repository.dart';
 import 'package:frontend/features/doctor/models/doctor_profile_model.dart';
 import 'package:styled_widget/styled_widget.dart';
 
+class PatientMedicalHistoryDraft {
+  final diagnosis = TextEditingController();
+  final duration = TextEditingController();
+  String unit = 'Days';
+
+  Map<String, dynamic>? toPayload() {
+    if (diagnosis.text.trim().isEmpty && duration.text.trim().isEmpty) {
+      return null;
+    }
+    return {
+      if (diagnosis.text.trim().isNotEmpty) 'diagnosis': diagnosis.text.trim(),
+      if (duration.text.trim().isNotEmpty) ...{
+        'duration_value': double.tryParse(duration.text.trim()),
+        'duration_unit': unit,
+      },
+    };
+  }
+
+  void dispose() {
+    diagnosis.dispose();
+    duration.dispose();
+  }
+}
+
 class AddPatientForm extends StatefulWidget {
   const AddPatientForm({super.key, this.onSuccess});
 
@@ -43,12 +67,12 @@ class _AddPatientFormState extends State<AddPatientForm> {
   final _satCtrl = TextEditingController();
   final _sunCtrl = TextEditingController();
 
-  final _historyDiagCtrl = TextEditingController();
-  final _historyDurationCtrl = TextEditingController();
+  final _medicalHistories = <PatientMedicalHistoryDraft>[
+    PatientMedicalHistoryDraft(),
+  ];
 
   String _gender = 'Male';
   String? _therapy;
-  String _historyUnit = 'Days';
   final Map<String, bool> _dayEnabled = {
     'Mon': false,
     'Tue': false,
@@ -78,8 +102,9 @@ class _AddPatientFormState extends State<AddPatientForm> {
     _friCtrl.dispose();
     _satCtrl.dispose();
     _sunCtrl.dispose();
-    _historyDiagCtrl.dispose();
-    _historyDurationCtrl.dispose();
+    for (final entry in _medicalHistories) {
+      entry.dispose();
+    }
     super.dispose();
   }
 
@@ -108,21 +133,10 @@ class _AddPatientFormState extends State<AddPatientForm> {
       return map.isEmpty ? null : map;
     }
 
-    Map<String, dynamic>? medicalHistory() {
-      if (_historyDiagCtrl.text.trim().isEmpty &&
-          _historyDurationCtrl.text.trim().isEmpty) {
-        return null;
-      }
-      return {
-        'diagnosis': _historyDiagCtrl.text.trim().isEmpty
-            ? null
-            : _historyDiagCtrl.text.trim(),
-        'duration_value': double.tryParse(_historyDurationCtrl.text.trim()),
-        'duration_unit': _historyDurationCtrl.text.trim().isEmpty
-            ? null
-            : _historyUnit,
-      };
-    }
+    final medicalHistory = _medicalHistories
+        .map((entry) => entry.toPayload())
+        .whereType<Map<String, dynamic>>()
+        .toList();
 
     final payload = <String, dynamic>{
       'name': _nameCtrl.text.trim(),
@@ -139,7 +153,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
           ? null
           : _therapyStartCtrl.text.trim(),
       'prescription': dosage(),
-      'medical_history': medicalHistory() == null ? null : [medicalHistory()],
+      'medical_history': medicalHistory.isEmpty ? null : medicalHistory,
       'kin_name': _kinNameCtrl.text.trim().isEmpty
           ? null
           : _kinNameCtrl.text.trim(),
@@ -524,41 +538,65 @@ class _AddPatientFormState extends State<AddPatientForm> {
             ),
           ),
           const SizedBox(height: 10),
-          _buildTextField(
-            _historyDiagCtrl,
-            'Diagnosis',
-            hint: 'Enter diagnosis',
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: _buildTextField(
-                  _historyDurationCtrl,
-                  'Duration',
-                  hint: 'Duration',
-                  keyboard: TextInputType.number,
-                  numeric: true,
-                  min: 0,
-                  minExclusive: true,
+          for (final entry in _medicalHistories)
+            Column(
+              key: ObjectKey(entry),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_medicalHistories.length > 1)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      tooltip:
+                          'Remove medical history ${_medicalHistories.indexOf(entry) + 1}',
+                      onPressed: () {
+                        setState(() => _medicalHistories.remove(entry));
+                        entry.dispose();
+                      },
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                  ),
+                _buildTextField(
+                  entry.diagnosis,
+                  'Diagnosis',
+                  hint: 'Enter diagnosis',
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildDropdown(
-                  'Unit',
-                  _historyUnit,
-                  _durationUnits,
-                  (v) => setState(() => _historyUnit = v),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildTextField(
+                        entry.duration,
+                        'Duration',
+                        hint: 'Duration',
+                        keyboard: TextInputType.number,
+                        numeric: true,
+                        min: 0,
+                        minExclusive: true,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildDropdown(
+                        'Unit',
+                        entry.unit,
+                        _durationUnits,
+                        (v) => setState(() => entry.unit = v),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(height: 12),
+              ],
+            ),
           const SizedBox(height: 6),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed:
-                  null, // TODO: support adding multiple medical history entries
+              onPressed: _medicalHistories.length >= 50
+                  ? null
+                  : () => setState(
+                      () => _medicalHistories.add(PatientMedicalHistoryDraft()),
+                    ),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 side: const BorderSide(color: Colors.black87, width: 1),
