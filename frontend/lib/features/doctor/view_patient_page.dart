@@ -642,90 +642,141 @@ class _QuickActionsCard extends StatelessWidget {
 
   void _showUpdateReviewDialog(BuildContext context) {
     DateTime? selectedDate;
+    var isSaving = false;
+    String? saveError;
+    final messenger = ScaffoldMessenger.of(context);
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text(AppCopy.text('text.update_next_review_date_c90de269')),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.calendar_today),
-                  title: Text(
-                    selectedDate != null
-                        ? DateFormat('dd-MM-yyyy').format(selectedDate!)
-                        : AppCopy.text('text.select_date_8c838bf3'),
+          return PopScope(
+            canPop: !isSaving,
+            child: AlertDialog(
+              title: Text(
+                AppCopy.text('text.update_next_review_date_c90de269'),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.calendar_today),
+                    title: Text(
+                      selectedDate != null
+                          ? DateFormat('dd-MM-yyyy').format(selectedDate!)
+                          : AppCopy.text('text.select_date_8c838bf3'),
+                    ),
+                    onTap: isSaving
+                        ? null
+                        : () async {
+                            final date = await showDatePicker(
+                              context: context,
+                              initialDate: DateTime.now().add(
+                                const Duration(days: 7),
+                              ),
+                              firstDate: DateTime.now(),
+                              lastDate: DateTime.now().add(
+                                const Duration(days: 365),
+                              ),
+                            );
+                            if (date != null && ctx.mounted) {
+                              setDialogState(() => selectedDate = date);
+                            }
+                          },
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: const BorderSide(color: Color(0xFFE5E7EB)),
+                    ),
                   ),
-                  onTap: () async {
-                    final date = await showDatePicker(
-                      context: context,
-                      initialDate: DateTime.now().add(const Duration(days: 7)),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                    );
-                    if (date != null) {
-                      setDialogState(() => selectedDate = date);
-                    }
-                  },
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: Color(0xFFE5E7EB)),
+                  if (saveError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          saveError!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.of(ctx).pop(),
+                  child: Text(AppCopy.text('text.cancel_35afca3b')),
+                ),
+                ElevatedButton(
+                  onPressed: selectedDate == null || isSaving
+                      ? null
+                      : () async {
+                          if (isSaving) return;
+                          setDialogState(() {
+                            isSaving = true;
+                            saveError = null;
+                          });
+                          final dateStr = DateFormat(
+                            'dd-MM-yyyy',
+                          ).format(selectedDate!);
+                          try {
+                            await repository.updateNextReview(
+                              opNumber,
+                              dateStr,
+                            );
+                            if (ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppCopy.text(
+                                      'text.review_date_updated_successfully_1e37dfc5',
+                                    ),
+                                  ),
+                                ),
+                              );
+                              onPatientUpdated();
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                isSaving = false;
+                                saveError = AppCopy.text(
+                                  'text.error_value1_caf169bf',
+                                  arguments: {'value1': e.toString()},
+                                );
+                              });
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6366F1),
+                    foregroundColor: Colors.white,
                   ),
+                  child: isSaving
+                      ? Semantics(
+                          liveRegion: true,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(AppCopy.text('text.updating_7b1c87a7')),
+                            ],
+                          ),
+                        )
+                      : Text(AppCopy.text('text.update_6e230e94')),
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(AppCopy.text('text.cancel_35afca3b')),
-              ),
-              ElevatedButton(
-                onPressed: selectedDate == null
-                    ? null
-                    : () async {
-                        final dateStr = DateFormat(
-                          'dd-MM-yyyy',
-                        ).format(selectedDate!);
-                        try {
-                          await repository.updateNextReview(opNumber, dateStr);
-                          if (ctx.mounted) {
-                            Navigator.of(ctx).pop();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppCopy.text(
-                                    'text.review_date_updated_successfully_1e37dfc5',
-                                  ),
-                                ),
-                              ),
-                            );
-                            onPatientUpdated();
-                          }
-                        } catch (e) {
-                          if (ctx.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppCopy.text(
-                                    'text.error_value1_caf169bf',
-                                    arguments: {'value1': (e).toString()},
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1),
-                  foregroundColor: Colors.white,
-                ),
-                child: Text(AppCopy.text('text.update_6e230e94')),
-              ),
-            ],
           );
         },
       ),

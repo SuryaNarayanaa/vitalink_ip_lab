@@ -1,5 +1,11 @@
 # Documentation validation report
 
+## Review-date saving feedback, 2026-11-15
+
+Inspected the patient-detail review-date dialog and repository write path. The Update button previously remained unchanged while awaiting the API. It now immediately shows an Updating spinner and disables submission, date selection and dismissal while saving. Success uses the page's captured messenger for confirmation and refreshes detail data. Failure preserves the selected date and presents an inline error with retry enabled.
+
+Two controlled-future widget regressions passed for delayed success and failure followed by retry. They verify pending feedback, disabled controls, request counts, confirmation and detail refresh. Targeted Dart analysis, documentation validation and strict MkDocs build passed; the UI detector reported no findings. No API, schema, Mermaid or Structurizr inputs changed. This slice was verified through widget tests; live hosted interaction and visual acceptance remain unverified.
+
 ## Parallel local QA repairs, 2026-11-14
 
 Three delegated implementation groups repaired the patient dosage, patient presentation/report forms, and doctor/admin findings; integration work repaired route restoration, login labels and web cache startup. The existing APIs and persistence models are unchanged. All 218 Flutter tests passed (198 existing plus 20 new), including server-dated dose recording/state refresh, immediate INR history invalidation, profile age bounds, target-relative context, chart spacing, history row serialization, administrator scope gating and login/route checks. Full Dart analysis passed with no diagnostics. The production web build, documentation validator, strict MkDocs build and whitespace checks passed. The mechanical UI detector returned no findings.
