@@ -23,15 +23,13 @@ class PremiumReportCard extends StatelessWidget {
     this.showUpdateAction = false,
   });
 
-  String _formatDate(dynamic date, {bool includeTime = false}) {
+  String _formatDate(dynamic date) {
     if (date == null) return 'N/A';
     try {
       final DateTime dt = date is DateTime
           ? date
           : DateTime.parse(date.toString());
-      return DateFormat(
-        includeTime ? 'dd MMM yyyy, hh:mm a' : 'dd MMMM yyyy',
-      ).format(dt);
+      return DateFormat('dd MMMM yyyy').format(dt);
     } catch (_) {
       return date.toString();
     }
@@ -187,29 +185,6 @@ class PremiumReportCard extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               fontSize: 18,
                               color: const Color(0xFF1F2937),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            AppCopy.text(
-                              'text.recorded_at_value1_443c286e',
-                              arguments: {
-                                'value1':
-                                    (_formatDate(
-                                              report['test_date'],
-                                              includeTime: true,
-                                            ).contains(',')
-                                            ? _formatDate(
-                                                report['test_date'],
-                                                includeTime: true,
-                                              ).split(',').last.trim()
-                                            : 'N/A')
-                                        .toString(),
-                              },
-                            ),
-                            style: GoogleFonts.outfit(
-                              color: const Color(0xFF9CA3AF),
-                              fontSize: 12,
                             ),
                           ),
                         ],

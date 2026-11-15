@@ -1,5 +1,11 @@
 # Documentation validation report
 
+## Report date semantics, 2026-11-15
+
+Inspected the shared PremiumReportCard, its doctor/patient consumers and the report date mapping. The removed Recorded at subtitle formatted test_date as a time, which invented midnight for date-only values. Cards now retain the test date and omit the recording-time claim for every report. No recorded timestamp is inferred from test_date, and stored dates are unchanged.
+
+Three widget regressions passed for a date-only string, UTC midnight and a non-midnight timestamp. Each retains the formatted test date and omits Recorded at. Documentation validation and strict MkDocs build passed. No API, persistence, Mermaid or Structurizr inputs changed. Hosted visual acceptance remains unverified.
+
 ## Review-date saving feedback, 2026-11-15
 
 Inspected the patient-detail review-date dialog and repository write path. The Update button previously remained unchanged while awaiting the API. It now immediately shows an Updating spinner and disables submission, date selection and dismissal while saving. Success uses the page's captured messenger for confirmation and refreshes detail data. Failure preserves the selected date and presents an inline error with retry enabled.
