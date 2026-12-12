@@ -1,9 +1,9 @@
+import { checkedBucket, providerForBucket } from '@alias/config/storage-provider'
 import { StatusCodes } from 'http-status-codes'
 import { FileAsset } from '@alias/models'
 import {
   FileAssetPurpose,
   FileAssetStatus,
-  FileAssetStorageProvider,
   type FileAssetDocument,
 } from '@alias/models/fileasset.model'
 import { ApiError } from '@alias/utils'
@@ -35,7 +35,7 @@ export async function createFileAsset(
     owner_user_id: ownership.ownerUserId,
     patient_profile_id: ownership.patientProfileId,
     purpose: ownership.purpose,
-    storage_provider: FileAssetStorageProvider.S3_COMPATIBLE,
+    storage_provider: providerForBucket(metadata.bucket),
     bucket: metadata.bucket,
     object_key: metadata.key,
     original_filename: metadata.originalFilename,
@@ -96,7 +96,7 @@ export async function createTrackedFileAsset(metadata: UploadedFileMetadata, own
           owner_user_id: ownership.ownerUserId,
           patient_profile_id: ownership.patientProfileId,
           purpose: ownership.purpose,
-          storage_provider: FileAssetStorageProvider.S3_COMPATIBLE,
+          storage_provider: providerForBucket(metadata.bucket),
           bucket: metadata.bucket,
           object_key: metadata.key,
           original_filename: metadata.originalFilename,
@@ -117,7 +117,7 @@ export async function createTrackedFileAsset(metadata: UploadedFileMetadata, own
 
 export async function compensateFileAsset(asset: FileAssetDocument, reason: unknown) {
   try {
-    await purgeFilePermanently(asset.object_key, asset.bucket)
+    await purgeFilePermanently(asset.object_key, checkedBucket(asset))
     asset.status = FileAssetStatus.DELETED
     asset.deleted_at = new Date()
     asset.failure_reason = reason instanceof Error ? reason.message : String(reason)
@@ -190,7 +190,7 @@ export async function resolveAssetDownloadUrl(input: ResolveAssetInput) {
 
   const asset = await FileAsset.findOne(query).lean()
   if (!asset) throw new ApiError(StatusCodes.NOT_FOUND, 'File asset not found')
-  return getDownloadUrl(asset.object_key, asset.bucket)
+  return getDownloadUrl(asset.object_key, checkedBucket(asset))
 }
 
 /**
@@ -219,7 +219,7 @@ export async function resolveAssetDownloadUrls(
       return mongoose.Types.ObjectId.isValid(String(id))
     })
 
-  const assetsById = new Map<string, { object_key: string; bucket?: string; hospital_id: unknown; owner_user_id: unknown; purpose: string; patient_profile_id?: unknown }>()
+  const assetsById = new Map<string, { object_key: string; bucket: string; storage_provider?: string; hospital_id: unknown; owner_user_id: unknown; purpose: string; patient_profile_id?: unknown }>()
   if (assetIds.length > 0) {
     // Fetch by id set only. Per-item checks below enforce hospital/owner/purpose/
     // patient_profile so heterogeneous batches remain correct.
@@ -267,7 +267,7 @@ export async function resolveAssetDownloadUrls(
       ) {
         throw new ApiError(StatusCodes.NOT_FOUND, 'File asset not found')
       }
-      results[index] = await getDownloadUrl(asset.object_key, asset.bucket)
+      results[index] = await getDownloadUrl(asset.object_key, checkedBucket(asset))
     }
   }
 

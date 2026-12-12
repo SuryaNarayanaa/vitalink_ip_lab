@@ -17,7 +17,7 @@ flowchart LR
     end
     subgraph Providers["External provider trust domains"]
         Twilio["Twilio Verify"]
-        S3["Filebase/S3"]
+        S3["Object storage<br/>GCS or Filebase S3"]
         Firebase["Firebase Messaging"]
         Payment["Configured payment provider"]
         Scanner["Configured malware scanner"]
@@ -45,7 +45,8 @@ flowchart LR
 | Credential attack | Salted hashes, password policy/history/expiry, account lockout, IP auth limit, SMS OTP/admin TOTP | JWT algorithm is not explicitly pinned; operational secret rotation is not documented |
 | Stolen token | Persisted revocable session, access token ID, refresh rotation/reuse detection, security generations, account/hospital checks | Access/refresh compromise response depends on logs and operator action; no user session-management UI is evident |
 | Tenant data exposure | Hospital anchors, request-scoped admin scope, capability gates, clinical relationship checks, tenant-scoped file metadata | Some legacy records require backfills before strict anchors exist |
-| File attack | MIME allowlists, size limits, magic-byte validation, SHA-256, UUID keys, optional fail-closed scanner, presigned reads, compensation | Malware scanning defaults off and requires an external scanner |
+| File attack | MIME allowlists, size limits, magic-byte validation, SHA-256, UUID keys, fail-closed scanner in prod/staging, presigned reads, provider-checked bucket parity (`checkedBucket`), GCS soft-delete purge guard, compensation | Local/dev scanner defaults off; live GCS soft-delete must be explicitly disabled by bucket owner before permanent purge succeeds |
+| Metrics exposure | Optional Prometheus endpoint (`METRICS_ENABLED=true`) binds loopback `127.0.0.1:8080/metrics` only (separate from API port `3000`) and exports only `status_class` histogram labels | Live Managed Prometheus ingestion and Grafana authentication are configured outside application code |
 | SSE token leakage/replay | 30-second signed ticket, single-use JTI, session/token/security binding, query redaction | Process-local degraded ticket registry is per replica if Redis is unavailable |
 | Notification privacy | Recipient eligibility checks, validity deadline, durable cancellation, generic push copy, token ownership | Firebase remains an external processor; formal data-processing terms are not in source |
 | Payment forgery/replay | HTTPS provider URL requirement, server-owned amount/currency, HMAC payload, timing-safe compare, five-minute skew, provider event/session checks, idempotent settlement | Provider identity, key rotation, reconciliation job, and dispute process are unconfirmed |
@@ -55,7 +56,7 @@ flowchart LR
 
 ## Sensitive data handling
 
-Clinical and contact data are stored in MongoDB and report objects in S3-compatible storage. The application avoids patient names and detailed clinical content in provider push bodies, redacts known sensitive log keys, and authorizes file reads before issuing short-lived URLs. Source does not define encryption-at-rest settings for MongoDB, Redis, object storage, backups, or provider accounts; those are deployment responsibilities and open questions.
+Clinical and contact data are stored in MongoDB and report objects in private object storage (Google Cloud Storage when `GCS_BUCKET` is configured, or S3-compatible Filebase). The application avoids patient names and detailed clinical content in provider push bodies, excludes request paths, identifiers, and query strings from Prometheus metrics, redacts known sensitive log keys, and authorizes file reads before issuing short-lived URLs. Source does not define encryption-at-rest settings for MongoDB, Redis, object storage, backups, or provider accounts; those are deployment responsibilities and open questions.
 
 ## Control plane
 

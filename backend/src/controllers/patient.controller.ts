@@ -485,7 +485,7 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 			fileAsset = trackedUpload.asset
 		} catch (error) {
 			await fileOperation.release()
-			logger.error("Error While Uploading File to filebase", { error: sanitizeLogText(error) })
+			logger.error("Error While Uploading File to object storage", { error: sanitizeLogText(error) })
 			if (error instanceof FileValidationError) {
 				throw new ApiError(StatusCodes.BAD_REQUEST, error.message)
 			}
@@ -890,7 +890,7 @@ export const updateProfilePicture = asyncHandler(async (req: Request, res: Respo
 		fileAsset = trackedUpload.asset
 	} catch (error) {
 		await fileOperation.release()
-		logger.error("Error While Uploading profile to filebase", { error: sanitizeLogText(error) })
+		logger.error("Error While Uploading profile to object storage", { error: sanitizeLogText(error) })
 		if (error instanceof FileValidationError) throw new ApiError(StatusCodes.BAD_REQUEST, error.message)
 		throw new ApiError(StatusCodes.INSUFFICIENT_STORAGE, "Error While Uploading report to cloud")
 	}

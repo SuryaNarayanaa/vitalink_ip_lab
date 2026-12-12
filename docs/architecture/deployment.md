@@ -14,6 +14,35 @@ flowchart LR
     Redis --> Volume["redis-data named volume<br/>append-only persistence"]
 ```
 
+## Checked-in GCP Cloud Run path
+
+`deploy/gcp/` contains the checked-in Cloud Build, Cloud Run, IAM, bucket-preflight, verification, and Grafana dashboard artifacts for deploying the backend into Google Cloud Run (`europe-west1`):
+
+- `deploy/gcp/owner-setup.sh` verifies bucket metadata (`deploy/gcp/check_bucket.py`) and Secret Manager versions (`deploy/gcp/secrets.txt`), creates separate `vitalink-build` and `vitalink-runtime` service accounts, creates the Artifact Registry Docker repository, and grants least-privilege IAM roles (`roles/run.developer`, `roles/artifactregistry.writer`, `roles/iam.serviceAccountUser`, `roles/monitoring.metricWriter`, `roles/logging.logWriter`, `roles/storage.objectUser`, per-secret `roles/secretmanager.secretAccessor`, and minimal custom roles for `iam.serviceAccounts.signBlob` and `storage.buckets.get`).
+- `deploy/gcp/cloudbuild.yaml` builds `backend/Dockerfile`, pushes to Artifact Registry, and runs `deploy/gcp/release.sh`.
+- `deploy/gcp/release.sh` re-runs `check_bucket.py`, maps pinned Secret Manager versions from `deploy/gcp/secrets.txt`, and deploys a multi-container Cloud Run service (`vitalink-api`) with `api` on ingress port `3000` (`GCS_BUCKET`, `METRICS_ENABLED=true`, `MALWARE_SCAN_ENABLED=true`, `FCM_ENABLED=false`) and the Managed Prometheus sidecar `collector` (`cloud-run-gmp-sidecar:1.2.0`, depending on `api`'s `/health/ready` startup probe) scraping loopback `127.0.0.1:8080/metrics`.
+- `deploy/gcp/verify.sh` checks the active revision, runtime service account, two-container layout, authenticated `/health/live` and `/health/ready`, and confirms `/metrics` returns `404` on public ingress. `deploy/gcp/build-web.sh` verifies `/health/ready` before building Flutter web against the Cloud Run origin.
+
+```mermaid
+flowchart LR
+    GitHub["GitHub main branch"] --> CloudBuild["Cloud Build<br/>vitalink-build SA"]
+    CloudBuild --> AR["Artifact Registry<br/>vitalink/api"]
+    CloudBuild --> CloudRun["Cloud Run vitalink-api<br/>vitalink-runtime SA"]
+    subgraph CloudRunPod["Cloud Run revision containers"]
+        API["api container :3000<br/>loopback metrics :8080"]
+        Sidecar["collector sidecar<br/>cloud-run-gmp-sidecar"]
+        Sidecar -->|"localhost :8080/metrics"| API
+    end
+    CloudRun --> CloudRunPod
+    API --> GCS["Private GCS bucket<br/>GCS_BUCKET"]
+    API --> Secrets["Secret Manager<br/>pinned versions"]
+    API --> External["MongoDB, Redis, Twilio, scanner"]
+    Sidecar --> GMP["Cloud Monitoring<br/>Managed Prometheus"]
+    Grafana["Grafana dashboard<br/>deploy/gcp/grafana.json"] -. "queries" .-> GMP
+```
+
+These scripts are checked in and locally validated, but live execution in GCP, soft-delete review, secret provisioning, and hosted Managed Prometheus/Grafana verification remain pending. See the [GCP deployment manual](../operations/gcp-deployment-manual.md) and [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md).
+
 ## Checked-in EC2/Docker design
 
 ```mermaid

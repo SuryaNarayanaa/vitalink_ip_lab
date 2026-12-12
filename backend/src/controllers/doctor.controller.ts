@@ -1081,7 +1081,7 @@ export const updateProfilePicture = asyncHandler(async (req: Request, res: Respo
     uploadedFile = trackedUpload.metadata
     fileAsset = trackedUpload.asset
   } catch (error) {
-    logger.error("Error While Uploading profile to filebase", { error: sanitizeLogText(error) })
+    logger.error("Error While Uploading profile to object storage", { error: sanitizeLogText(error) })
     if (error instanceof FileValidationError) throw new ApiError(StatusCodes.BAD_REQUEST, error.message)
     throw new ApiError(StatusCodes.INSUFFICIENT_STORAGE, "Error While Uploading report to cloud")
   }

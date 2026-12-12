@@ -60,7 +60,7 @@ Tenant anchor with unique uppercase code, name, location, admin email, status, a
 <!-- model: FileAsset -->
 ### `FileAsset` / `fileassets`
 
-Authorization and integrity metadata for S3 objects: hospital, owner, optional patient context, purpose, provider, bucket/key, original name, detected MIME, byte size, SHA-256, status, creator, failure/deletion, and future retention eligibility. `(bucket, object_key)` is unique and tenant/owner/patient lookup indexes are present.
+Authorization and integrity metadata for stored clinical and profile objects: hospital, owner, optional patient context, purpose, `storage_provider` (`S3_COMPATIBLE` default for Filebase or `GCS` for Google Cloud Storage), bucket/key, original name, detected MIME, byte size, SHA-256, status, creator, failure/deletion, and future retention eligibility. `(bucket, object_key)` is unique and tenant/owner/patient lookup indexes are present. Runtime reads, compensations, and purges verify that the stored `storage_provider` matches the active bucket configuration before accessing object storage.
 
 <!-- model: Invoice -->
 ### `Invoice` / `invoices`

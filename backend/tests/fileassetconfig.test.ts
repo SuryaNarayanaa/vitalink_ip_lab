@@ -134,4 +134,67 @@ describe('FileAsset legacy cutoff config validation', () => {
     jest.resetModules()
     expect(() => require('@alias/config')).toThrow(/absolute URL|use HTTPS/)
   })
+
+  test('allows GCS-only production readiness without Filebase S3 credentials', () => {
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: 'production',
+      MONGO_URI: 'mongodb://example.invalid/vitalink',
+      JWT_SECRET: 'production-test-secret',
+      GCS_BUCKET: 'vitalink-gen-lang-client-0346067430-files',
+      ACCESS_KEY_ID: '',
+      SECRET_ACCESS_KEY: '',
+      S3_BUCKET_NAME: '',
+      FILE_ASSET_LEGACY_CUTOFF_AT: '2026-07-16T00:00:00.000Z',
+      ADMIN_TOTP_ENCRYPTION_KEY: 'test-only-admin-totp-encryption-key-32b',
+      TWILIO_ACCOUNT_SID: 'AC-test',
+      TWILIO_AUTH_TOKEN: 'test-token',
+      TWILIO_VERIFY_SERVICE_SID: 'VA-test',
+      MALWARE_SCAN_ENABLED: 'true',
+      MALWARE_SCAN_URL: 'https://scanner.example/scan',
+    }
+    jest.resetModules()
+
+    const { getMissingEnvironmentVariables, config } = require('@alias/config')
+    expect(config.gcsBucket).toBe('vitalink-gen-lang-client-0346067430-files')
+    expect(getMissingEnvironmentVariables()).toEqual([])
+  })
+
+  test('requires Filebase keys when S3_BUCKET_NAME is set alongside GCS_BUCKET', () => {
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: 'production',
+      MONGO_URI: 'mongodb://example.invalid/vitalink',
+      JWT_SECRET: 'production-test-secret',
+      GCS_BUCKET: 'vitalink-new-gcs',
+      S3_BUCKET_NAME: 'vitalink-legacy-s3',
+      ACCESS_KEY_ID: '',
+      SECRET_ACCESS_KEY: '',
+      FILE_ASSET_LEGACY_CUTOFF_AT: '2026-07-16T00:00:00.000Z',
+      ADMIN_TOTP_ENCRYPTION_KEY: 'test-only-admin-totp-encryption-key-32b',
+      TWILIO_ACCOUNT_SID: 'AC-test',
+      TWILIO_AUTH_TOKEN: 'test-token',
+      TWILIO_VERIFY_SERVICE_SID: 'VA-test',
+      MALWARE_SCAN_ENABLED: 'true',
+      MALWARE_SCAN_URL: 'https://scanner.example/scan',
+    }
+    jest.resetModules()
+
+    expect(() => require('@alias/config')).toThrow('Missing required environment variable in production: ACCESS_KEY_ID')
+  })
+
+  test.each([
+    { gcs: 'gs://vitalink-files', s3: '' },
+    { gcs: 'INVALID_UPPER', s3: '' },
+    { gcs: 'same-bucket', s3: 'same-bucket' },
+  ])('rejects invalid or colliding GCS_BUCKET ($gcs)', ({ gcs, s3 }) => {
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: 'test',
+      GCS_BUCKET: gcs,
+      S3_BUCKET_NAME: s3,
+    }
+    jest.resetModules()
+    expect(() => require('@alias/config')).toThrow('GCS_BUCKET must be a bare bucket name distinct from S3_BUCKET_NAME')
+  })
 })

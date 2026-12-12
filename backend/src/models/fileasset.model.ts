@@ -7,6 +7,7 @@ export enum FileAssetPurpose {
 }
 
 export enum FileAssetStorageProvider {
+  GCS = 'GCS',
   S3_COMPATIBLE = 'S3_COMPATIBLE',
 }
 

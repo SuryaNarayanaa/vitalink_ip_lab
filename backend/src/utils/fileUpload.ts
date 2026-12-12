@@ -1,3 +1,4 @@
+import { gcsFile, purgeGcsVersions } from '@alias/config/gcs-client'
 import { createHash, randomUUID } from 'crypto'
 import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, ListObjectVersionsCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
@@ -78,6 +79,12 @@ export function buildS3Key(folder: string, detectedExtension: DetectedFileType['
 }
 
 async function createUploadUrl(key: string, type: string) {
+  if (config.gcsBucket) {
+    const [url] = await gcsFile(key).getSignedUrl({
+      version: 'v4', action: 'write', expires: Date.now() + 3600000, contentType: type,
+    })
+    return url
+  }
   if (!config.bucketName) throw new Error('S3_BUCKET_NAME is not configured')
   const command = new PutObjectCommand({ Bucket: config.bucketName, Key: key, ContentType: type })
   return getSignedUrl(client, command, { expiresIn: 3600 })
@@ -98,6 +105,12 @@ export async function getUploadUrl(folder: string, file: Express.Multer.File) {
 
 export async function getDownloadUrl(key: string, bucket = config.bucketName) {
   if (!bucket) throw new Error('S3_BUCKET_NAME is not configured')
+  if (bucket === config.gcsBucket) {
+    const [url] = await gcsFile(key).getSignedUrl({
+      version: 'v4', action: 'read', expires: Date.now() + 3600000,
+    })
+    return url
+  }
   const command = new GetObjectCommand({ Bucket: bucket, Key: key })
   return getSignedUrl(client, command, { expiresIn: 3600 })
 }
@@ -141,7 +154,7 @@ export async function prepareFileUpload(
   const key = buildS3Key(folder, description.extension)
   return {
     uploadUrl: await createUploadUrl(key, description.mime),
-    bucket: config.bucketName!,
+    bucket: config.gcsBucket || config.bucketName!,
     key,
     originalFilename: file.originalname,
     detectedMime: description.mime,
@@ -194,12 +207,17 @@ export async function uploadFile(
 
 export async function deleteFile(key: string, bucket = config.bucketName) {
   if (!bucket) throw new Error('S3_BUCKET_NAME is not configured')
+  if (bucket === config.gcsBucket) {
+    await gcsFile(key).delete({ ignoreNotFound: true })
+    return
+  }
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
 }
 
 /** Permanently removes all versions and delete markers for a patient purge. */
 export async function purgeFilePermanently(key: string, bucket = config.bucketName) {
   if (!bucket) throw new Error('S3_BUCKET_NAME is not configured')
+  if (bucket === config.gcsBucket) return purgeGcsVersions(key)
   let keyMarker: string | undefined
   let versionIdMarker: string | undefined
   const versions: Array<{ Key: string; VersionId: string }> = []
@@ -236,19 +254,22 @@ export async function purgeFilePermanently(key: string, bucket = config.bucketNa
 
 export async function readStoredFileMetadata(key: string, bucket = config.bucketName) {
   if (!bucket) throw new Error('S3_BUCKET_NAME is not configured')
+  const buffer = bucket === config.gcsBucket
+    ? (await gcsFile(key).download())[0]
+    : await readFilebaseBytes(key, bucket)
+  const detected = detectFileType(buffer)
+  if (!detected) throw new FileValidationError(`Stored object ${key} has an unsupported byte signature`)
+  return {
+    bucket, key, detectedMime: detected.mime, byteSize: buffer.length,
+    sha256Checksum: createHash('sha256').update(buffer).digest('hex'),
+  }
+}
+
+async function readFilebaseBytes(key: string, bucket: string) {
   const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
   const body = response.Body
   if (!body || typeof (body as any).transformToByteArray !== 'function') {
     throw new Error(`Storage provider returned no readable body for ${key}`)
   }
-  const buffer = Buffer.from(await (body as any).transformToByteArray())
-  const detected = detectFileType(buffer)
-  if (!detected) throw new FileValidationError(`Stored object ${key} has an unsupported byte signature`)
-  return {
-    bucket,
-    key,
-    detectedMime: detected.mime,
-    byteSize: buffer.length,
-    sha256Checksum: createHash('sha256').update(buffer).digest('hex'),
-  }
+  return Buffer.from(await (body as any).transformToByteArray())
 }

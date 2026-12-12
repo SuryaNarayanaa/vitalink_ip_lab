@@ -1,3 +1,4 @@
+import { observeRequest } from './utils/metrics'
 import express, { Request, Response, NextFunction } from "express";
 import helmet from "helmet";
 import router from "./routes";
@@ -19,6 +20,7 @@ import { enforceSystemFeatureFlags } from './middlewares/systemConfig.middleware
 import { safeRequestUrl } from './utils/request-log'
 
 const app = express();
+if (process.env.METRICS_ENABLED === 'true') app.use(observeRequest)
 app.set('trust proxy', config.trustProxy);
 const dbStates: Record<number, string> = {
   0: 'disconnected',

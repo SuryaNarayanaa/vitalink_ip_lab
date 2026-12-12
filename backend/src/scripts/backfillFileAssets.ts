@@ -1,10 +1,11 @@
+import { providerForBucket } from '@alias/config/storage-provider'
 import 'dotenv/config'
 import path from 'path'
 import mongoose from 'mongoose'
 import connectDB from '@alias/config/db'
 import { config } from '@alias/config'
 import { DoctorProfile, FileAsset, PatientProfile, User } from '@alias/models'
-import { FileAssetPurpose, FileAssetStatus, FileAssetStorageProvider } from '@alias/models/fileasset.model'
+import { FileAssetPurpose, FileAssetStatus } from '@alias/models/fileasset.model'
 import { readStoredFileMetadata } from '@alias/utils/fileUpload'
 
 type Options = { execute: boolean; limit?: number }
@@ -85,7 +86,7 @@ export async function findOrCreateAsset(input: {
     owner_user_id: input.ownerUserId,
     patient_profile_id: input.patientProfileId,
     purpose: input.purpose,
-    storage_provider: FileAssetStorageProvider.S3_COMPATIBLE,
+    storage_provider: providerForBucket(bucket),
     bucket,
     object_key: input.objectKey,
     original_filename: path.basename(input.objectKey),

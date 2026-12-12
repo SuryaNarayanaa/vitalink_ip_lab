@@ -14,6 +14,8 @@
 | Notification counters | In-process enqueue/process/success/retry/dead-letter/recovery counters | Admin reminder-delivery health service/tests; resets on process restart |
 | Durable delivery state | Queryable outbox status, attempts, leases, errors and expiry | MongoDB and hospital-scoped health endpoint |
 | Container log retention | Docker `json-file`, 10 MB, three files per service | Checked-in Compose path |
+| Prometheus HTTP metrics | Opt-in `prom-client` histogram `vitalink_http_duration_seconds` labeled only by `status_class` (`2xx`, `4xx`, `5xx`, etc.); excludes paths, IDs, and query strings | Loopback `127.0.0.1:8080/metrics` when `METRICS_ENABLED=true` and `PORT != 8080`; not mounted on API ingress |
+| Cloud Run Prometheus sidecar & dashboard template | Checked-in `cloud-run-gmp-sidecar:1.2.0` container in `deploy/gcp/release.sh` and Grafana template in `deploy/gcp/grafana.json` | Checked-in GCP deployment artifacts; live ingestion and Grafana hosting are unverified |
 
 ## Event flow
 
@@ -22,6 +24,9 @@ flowchart LR
     Request["HTTP request"] --> RequestId["Sanitize or generate request ID"]
     RequestId --> Morgan["Morgan access event"]
     RequestId --> Code["Controller/service structured events"]
+    RequestId --> Metrics{"METRICS_ENABLED=true?"}
+    Metrics -- Yes --> PromLoopback["Loopback 127.0.0.1:8080/metrics<br/>status_class histogram only"]
+    PromLoopback -. "scraped in Cloud Run" .-> Sidecar["GMP sidecar<br/>cloud-run-gmp-sidecar:1.2.0"]
     Morgan --> Redact["Winston sanitizer"]
     Code --> Redact
     Redact --> Console["Container console logs"]
@@ -34,7 +39,7 @@ flowchart LR
 
 ## What is not implemented
 
-No checked-in Prometheus endpoint, metrics backend, dashboard, alert rules, distributed tracing, error-tracking SDK, SIEM integration, synthetic monitoring, on-call schedule, or formal SLO exists. Loki transport is optional configuration, not proof that a Loki instance is deployed or retained.
+No live hosted Prometheus/Grafana deployment, Grafana authentication, alert rules, distributed tracing, error-tracking SDK, SIEM integration, synthetic monitoring, on-call schedule, or formal SLO is verified in production. `METRICS_ENABLED=true` enables loopback Prometheus exposition (`127.0.0.1:8080/metrics`), and `deploy/gcp/release.sh` plus `deploy/gcp/grafana.json` define the Cloud Run Managed Prometheus sidecar and dashboard template, but live ingestion into Cloud Monitoring and Grafana hosting remain unverified. Loki transport is optional configuration, not proof that a Loki instance is deployed or retained.
 
 ## Recommended alert design
 

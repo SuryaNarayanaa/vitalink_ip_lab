@@ -124,6 +124,7 @@ nav:
       - "ADR-0014: Vercel GitHub web deployments": decisions/0014-vercel-github-web-deployments.md
       - "ADR-0015: Doctor attention and review state": decisions/0015-doctor-attention-and-review-state.md
       - "ADR-0016: Runtime presentation properties": decisions/0016-runtime-presentation-properties.md
+      - "ADR-0017: GCP Cloud Run, GCS, and Prometheus sidecar": decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md
   - Reference:
       - GCP database and storage research: reference/gcp-database-storage-research.md
       - Environments: environments.md

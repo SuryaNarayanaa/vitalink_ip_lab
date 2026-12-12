@@ -1,3 +1,4 @@
+import { createMetricsServer } from './utils/metrics'
 import app from "./app";
 import { config } from "./config";
 import connectDB from "./config/db";
@@ -11,6 +12,7 @@ import { startNotificationDeliveryRecovery, stopNotificationDeliveryRecovery } f
 import { closeNotificationDeliveryQueue } from '@alias/jobs/notification-delivery.queue'
 
 let server: Server | null = null;
+let metrics: Server | undefined
 let shuttingDown = false;
 
 async function shutdown(signal: string) {
@@ -20,6 +22,7 @@ async function shutdown(signal: string) {
   logger.info(`${signal} received. Shutting down gracefully.`);
 
   try {
+    metrics?.close()
     stopNotificationDeliveryRecovery()
     await stopNotificationDeliveryWorker()
     await closeNotificationDeliveryQueue()
@@ -59,6 +62,10 @@ async function startServer() {
     await connectDB();
     startNotificationDeliveryWorker()
     startNotificationDeliveryRecovery()
+    if (process.env.METRICS_ENABLED === 'true') {
+      if (PORT === 8080) throw new Error('Port 8080 is reserved for the metrics sidecar')
+      metrics = createMetricsServer().listen(8080, '127.0.0.1')
+    }
     server = app.listen(PORT, () => {
       logger.info(`Server is running on port ${PORT}`);
     });

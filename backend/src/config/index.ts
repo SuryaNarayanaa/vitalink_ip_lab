@@ -11,6 +11,7 @@ interface Config {
   accessKeyId: string
   secretAccessKey: string
   bucketName?: string
+  gcsBucket?: string
   fileAssetLegacyCutoffAt: Date
   apiVersion: string
   legacyApiSunsetDate: string
@@ -208,6 +209,13 @@ function getMalwareScanUrl() {
 }
 
 /** Returns required runtime keys without exposing any configured values. */
+const gcsBucket = getEnv('GCS_BUCKET')
+const filebaseBucket = getEnv('S3_BUCKET_NAME')
+const needsFilebase = !gcsBucket || !!filebaseBucket
+if (gcsBucket && (!/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/.test(gcsBucket) || gcsBucket === filebaseBucket)) {
+  throw new Error('GCS_BUCKET must be a bare bucket name distinct from S3_BUCKET_NAME')
+}
+
 export function getMissingEnvironmentVariables(): string[] {
   if (!isProduction && !isStaging) {
     return []
@@ -216,9 +224,7 @@ export function getMissingEnvironmentVariables(): string[] {
   const required = [
     'MONGO_URI',
     'JWT_SECRET',
-    'ACCESS_KEY_ID',
-    'SECRET_ACCESS_KEY',
-    'S3_BUCKET_NAME',
+    ...(needsFilebase ? ['ACCESS_KEY_ID', 'SECRET_ACCESS_KEY', 'S3_BUCKET_NAME'] : ['GCS_BUCKET']),
     'FILE_ASSET_LEGACY_CUTOFF_AT',
     'ADMIN_TOTP_ENCRYPTION_KEY',
     'TWILIO_ACCOUNT_SID',
@@ -255,9 +261,11 @@ export const config: Config = {
   jwtExpiresIn: (getEnv('JWT_EXPIRES_IN', { defaultValue: '1h' }) as StringValue),
   nodeEnv,
   logLevel: getEnv('LOG_LEVEL', { defaultValue: 'info' }),
-  accessKeyId: getEnv('ACCESS_KEY_ID', { requiredInProduction: true }),
-  secretAccessKey: getEnv('SECRET_ACCESS_KEY', { requiredInProduction: true }),
-  bucketName: getEnv('S3_BUCKET_NAME', { requiredInProduction: true }),
+  accessKeyId: getEnv('ACCESS_KEY_ID', { requiredInProduction: needsFilebase }),
+  secretAccessKey: getEnv('SECRET_ACCESS_KEY', { requiredInProduction: needsFilebase }),
+  gcsBucket,
+  // Untracked legacy keys stay on Filebase during a mixed-provider rollout.
+  bucketName: filebaseBucket || gcsBucket || getEnv('S3_BUCKET_NAME', { requiredInProduction: true }),
   fileAssetLegacyCutoffAt: getIsoDateEnv('FILE_ASSET_LEGACY_CUTOFF_AT', {
     requiredInProduction: true,
     requiredInStaging: true,

@@ -1,5 +1,25 @@
 # Documentation validation report
 
+## GCP Cloud Run, GCS storage, and Managed Prometheus sidecar, 2026-12-12
+
+Added dual-provider Google Cloud Storage support (`backend/src/config/gcs-client.ts`, `backend/src/config/storage-provider.ts`, `FileAssetStorageProvider.GCS`, and `GCS_BUCKET` validation/readiness), loopback-only Prometheus HTTP metrics (`backend/src/utils/metrics.ts`, `METRICS_ENABLED`, `127.0.0.1:8080/metrics`, status-class-only histogram), and checked-in Cloud Run/IAM/Cloud Build/Grafana scripts under `deploy/gcp/`, alongside [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md) and updated deployment, security, entity, environment, and monitoring documentation.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Backend TypeScript build | Pass | `npm.cmd run build` (`tsc && tsc-alias`) in `backend/` |
+| Focused GCS, purge, backfill, config, and metrics suites | Pass | 5 suites, 53 tests (`gcp.test`, `fileupload.test`, `patientfilepurge.test`, `backfillfileassets.test`, `fileassetconfig.test`) |
+| All non-container backend suites | Pass | 33 suites, 259 tests with `npx.cmd jest --runInBand --runTestsByPath` |
+| GCP script & config validation | Pass | `bash -n` on all 5 `deploy/gcp/*.sh` scripts; LF-only check on scripts and `secrets.txt`; JSON/YAML parse of `grafana.json` and `cloudbuild.yaml`; synthetic pass/fail/null-field tests on `deploy/gcp/check_bucket.py` |
+| Production dependency audit | Existing upstream advisories | `npm.cmd audit --omit=dev --audit-level=high` reported pre-existing advisories in `mongodb`/`mongoose`, `websocket-driver` (`firebase-admin`), and `cross-spawn`; neither `@google-cloud/storage` nor `prom-client` added high/critical advisories |
+| Documentation contract | Pass | `python scripts/docs/validate_docs.py`: 121 local links, 122 matching API operations, 20 matching models, identical OpenAPI copies, 6 workflow YAML files |
+| Strict MkDocs build | Pass | `mkdocs build --strict` succeeded |
+| OpenAPI lint | Pass with warnings | `npm.cmd run lint:openapi --prefix backend`: valid description, 106 pre-existing warnings |
+| Mermaid | Pass | Extracted and rendered all 29 diagrams with `@mermaid-js/mermaid-cli` |
+| Structurizr | Not rerun | `docs/architecture/workspace.dsl` was not modified in this change (Docker daemon unavailable) |
+| Whitespace integrity | Pass | `git diff --check` |
+| Docker build & container-backed tests | Unverified | Docker Desktop's Linux engine was stopped during this run, so `docker build -t vitalink-gcp:check backend` and Testcontainers MongoDB/Redis suites remain unverified |
+| Live GCP execution & observability | Unverified | No live GCP resources, secrets, triggers, Cloud Run revisions, or Grafana dashboards were deployed from this workstation; see [open questions](open-questions.md#gcp-cloud-run-gcs-and-managed-prometheus-rollout-verification-2026-12-12) |
+
 ## Report date semantics, 2026-11-15
 
 Inspected the shared PremiumReportCard, its doctor/patient consumers and the report date mapping. The removed Recorded at subtitle formatted test_date as a time, which invented midnight for date-only values. Cards now retain the test date and omit the recording-time claim for every report. No recorded timestamp is inferred from test_date, and stored dates are unchanged.

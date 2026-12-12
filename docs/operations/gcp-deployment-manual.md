@@ -10,14 +10,15 @@ The deployment has a Cloud Run API, a separately built Flutter frontend, and ext
 
 | Component | Location and responsibility |
 | --- | --- |
-| Backend API | Cloud Run container built from backend/Dockerfile |
-| Web application | Existing Vercel project vitalinkwebapp; API origin compiled into Flutter |
+| Backend API | Cloud Run container built from backend/Dockerfile, optionally paired with `cloud-run-gmp-sidecar:1.2.0` (`deploy/gcp/release.sh`) |
+| Web application | Existing Vercel project vitalinkwebapp or `deploy/gcp/build-web.sh`; API origin compiled into Flutter |
 | Database | MongoDB Atlas or another approved MongoDB deployment |
 | Shared coordination | Redis reachable from Cloud Run for queues and shared security state |
-| Clinical files | Filebase S3 endpoint used by the current storage adapter |
+| Clinical files | Private Google Cloud Storage bucket (`GCS_BUCKET`, Workload Identity / `signBlob`) or legacy Filebase S3 (`S3_BUCKET_NAME`) |
 | External delivery | Twilio Verify and optional Firebase Cloud Messaging |
 | Upload scanning | Separately operated HTTPS scanner |
-| Secrets | Google Secret Manager, injected into the Cloud Run runtime |
+| Secrets | Google Secret Manager, pinned by version in `deploy/gcp/secrets.txt` and injected into Cloud Run |
+| Observability | Cloud Logging plus optional loopback Prometheus (`METRICS_ENABLED=true`) scraped by Managed Prometheus sidecar; Grafana template in `deploy/gcp/grafana.json` |
 
 The API address recorded in the existing runbook is https://vitalink-ip-lab-98286338620.europe-west1.run.app and the web address is https://vitalinkwebapp.vercel.app. Confirm both in the provider dashboards before using them. These are recorded targets, not a fresh live-health observation for this manual. The service region in that API address is europe-west1; confirm the project ID and service name in Cloud Run rather than deriving them from the hostname.
 
@@ -52,7 +53,12 @@ MongoDB must be reachable before the server starts listening because server star
 
 Redis must use a reachable external endpoint. The Compose value redis://redis:6379 resolves only inside that Compose network and must not be copied into Cloud Run. Use an approved managed or private Redis service and configure the required network path. Use rediss:// where that endpoint requires TLS. The backend supports process-local fallbacks for some Redis consumers, so missing Redis can reduce shared behavior even when a basic HTTP check succeeds.
 
-The storage adapter uses https://s3.filebase.com. Supply the matching ACCESS_KEY_ID, SECRET_ACCESS_KEY, and S3_BUCKET_NAME. A Google Cloud Storage bucket is not a drop-in replacement for this adapter. Confirm a sandbox upload and authorized read before enabling clinical uploads.
+The backend supports dual-provider object storage through `backend/src/utils/fileUpload.ts`, `backend/src/config/gcs-client.ts`, and `backend/src/config/storage-provider.ts`.
+
+- **Google Cloud Storage (recommended for Cloud Run):** set `GCS_BUCKET` to a bare private bucket name (for example `vitalink-<project>-files`). New uploads record `storage_provider: GCS` and use `@google-cloud/storage` v4 signed URLs signed via the Cloud Run runtime service account's `iam.serviceAccounts.signBlob` permission (`iamcredentials.googleapis.com` enabled). Permanent patient-file purge refuses to run when GCS soft delete is active (`retentionDurationSeconds !== 0`), and `deploy/gcp/check_bucket.py` gates setup and release on public-access prevention, uniform bucket-level access, zero soft-delete retention, no retention policy, and no default event-based hold.
+- **Filebase S3 (legacy / mixed rollout):** keep `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, and `S3_BUCKET_NAME` configured (with a bucket name distinct from `GCS_BUCKET`) whenever existing `S3_COMPATIBLE` `FileAsset` records must remain readable or purgeable alongside new GCS uploads. Setting `GCS_BUCKET` alone satisfies production storage readiness without Filebase keys.
+
+Confirm a sandbox upload, authorized download, and purge check before enabling clinical uploads.
 
 Provide an HTTPS scanner through MALWARE_SCAN_URL. The scanner must return a JSON response with clean set to true for a clean upload. Configure its token through MALWARE_SCAN_AUTH_TOKEN when required. Scanner failure or timeout rejects an upload before storage.
 
@@ -67,8 +73,8 @@ Open Secret Manager and create secrets using the environment names below or your
 | MONGO_URI | Target MongoDB URI including database name |
 | JWT_SECRET | Strong environment-specific signing secret |
 | ADMIN_TOTP_ENCRYPTION_KEY | Stable environment-specific key for stored administrator TOTP material |
-| ACCESS_KEY_ID | Filebase access key identifier |
-| SECRET_ACCESS_KEY | Filebase secret key |
+| ACCESS_KEY_ID | Filebase access key identifier (required only when `S3_BUCKET_NAME` is used or `GCS_BUCKET` is unset) |
+| SECRET_ACCESS_KEY | Filebase secret key (required only when `S3_BUCKET_NAME` is used or `GCS_BUCKET` is unset) |
 | TWILIO_ACCOUNT_SID | Twilio account identifier |
 | TWILIO_AUTH_TOKEN | Twilio credential |
 | TWILIO_VERIFY_SERVICE_SID | Verify service identifier |
@@ -90,6 +96,16 @@ Preserve the existing TOTP encryption key during routine deployments. Replacing 
 4. If the interface has a separate build-context field, set it to backend. The Dockerfile copies package.json and package-lock.json from that context. A repository-root build context will not match those COPY instructions.
 5. Save the build settings. Review the resulting Cloud Build trigger, target service, Artifact Registry image, and branch before running it.
 6. Run the approved build and follow its logs. Confirm npm ci, TypeScript compilation, production dependency installation, image creation, and deployment complete successfully. Match the build source SHA to the release record.
+
+### Checked-in GCP automation (`deploy/gcp/`)
+
+The repository includes project-scoped automation scripts for separated service accounts, Cloud Build, Cloud Run with the Managed Prometheus sidecar, and verification (see [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md)):
+
+1. **Bucket retention review & Secret Manager provisioning (project owner):** review and disable GCS soft delete if permanent patient purge is required, then create enabled versions matching `deploy/gcp/secrets.txt` (`vitalink-<KEY>`).
+2. **Owner IAM and repository bootstrap:** run `deploy/gcp/owner-setup.sh` as project owner to verify bucket metadata (`deploy/gcp/check_bucket.py`) and secret versions, create `vitalink-build` and `vitalink-runtime` service accounts, create the `vitalink` Artifact Registry repository, and grant least-privilege roles (including `iam.serviceAccounts.signBlob` and `storage.buckets.get`).
+3. **Cloud Build trigger:** connect GitHub in Cloud Build, then run `deploy/gcp/trigger.sh` to create the `vitalink-main` trigger executing `deploy/gcp/cloudbuild.yaml` and `deploy/gcp/release.sh`.
+4. **Release verification:** run `deploy/gcp/verify.sh` to validate the runtime service account, `api` + `collector` containers, authenticated `/health/live` and `/health/ready`, and confirm `/metrics` returns `404` on ingress.
+5. **Frontend build and Grafana:** after approving public API ingress (or gateway) and CORS origins, run `deploy/gcp/build-web.sh <cloud-run-origin>` and import `deploy/gcp/grafana.json` into Grafana backed by Cloud Monitoring Managed Prometheus.
 
 ### Equivalent local build for diagnosis
 
@@ -135,7 +151,9 @@ Set the following ordinary variables in the container configuration. Map sensiti
 | API_VERSION | v1 |
 | CORS_ALLOWED_ORIGINS | Exact comma-separated browser origins such as https://vitalinkwebapp.vercel.app |
 | TRUST_PROXY | Validate the trusted proxy path; the production source default is one hop |
-| S3_BUCKET_NAME | Matching Filebase bucket name |
+| GCS_BUCKET | Bare private Google Cloud Storage bucket name; routes new uploads to GCS |
+| S3_BUCKET_NAME | Matching Filebase bucket name when retaining or migrating legacy `S3_COMPATIBLE` objects (must differ from `GCS_BUCKET`) |
+| METRICS_ENABLED | `true` on Cloud Run with the Managed Prometheus sidecar (binds loopback `127.0.0.1:8080/metrics`, requires `PORT != 8080`) |
 | FILE_ASSET_LEGACY_CUTOFF_AT | Approved migration timestamp in ISO 8601 format |
 | MALWARE_SCAN_ENABLED | true in production and staging |
 | MALWARE_SCAN_URL | Reachable HTTPS scanner endpoint |

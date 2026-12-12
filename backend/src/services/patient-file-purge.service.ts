@@ -1,3 +1,4 @@
+import { checkedBucket } from '@alias/config/storage-provider'
 import { StatusCodes } from 'http-status-codes'
 import type { Types } from 'mongoose'
 import { DoctorProfile, FileAsset, PatientProfile, User } from '@alias/models'
@@ -138,12 +139,12 @@ async function loadPurgeContext(input: PatientFilePurgeInput) {
     throw new ApiError(StatusCodes.CONFLICT, 'Patient file ownership mismatch requires reconciliation before purge')
   }
   const typedAssets = assets as FileAssetDocument[]
-  const trackedDefaultBucketKeys = new Set(
+  const trackedBucketKeys = new Set(
     typedAssets
-      .filter(asset => asset.bucket === config.bucketName)
+      .filter(asset => asset.bucket === config.bucketName || asset.bucket === config.gcsBucket)
       .map(asset => asset.object_key),
   )
-  const legacyKeys = embeddedObjectKeys(profile).filter(key => !trackedDefaultBucketKeys.has(key))
+  const legacyKeys = embeddedObjectKeys(profile).filter(key => !trackedBucketKeys.has(key))
   if (legacyKeys.length > 0) {
     const [externalKeyOwner, otherPatientReference, doctorReference] = await Promise.all([
       FileAsset.findOne({
@@ -251,7 +252,7 @@ export async function purgePatientFileAssets(input: PatientFilePurgeInput): Prom
       if (asset.status === FileAssetStatus.DELETED) continue
       await renewPurgeExecution(input, executionId)
       try {
-        await purgeFilePermanently(asset.object_key, asset.bucket)
+        await purgeFilePermanently(asset.object_key, checkedBucket(asset))
         await FileAsset.updateOne(
           { _id: asset._id },
           { $set: { status: FileAssetStatus.DELETED, deleted_at: new Date() }, $unset: { failure_reason: '' } },
