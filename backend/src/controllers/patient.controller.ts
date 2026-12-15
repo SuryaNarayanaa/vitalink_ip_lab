@@ -1,9 +1,11 @@
 import { Request, Response } from 'express'
+import mongoose from 'mongoose'
 import { ApiError, ApiResponse, asyncHandler } from '@alias/utils'
 import { StatusCodes } from 'http-status-codes'
-import { Notification, PatientProfile, User } from '@alias/models'
+import { FileAsset, Notification, PatientProfile, User } from '@alias/models'
 import { NotificationPriority, NotificationType } from '@alias/models/notification.model'
 import { UserType } from '@alias/validators'
+import { normalizeIndianPrimaryPhoneNumber } from '@alias/validators/phone.validator'
 import { isFeatureEnabled } from '@alias/services/config.service'
 import * as notificationService from '@alias/services/notification.service'
 import { registerUserNotificationStream } from '@alias/services/realtime-notification.service'
@@ -16,6 +18,7 @@ import type {
 	MarkNotificationReadInput,
 	MarkDoctorUpdateReadInput,
 	NotificationsQueryInput,
+	ReportsQueryInput,
 	ReportInput,
 	TakeDosageInput,
 	UpdateHealthLog,
@@ -23,11 +26,21 @@ import type {
 } from '@alias/validators/patient.validator'
 import logger, { sanitizeLogText } from '@alias/utils/logger'
 import { FileValidationError, isLegacyFileReferenceEligible } from '@alias/utils/fileUpload'
-import { FileAssetPurpose } from '@alias/models/fileasset.model'
+import { MalwareScanError } from '@alias/services/malware-scan.service'
+import { FileAssetPurpose, FileAssetStatus } from '@alias/models/fileasset.model'
 import { compensateFileAsset, resolveAssetDownloadUrl, resolveAssetDownloadUrls, retireReplacedFileAsset, uploadTrackedFile } from '@alias/services/fileasset.service'
 import { config } from '@alias/config'
 import { buildDoseHistory } from '@alias/services/doctor-attention.service'
-import { parseStrictDateOnly } from '@alias/utils/dateOnly'
+import {
+	calendarDateKeyInTimeZone,
+	formatDDMMYYYY,
+	nextUtcDay,
+	parseStrictDateOnly,
+	subtractUtcMonthsClamped,
+	toUtcMidnight,
+	utcDateFromKey,
+	utcDateOnlyKey,
+} from '@alias/utils/dateOnly'
 import { getSafeInrTargetRange } from '@alias/utils/inrThresholds'
 import { acquirePatientFileOperationLease } from '@alias/services/patient-file-purge.service'
 import { createNotificationStreamTicket } from '@alias/services/notification-stream-ticket.service'
@@ -97,6 +110,72 @@ const getPatientProfileOrThrow = async (profileId: unknown, notFoundMessage = 'P
 const ensureClinicalMutationAllowed = (profile: { account_status?: string }) => {
 	if (profile.account_status === 'AssignmentConflict') {
 		throw new ApiError(StatusCodes.CONFLICT, 'Clinical updates are paused while care assignment is under review')
+	}
+}
+
+const setNoStore = (res: Response) => {
+	res.set('Cache-Control', 'no-store')
+}
+
+const sanitizePatientProfileForResponse = <T extends Record<string, any> | null | undefined>(profile: T): T => {
+	if (!profile || typeof profile !== 'object') return profile
+	const plain = typeof (profile as any).toObject === 'function' ? (profile as any).toObject() : { ...profile }
+	delete plain.file_operation_leases
+	delete plain.file_purge
+	delete plain.assigned_doctor_fence
+	delete plain.security_version
+	return plain
+}
+
+const mapFileUploadError = (error: unknown, fallbackMessage: string): ApiError => {
+	if (error instanceof ApiError) return error
+	if (error instanceof FileValidationError) {
+		return new ApiError(StatusCodes.BAD_REQUEST, error.message)
+	}
+	if (error instanceof MalwareScanError) {
+		if (error.code === 'INFECTED') {
+			return new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, error.message)
+		}
+		return new ApiError(
+			StatusCodes.SERVICE_UNAVAILABLE,
+			'File security scan is temporarily unavailable. Please try again later.',
+		)
+	}
+	return new ApiError(StatusCodes.BAD_GATEWAY, fallbackMessage)
+}
+
+const resolveOptionalAssetDownloadUrl = async (
+	input: Parameters<typeof resolveAssetDownloadUrl>[0],
+	context: { endpoint: string; field: string },
+): Promise<string | null> => {
+	try {
+		return await resolveAssetDownloadUrl(input)
+	} catch (error) {
+		if (error instanceof ApiError && error.statusCode === StatusCodes.FORBIDDEN) {
+			throw error
+		}
+		if (error instanceof ApiError && error.statusCode === StatusCodes.NOT_FOUND) {
+			if (input.fileAssetId && mongoose.Types.ObjectId.isValid(String(input.fileAssetId))) {
+				const existing = await FileAsset.findById(input.fileAssetId)
+					.select('hospital_id status deleted_at')
+					.lean()
+				if (
+					existing &&
+					existing.status === FileAssetStatus.ACTIVE &&
+					!existing.deleted_at &&
+					String(existing.hospital_id) !== String(input.hospitalId)
+				) {
+					throw error
+				}
+			}
+			logger.warn('patient.file_asset_missing_degraded', {
+				endpoint: context.endpoint,
+				field: context.field,
+				fileAssetId: input.fileAssetId ? String(input.fileAssetId) : undefined,
+			})
+			return null
+		}
+		throw error
 	}
 }
 
@@ -335,9 +414,13 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 	delete patientData.failed_login_attempts
 	delete patientData.locked_until
 	delete patientData.last_failed_login_at
+	delete patientData.security_version
+	if (patientData.profile_id && typeof patientData.profile_id === 'object') {
+		patientData.profile_id = sanitizePatientProfileForResponse(patientData.profile_id)
+	}
 	const patientProfile = patientData.profile_id
 	if (patientProfile?.profile_picture_url) {
-		patientProfile.profile_picture_url = await resolveAssetDownloadUrl({
+		patientProfile.profile_picture_url = await resolveOptionalAssetDownloadUrl({
 			fileAssetId: patientProfile.profile_picture_file_asset_id,
 			legacyObjectKey: patientProfile.profile_picture_url,
 			hospitalId: patientProfile.hospital_id,
@@ -346,7 +429,7 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 			patientProfileId: patientProfile._id,
 			purpose: FileAssetPurpose.PATIENT_PROFILE_PICTURE,
 			legacyEligible: isLegacyFileReferenceEligible(patientProfile.createdAt),
-		})
+		}, { endpoint: 'getProfile', field: 'profile_picture_url' })
 	}
 	const assignedDoctor = patientProfile?.assigned_doctor_id
 	const assignedDoctorProfile = assignedDoctor?.profile_id
@@ -357,7 +440,7 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 		throw new ApiError(StatusCodes.FORBIDDEN, 'Cross-tenant doctor profile access is not allowed')
 	}
 	if (assignedDoctorProfile?.profile_picture_url) {
-		assignedDoctorProfile.profile_picture_url = await resolveAssetDownloadUrl({
+		assignedDoctorProfile.profile_picture_url = await resolveOptionalAssetDownloadUrl({
 			fileAssetId: assignedDoctorProfile.profile_picture_file_asset_id,
 			legacyObjectKey: assignedDoctorProfile.profile_picture_url,
 			hospitalId: assignedDoctorProfile.hospital_id,
@@ -365,9 +448,10 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 			ownerUserId: assignedDoctor._id,
 			purpose: FileAssetPurpose.DOCTOR_PROFILE_PICTURE,
 			legacyEligible: isLegacyFileReferenceEligible(assignedDoctorProfile.createdAt),
-		})
+		}, { endpoint: 'getProfile', field: 'assigned_doctor_id.profile_id.profile_picture_url' })
 	}
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', {
 		patient: patientData,
 		doctor_updates: {
@@ -390,8 +474,9 @@ export const getReport = asyncHandler(async (req: Request, res: Response) => {
 
 	// Presign only when explicitly requested (file preview). List/chart UIs
 	// should not pay N× FileAsset + S3 signing cost on every home load.
-	const includeUrls = String(req.query.include_urls ?? '').toLowerCase() === 'true'
-	const patientData = patient.toObject()
+	const query = (req.validatedQuery ?? req.query) as ReportsQueryInput['query']
+	const includeUrls = String(query.include_urls ?? '').toLowerCase() === 'true'
+	const patientData = sanitizePatientProfileForResponse(patient.toObject())
 	const { targetInrMin, targetInrMax } = getSafeInrTargetRange(
 		patientData.medical_config?.target_inr,
 	)
@@ -419,19 +504,36 @@ export const getReport = asyncHandler(async (req: Request, res: Response) => {
 				legacyEligible: isLegacyFileReferenceEligible(report.uploaded_at),
 			}]
 		})
-		const urls = await resolveAssetDownloadUrls(resolveInputs)
+		let urls: (string | null)[]
+		try {
+			urls = await resolveAssetDownloadUrls(resolveInputs)
+		} catch (error) {
+			if (error instanceof ApiError && error.statusCode === StatusCodes.NOT_FOUND) {
+				urls = await Promise.all(resolveInputs.map((item) =>
+					resolveOptionalAssetDownloadUrl(item, { endpoint: 'getReport', field: 'inr_history.file_url' })
+				))
+			} else {
+				throw error
+			}
+		}
 		const urlByHistoryIndex = new Map<number, string | null>()
 		resolveIndexes.forEach((historyIndex, i) => {
 			urlByHistoryIndex.set(historyIndex, urls[i] ?? null)
 		})
 		patientData.inr_history = history.map((report, index) => attachTargetRange({
 			...report,
-			file_url: urlByHistoryIndex.has(index) ? urlByHistoryIndex.get(index) : report.file_url,
+			has_file: Boolean(report.file_url || report.file_asset_id),
+			file_url: urlByHistoryIndex.has(index) ? urlByHistoryIndex.get(index) : null,
 		})) as any
 	} else if (patientData.inr_history && Array.isArray(patientData.inr_history)) {
-		patientData.inr_history = (patientData.inr_history as any[]).map(attachTargetRange) as any
+		patientData.inr_history = (patientData.inr_history as any[]).map((report) => attachTargetRange({
+			...report,
+			has_file: Boolean(report.file_url || report.file_asset_id),
+			file_url: null,
+		})) as any
 	}
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Report fetched', { report: patientData }))
 })
 
@@ -446,12 +548,13 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 	if (!Number.isFinite(parsed_inr_value) || parsed_inr_value <= 0 || parsed_inr_value > 20) throw new ApiError(StatusCodes.BAD_REQUEST, 'INR value must be between 0 and 20')
 
 	// Parse the test_date if it's a string (Zod transformation doesn't mutate req.body)
-	const parsedTestDate = test_date instanceof Date ? test_date : parseDDMMYYYY(test_date)
-	if (dateOnlyKey(parsedTestDate) > clinicalDateKey(new Date())) {
+	const parsedTestDate = toUtcMidnight(test_date instanceof Date ? test_date : parseDDMMYYYY(test_date))
+	const nextTestDayUtc = nextUtcDay(parsedTestDate)
+	if (utcDateOnlyKey(parsedTestDate) > clinicalDateKey(new Date())) {
 		throw new ApiError(StatusCodes.BAD_REQUEST, 'A future INR test cannot be submitted')
 	}
 	if ((patientProfile.inr_history ?? []).some(entry =>
-		entry.test_date && dateOnlyKey(new Date(entry.test_date)) === dateOnlyKey(parsedTestDate)
+		entry.test_date && utcDateOnlyKey(new Date(entry.test_date)) === utcDateOnlyKey(parsedTestDate)
 	)) {
 		throw new ApiError(StatusCodes.CONFLICT, 'An INR measurement already exists for this clinical date')
 	}
@@ -459,7 +562,7 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 	const file = (req as any).file as Express.Multer.File | undefined
 
 	if (file) {
-		const allowed = ['application/pdf', 'image/png', 'image/jpeg']
+		const allowed = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg']
 		if (!allowed.includes(file.mimetype)) {
 			throw new ApiError(StatusCodes.BAD_REQUEST, 'Invalid file type. Only PDF, PNG, JPEG allowed')
 		}
@@ -486,10 +589,7 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 		} catch (error) {
 			await fileOperation.release()
 			logger.error("Error While Uploading File to object storage", { error: sanitizeLogText(error) })
-			if (error instanceof FileValidationError) {
-				throw new ApiError(StatusCodes.BAD_REQUEST, error.message)
-			}
-			throw new ApiError(StatusCodes.INSUFFICIENT_STORAGE, "Error While Uploading report to cloud")
+			throw mapFileUploadError(error, 'Unable to upload report to storage. Please try again later.')
 		}
 	}
 
@@ -506,7 +606,7 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 				_id: patientUser.profile_id,
 				account_status: 'Active',
 				'file_purge.state': { $nin: ['PURGING', 'COMPLETE'] },
-				inr_history: { $not: { $elemMatch: { test_date: parsedTestDate } } },
+				inr_history: { $not: { $elemMatch: { test_date: { $gte: parsedTestDate, $lt: nextTestDayUtc } } } },
 			},
 			{
 				$push: {
@@ -532,7 +632,7 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 				throw new ApiError(StatusCodes.CONFLICT, 'Clinical updates are paused while care assignment is under review')
 			}
 			if ((current.inr_history ?? []).some((entry: any) =>
-				new Date(entry.test_date).getTime() === parsedTestDate.getTime())) {
+				entry.test_date && utcDateOnlyKey(new Date(entry.test_date)) === utcDateOnlyKey(parsedTestDate))) {
 				throw new ApiError(StatusCodes.CONFLICT, 'An INR measurement already exists for this clinical date')
 			}
 			throw new ApiError(StatusCodes.CONFLICT, 'Patient clinical state changed while the report was being submitted')
@@ -544,7 +644,10 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 		await fileOperation?.release()
 	}
 
-	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Report submitted', { patient }))
+	setNoStore(res)
+	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Report submitted', {
+		patient: sanitizePatientProfileForResponse(patient),
+	}))
 
 	// Keep doctor portal caches in sync after the clinical response is already
 	// on the wire. Entire notify path is fire-and-forget (no awaits on this
@@ -598,7 +701,7 @@ export const missedDoses = asyncHandler(async (req: Request<{}, {}, {}>, res: Re
 	)
 	const missed = findMissedDoses(medicationDates, takenDates)
 
-	const today = dateFromClinicalKey(clinicalDateKey(new Date()))
+	const today = utcDateFromKey(clinicalDateKey(new Date()))
 	const sevenDaysAgo = new Date(today)
 	sevenDaysAgo.setUTCDate(today.getUTCDate() - 7)
 
@@ -614,6 +717,7 @@ export const missedDoses = asyncHandler(async (req: Request<{}, {}, {}>, res: Re
 		}
 	})
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Missed doses calculated',
 		{ recent_missed_doses, missed_doses: remaining_missed }))
 })
@@ -625,7 +729,8 @@ export const takeDosage = asyncHandler(async (req: Request<{}, {}, TakeDosageInp
 	const parsedDate = date instanceof Date ? date : parseDDMMYYYY(date)
 
 	// Normalize the date to midnight for consistent comparison
-	const normalizedDate = new Date(Date.UTC(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate()))
+	const normalizedDate = toUtcMidnight(parsedDate)
+	const nextDayUtc = nextUtcDay(normalizedDate)
 
 	// Get the patient profile
 	const patient = await getPatientProfileOrThrow(patientUser.profile_id)
@@ -635,10 +740,10 @@ export const takeDosage = asyncHandler(async (req: Request<{}, {}, TakeDosageInp
 	if (!therapyStart || !weeklyDosage) {
 		throw new ApiError(StatusCodes.BAD_REQUEST, 'Therapy start date or dosage schedule is missing')
 	}
-	if (dateOnlyKey(normalizedDate) < dateOnlyKey(new Date(therapyStart))) {
+	if (utcDateOnlyKey(normalizedDate) < utcDateOnlyKey(new Date(therapyStart))) {
 		throw new ApiError(StatusCodes.BAD_REQUEST, 'A dose cannot be recorded before therapy started')
 	}
-	if (dateOnlyKey(normalizedDate) > clinicalDateKey(new Date())) {
+	if (utcDateOnlyKey(normalizedDate) > clinicalDateKey(new Date())) {
 		throw new ApiError(StatusCodes.BAD_REQUEST, 'A future dose cannot be marked as taken')
 	}
 	const dayName = normalizedDate.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase()
@@ -650,7 +755,7 @@ export const takeDosage = asyncHandler(async (req: Request<{}, {}, TakeDosageInp
 	// Check if this date is already marked as taken
 	const takenDoses = patient.medical_config?.taken_doses || []
 	const alreadyTaken = takenDoses.some((takenDate: Date) => {
-		const normalizedTaken = new Date(Date.UTC(takenDate.getUTCFullYear(), takenDate.getUTCMonth(), takenDate.getUTCDate()))
+		const normalizedTaken = toUtcMidnight(new Date(takenDate))
 		return normalizedTaken.getTime() === normalizedDate.getTime()
 	})
 
@@ -663,9 +768,9 @@ export const takeDosage = asyncHandler(async (req: Request<{}, {}, TakeDosageInp
 		{
 			_id: patientUser.profile_id,
 			account_status: 'Active',
-			'medical_config.therapy_start_date': { $lte: normalizedDate },
+			'medical_config.therapy_start_date': { $lt: nextDayUtc },
 			[`weekly_dosage.${dayName}`]: { $gt: 0 },
-			'medical_config.taken_doses': { $ne: normalizedDate },
+			'medical_config.taken_doses': { $not: { $elemMatch: { $gte: normalizedDate, $lt: nextDayUtc } } },
 		},
 		{
 			$addToSet: {
@@ -678,13 +783,16 @@ export const takeDosage = asyncHandler(async (req: Request<{}, {}, TakeDosageInp
 		const current = await PatientProfile.findById(patientUser.profile_id)
 			.select('medical_config.taken_doses medical_config.therapy_start_date weekly_dosage')
 			.lean()
-		if (current?.medical_config?.taken_doses?.some(dose => dateOnlyKey(dose as unknown as Date) === dateOnlyKey(normalizedDate))) {
+		if (current?.medical_config?.taken_doses?.some(dose => utcDateOnlyKey(new Date(dose as unknown as Date)) === utcDateOnlyKey(normalizedDate))) {
 			throw new ApiError(StatusCodes.BAD_REQUEST, 'This dose has already been marked as taken')
 		}
 		throw new ApiError(StatusCodes.CONFLICT, 'The therapy schedule changed while this dose was being recorded')
 	}
 
-	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Dosage logged successfully', { patient: updatedPatient }))
+	setNoStore(res)
+	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Dosage logged successfully', {
+		patient: sanitizePatientProfileForResponse(updatedPatient),
+	}))
 })
 
 export const getDosageCalendar = asyncHandler(async (req: Request, res: Response) => {
@@ -704,24 +812,22 @@ export const getDosageCalendar = asyncHandler(async (req: Request, res: Response
 	const months = Math.min(Math.max(monthsParam, 1), 6) // Limit between 1 and 6 months
 	const startDateParam = query.start_date
 
-	// Calculate date range
+	// Calculate date range using end-of-month clamping to avoid rollover bugs
+	const todayKey = clinicalDateKey(new Date())
 	let rangeEnd: Date
 	let rangeStart: Date
 
 	if (startDateParam) {
-		// If start_date provided, calculate from there
 		rangeEnd = parseStrictDateOnly(startDateParam)!
-		rangeStart = new Date(rangeEnd)
-		rangeStart.setUTCMonth(rangeStart.getUTCMonth() - months)
+		rangeStart = subtractUtcMonthsClamped(rangeEnd, months)
 	} else {
 		// Default range is anchored to the configured clinical day, not the host clock.
-		rangeEnd = dateFromClinicalKey(clinicalDateKey(new Date()))
-		rangeStart = new Date(rangeEnd)
-		rangeStart.setUTCMonth(rangeStart.getUTCMonth() - months)
+		rangeEnd = utcDateFromKey(todayKey)
+		rangeStart = subtractUtcMonthsClamped(rangeEnd, months)
 	}
 
-	// Don't go before therapy start date
-	const therapyStartDate = new Date(therapyStart)
+	// Don't go before therapy start date (normalized to UTC midnight)
+	const therapyStartDate = toUtcMidnight(new Date(therapyStart))
 	if (rangeStart < therapyStartDate) {
 		rangeStart = therapyStartDate
 	}
@@ -732,28 +838,29 @@ export const getDosageCalendar = asyncHandler(async (req: Request, res: Response
 	// Get all scheduled medication dates in the range
 	const allMedicationDates = getMedicationDatesInRange(rangeStart, rangeEnd, dosagePlain)
 
-	// Get taken doses
-	const takenDoses: Date[] = (patient.medical_config?.taken_doses || []).map((d: any) =>
-		d instanceof Date ? d : new Date(d)
+	// Precompute taken-dose keys in O(T)
+	const takenDateKeys = new Set<string>(
+		(patient.medical_config?.taken_doses || []).map((d: any) =>
+			formatDDMMYYYY(d instanceof Date ? d : new Date(d))
+		)
 	)
 
-	// Build calendar data
+	// Build calendar data in O(D)
 	const calendarData = allMedicationDates.map(({ date, dayOfWeek }) => {
 		const dateStr = formatDDMMYYYY(date)
-		const isTaken = takenDoses.some(takenDate => {
-			return formatDDMMYYYY(takenDate) === dateStr
-		})
+		const isTaken = takenDateKeys.has(dateStr)
 
 		const scheduledDosage = dosagePlain[dayOfWeek] || 0
 
 		return {
 			date: dateStr,
-		status: isTaken ? 'taken' : (dateOnlyKey(date) < clinicalDateKey(new Date()) ? 'missed' : 'scheduled'),
+			status: isTaken ? 'taken' : (utcDateOnlyKey(date) < todayKey ? 'missed' : 'scheduled'),
 			dosage: scheduledDosage,
 			day_of_week: dayOfWeek
 		}
 	})
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(
 		new ApiResponse(StatusCodes.OK, 'Calendar data fetched', {
 			dose_history: buildDoseHistory(patient.toObject(), new Date(), therapyStartDate),
@@ -771,10 +878,7 @@ export const updateProfile = asyncHandler(async (req: Request<{}, {}, UpdateProf
 	const { user_id } = req.user
 	const { demographics, medical_history } = req.body
 
-	const user = await User.findById(user_id)
-	if (!user || user.user_type !== UserType.PATIENT) {
-		throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
-	}
+	const user = await getPatientUserOrThrow(user_id, 'Patient not found', req.authUser)
 
 	const currentProfile = await PatientProfile.findById(user.profile_id)
 		.select('demographics.phone account_status')
@@ -782,48 +886,91 @@ export const updateProfile = asyncHandler(async (req: Request<{}, {}, UpdateProf
 		throw new ApiError(StatusCodes.NOT_FOUND, 'Patient profile not found')
 	}
 
-	const updateData: any = {}
+	ensureClinicalMutationAllowed(currentProfile)
+	if (currentProfile.account_status !== 'Active') {
+		throw new ApiError(StatusCodes.CONFLICT, 'Profile cannot be updated while account is inactive or discharged')
+	}
+
+	const updateData: Record<string, unknown> = {}
+	const unsetData: Record<string, 1> = {}
 
 	if (demographics) {
-		if (demographics.name) updateData['demographics.name'] = demographics.name
-		if (demographics.age !== undefined) updateData['demographics.age'] = demographics.age
-		if (demographics.gender) updateData['demographics.gender'] = demographics.gender
+		if (demographics.name !== undefined) updateData['demographics.name'] = demographics.name
+		if (demographics.age === null) {
+			unsetData['demographics.age'] = 1
+		} else if (demographics.age !== undefined) {
+			updateData['demographics.age'] = demographics.age
+		}
+		if (demographics.gender !== undefined) updateData['demographics.gender'] = demographics.gender
 		if (demographics.phone !== undefined) {
-			updateData['demographics.phone'] = demographics.phone
-			if (demographics.phone !== currentProfile.demographics?.phone) {
-				updateData['demographics.phone_verification'] = { status: 'PENDING' }
+			const currentNormalizedPhone = currentProfile.demographics?.phone
+				? normalizeIndianPrimaryPhoneNumber(currentProfile.demographics.phone)
+				: undefined
+			if (demographics.phone === null || demographics.phone === '') {
+				unsetData['demographics.phone'] = 1
+				if (currentNormalizedPhone) {
+					updateData['demographics.phone_verification'] = { status: 'PENDING' }
+				}
+			} else {
+				updateData['demographics.phone'] = demographics.phone
+				if (demographics.phone !== currentNormalizedPhone) {
+					updateData['demographics.phone_verification'] = { status: 'PENDING' }
+				}
 			}
 		}
-		if (demographics.next_of_kin) {
-			if (demographics.next_of_kin.name) updateData['demographics.next_of_kin.name'] = demographics.next_of_kin.name
-			if (demographics.next_of_kin.relation) updateData['demographics.next_of_kin.relation'] = demographics.next_of_kin.relation
-			if (demographics.next_of_kin.phone) updateData['demographics.next_of_kin.phone'] = demographics.next_of_kin.phone
+		if (demographics.next_of_kin === null) {
+			unsetData['demographics.next_of_kin'] = 1
+		} else if (demographics.next_of_kin) {
+			if (demographics.next_of_kin.name === null || demographics.next_of_kin.name === '') {
+				unsetData['demographics.next_of_kin.name'] = 1
+			} else if (demographics.next_of_kin.name !== undefined) {
+				updateData['demographics.next_of_kin.name'] = demographics.next_of_kin.name
+			}
+			if (demographics.next_of_kin.relation === null || demographics.next_of_kin.relation === '') {
+				unsetData['demographics.next_of_kin.relation'] = 1
+			} else if (demographics.next_of_kin.relation !== undefined) {
+				updateData['demographics.next_of_kin.relation'] = demographics.next_of_kin.relation
+			}
+			if (demographics.next_of_kin.phone === null || demographics.next_of_kin.phone === '') {
+				unsetData['demographics.next_of_kin.phone'] = 1
+			} else if (demographics.next_of_kin.phone !== undefined) {
+				updateData['demographics.next_of_kin.phone'] = demographics.next_of_kin.phone
+			}
 		}
 	}
 
-	if (medical_history) {
-		ensureClinicalMutationAllowed(currentProfile)
+	if (medical_history !== undefined) {
 		updateData.medical_history = medical_history
 	}
 
-	const updatedProfile = await PatientProfile.findOneAndUpdate(
-		{ _id: user.profile_id, ...(medical_history ? { account_status: 'Active' } : {}) },
-		{ $set: updateData },
-		{ new: true, runValidators: true }
-	)
+	const updateOps: Record<string, unknown> = {}
+	if (Object.keys(updateData).length > 0) updateOps.$set = updateData
+	if (Object.keys(unsetData).length > 0) updateOps.$unset = unsetData
+
+	const updatedProfile = Object.keys(updateOps).length > 0
+		? await PatientProfile.findOneAndUpdate(
+			{ _id: user.profile_id, account_status: 'Active' },
+			updateOps,
+			{ new: true, runValidators: true }
+		)
+		: await PatientProfile.findOne({ _id: user.profile_id, account_status: 'Active' })
 
 	if (!updatedProfile) {
-		if (medical_history && await PatientProfile.exists({
-			_id: user.profile_id,
-			account_status: 'AssignmentConflict',
-		})) {
+		const latest = await PatientProfile.findById(user.profile_id).select('account_status').lean()
+		if (!latest) {
+			throw new ApiError(StatusCodes.NOT_FOUND, 'Patient profile not found')
+		}
+		if (latest.account_status === 'AssignmentConflict') {
 			throw new ApiError(StatusCodes.CONFLICT, 'Clinical updates are paused while care assignment is under review')
 		}
-		throw new ApiError(StatusCodes.NOT_FOUND, 'Patient profile not found')
+		throw new ApiError(StatusCodes.CONFLICT, 'Profile cannot be updated while account is inactive or discharged')
 	}
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(
-		new ApiResponse(StatusCodes.OK, 'Profile updated successfully', { profile: updatedProfile })
+		new ApiResponse(StatusCodes.OK, 'Profile updated successfully', {
+			profile: sanitizePatientProfileForResponse(updatedProfile),
+		})
 	)
 })
 
@@ -834,19 +981,27 @@ export const updateHealthLogs = asyncHandler(async (req: Request<{}, {}, UpdateH
 	const user = await getPatientUserOrThrow(user_id, 'Patient not found', req.authUser)
 	const currentProfile = await getPatientProfileOrThrow(user.profile_id)
 	ensureClinicalMutationAllowed(currentProfile)
-	const patientprofile = await PatientProfile.findOneAndUpdate({ _id: user.profile_id, account_status: 'Active' },
-		[{
-			$set: {
+
+	// Normalize literal null health_logs to an empty array before $push so legacy/corrupt records do not fail.
+	await PatientProfile.updateOne(
+		{ _id: user.profile_id, account_status: 'Active', health_logs: { $type: 'null' } },
+		{ $set: { health_logs: [] } },
+	)
+
+	const patientprofile = await PatientProfile.findOneAndUpdate(
+		{ _id: user.profile_id, account_status: 'Active' },
+		{
+			$push: {
 				health_logs: {
-					$concatArrays: [
-						{ $filter: { input: "$health_logs", as: "log", cond: { $ne: ["$$log.type", type] } } },
-						[{ type: type, description: description.trim(), date: new Date() }]
-					]
-				}
-			}
-		}],
-		{ new: true, updatePipeline: true }
-	);
+					_id: new mongoose.Types.ObjectId(),
+					type,
+					description: description.trim(),
+					date: new Date(),
+				},
+			},
+		},
+		{ new: true, runValidators: true }
+	)
 	if (!patientprofile) {
 		const current = await PatientProfile.findById(user.profile_id).select('account_status').lean()
 		if (!current) throw new ApiError(StatusCodes.NOT_FOUND, 'Patient profile not found')
@@ -856,6 +1011,7 @@ export const updateHealthLogs = asyncHandler(async (req: Request<{}, {}, UpdateH
 		throw new ApiError(StatusCodes.CONFLICT, 'Patient clinical state changed while health logs were being updated')
 	}
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, "Health Logs Updated Successfully"))
 })
 
@@ -891,8 +1047,7 @@ export const updateProfilePicture = asyncHandler(async (req: Request, res: Respo
 	} catch (error) {
 		await fileOperation.release()
 		logger.error("Error While Uploading profile to object storage", { error: sanitizeLogText(error) })
-		if (error instanceof FileValidationError) throw new ApiError(StatusCodes.BAD_REQUEST, error.message)
-		throw new ApiError(StatusCodes.INSUFFICIENT_STORAGE, "Error While Uploading report to cloud")
+		throw mapFileUploadError(error, 'Unable to upload profile picture to storage. Please try again later.')
 	}
 
 	const previousAssetId = patientProfile.profile_picture_file_asset_id
@@ -951,6 +1106,7 @@ export const getDoctorUpdates = asyncHandler(async (
 	const doctorNotifications = await getDoctorUpdateNotifications(patientUser._id, unreadOnly, limit)
 	const notificationEvents = doctorNotifications.map(mapNotificationToDoctorUpdateEvent)
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Doctor updates fetched successfully', {
 		updates: notificationEvents.slice(0, limit)
 	}))
@@ -976,6 +1132,7 @@ export const getDoctorUpdatesSummary = asyncHandler(async (
 		})
 	])
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(
 		StatusCodes.OK,
 		'Doctor updates summary fetched successfully',
@@ -993,14 +1150,16 @@ export const markDoctorUpdateAsRead = asyncHandler(async (
 	const patientUser = await getPatientUserOrThrow(req.user.user_id, 'Patient not found', req.authUser)
 	const { event_id } = req.params
 
+	const baseFilter = {
+		_id: event_id,
+		user_id: patientUser._id,
+		type: NotificationType.DOCTOR_UPDATE,
+		push_delivery_cancelled_at: { $exists: false },
+	}
+
 	const notification = await Notification.findOneAndUpdate(
-		{
-			_id: event_id,
-			user_id: patientUser._id,
-			type: NotificationType.DOCTOR_UPDATE,
-			push_delivery_cancelled_at: { $exists: false },
-		},
-		{ is_read: true, read_at: new Date() },
+		{ ...baseFilter, is_read: false },
+		{ $set: { is_read: true, read_at: new Date() } },
 		{ new: true }
 	)
 
@@ -1008,6 +1167,13 @@ export const markDoctorUpdateAsRead = asyncHandler(async (
 		res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Doctor update marked as read'))
 		return
 	}
+
+	// Preserve original read_at timestamp when called idempotently on an already-read update.
+	if (await Notification.exists(baseFilter)) {
+		res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Doctor update marked as read'))
+		return
+	}
+
 	throw new ApiError(StatusCodes.NOT_FOUND, 'Doctor update not found')
 })
 
@@ -1047,18 +1213,38 @@ export const getNotifications = asyncHandler(async (
 	const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 20
 	const isReadFilter = query.is_read === undefined ? undefined : query.is_read === 'true'
 
-	const { notifications, pagination } = await notificationService.getUserNotifications(
-		String(patientUser._id),
-		{ is_read: isReadFilter },
-		{ page, limit }
-	)
+	let notifications: any[]
+	let pagination: any
+	let unreadCount: number
 
-	const unreadCount = await Notification.countDocuments({
-		user_id: patientUser._id,
-		is_read: false,
-		push_delivery_cancelled_at: { $exists: false },
-	})
+	if (isReadFilter === false) {
+		const pageResult = await notificationService.getUserNotifications(
+			String(patientUser._id),
+			{ is_read: false },
+			{ page, limit }
+		)
+		notifications = pageResult.notifications
+		pagination = pageResult.pagination
+		unreadCount = pageResult.pagination.total
+	} else {
+		const [pageResult, count] = await Promise.all([
+			notificationService.getUserNotifications(
+				String(patientUser._id),
+				{ is_read: isReadFilter },
+				{ page, limit }
+			),
+			Notification.countDocuments({
+				user_id: patientUser._id,
+				is_read: false,
+				push_delivery_cancelled_at: { $exists: false },
+			}),
+		])
+		notifications = pageResult.notifications
+		pagination = pageResult.pagination
+		unreadCount = count
+	}
 
+	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Notifications fetched successfully', {
 		notifications: notifications.map(mapNotificationToAppNotificationItem),
 		pagination,
@@ -1126,50 +1312,24 @@ export const streamNotifications = asyncHandler(async (req: Request, res: Respon
 				: 'Too many active notification streams from this network',
 		)
 	}
+	req.setTimeout(0)
+	res.setTimeout(0)
 })
 
 function parseDDMMYYYY(date: string | Date): Date {
-	const regex = /^\d{2}-\d{2}-\d{4}$/
 	if (date instanceof Date) return date
-	if (typeof date !== 'string' || !regex.test(date)) {
+	if (typeof date !== 'string' || !/^\d{2}-\d{2}-\d{4}$/.test(date)) {
 		throw new ApiError(StatusCodes.BAD_REQUEST, 'Date must be in DD-MM-YYYY format')
 	}
-	const [day, month, year] = date.split('-').map(Number)
-	const parsed = new Date(Date.UTC(year, month - 1, day))
-	if (
-		parsed.getUTCFullYear() !== year ||
-		parsed.getUTCMonth() !== month - 1 ||
-		parsed.getUTCDate() !== day
-	) {
+	const parsed = parseStrictDateOnly(date)
+	if (!parsed) {
 		throw new ApiError(StatusCodes.BAD_REQUEST, 'Date must be a valid calendar date in DD-MM-YYYY format')
 	}
 	return parsed
 }
 
-function formatDDMMYYYY(d: Date): string {
-	const dd = `${d.getUTCDate()}`.padStart(2, '0')
-	const mm = `${d.getUTCMonth() + 1}`.padStart(2, '0')
-	const yyyy = d.getUTCFullYear()
-	return `${dd}-${mm}-${yyyy}`
-}
-
 function clinicalDateKey(date: Date): string {
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone: config.dosageReminderTimezone,
-		year: 'numeric', month: '2-digit', day: '2-digit',
-	}).formatToParts(date)
-	const part = (type: Intl.DateTimeFormatPartTypes) =>
-		parts.find((item) => item.type === type)?.value ?? ''
-	return `${part('year')}-${part('month')}-${part('day')}`
-}
-
-function dateOnlyKey(date: Date): string {
-	return `${date.getUTCFullYear()}-${`${date.getUTCMonth() + 1}`.padStart(2, '0')}-${`${date.getUTCDate()}`.padStart(2, '0')}`
-}
-
-function dateFromClinicalKey(key: string): Date {
-	const [year, month, day] = key.split('-').map(Number)
-	return new Date(Date.UTC(year, month - 1, day))
+	return calendarDateKeyInTimeZone(date, config.dosageReminderTimezone)
 }
 
 function getMedicationDates(startDate: Date, weeklyDosage: Record<string, number>): string[] {
@@ -1188,8 +1348,8 @@ function getMedicationDates(startDate: Date, weeklyDosage: Record<string, number
 		.map(([day]) => daysMap[day])
 		.filter((v) => v !== undefined)
 
-	const start = startDate instanceof Date ? startDate : new Date(startDate)
-	const today = dateFromClinicalKey(clinicalDateKey(new Date()))
+	const start = toUtcMidnight(startDate instanceof Date ? startDate : new Date(startDate))
+	const today = utcDateFromKey(clinicalDateKey(new Date()))
 	const dates: string[] = []
 	let current = new Date(start)
 
@@ -1223,9 +1383,10 @@ function getMedicationDatesInRange(
 		.map(([day]) => day)
 
 	const dates: Array<{ date: Date; dayOfWeek: string }> = []
-	let current = new Date(startDate)
+	let current = toUtcMidnight(startDate)
+	const end = toUtcMidnight(endDate)
 
-	while (current <= endDate) {
+	while (current <= end) {
 		const dayOfWeek = daysMap[current.getUTCDay()]
 		if (targetDays.includes(dayOfWeek)) {
 			dates.push({

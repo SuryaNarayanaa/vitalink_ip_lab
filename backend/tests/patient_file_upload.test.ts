@@ -11,6 +11,8 @@ import { config } from '@alias/config';
 import { FileAssetStatus } from '@alias/models/fileasset.model';
 import { getDownloadUrl, purgeFilePermanently } from '@alias/utils/fileUpload';
 import { purgePatientFileAssets } from '@alias/services/patient-file-purge.service';
+import * as fileAssetService from '@alias/services/fileasset.service';
+import { MalwareScanError } from '@alias/services/malware-scan.service';
 
 describe('Patient File Upload Routes', () => {
     const previousBucketName = config.bucketName;
@@ -258,6 +260,75 @@ describe('Patient File Upload Routes', () => {
             expect(latestReport.is_critical).toBe(false);
         });
 
+        test('should submit report with image/jpg MIME type', async () => {
+            const jpegBuffer = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+            const form = new FormData();
+            form.append('file', jpegBuffer, {
+                filename: 'test-report.jpg',
+                contentType: 'image/jpg',
+            });
+            form.append('inr_value', '2.8');
+            form.append('test_date', '26-02-2026');
+
+            const response = await api.post('/api/patient/reports', form, {
+                headers: {
+                    Authorization: `Bearer ${patientToken}`,
+                    ...form.getHeaders(),
+                },
+            });
+
+            expect(response.status).toBe(200);
+            expect(response.data.success).toBe(true);
+            const updatedPatient = await PatientProfile.findById(patientProfile._id);
+            const latestReport = updatedPatient.inr_history[updatedPatient.inr_history.length - 1];
+            uploadedReportKeys.push(latestReport.file_url);
+            expect(latestReport.inr_value).toBe(2.8);
+        });
+
+        test('should accept numeric inr_value in JSON report submission', async () => {
+            const response = await api.post('/api/patient/reports', {
+                inr_value: 2.7,
+                test_date: '27-02-2026',
+            }, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+
+            expect(response.status).toBe(200);
+            expect(response.data.success).toBe(true);
+            const updatedPatient = await PatientProfile.findById(patientProfile._id);
+            const latestReport = updatedPatient.inr_history[updatedPatient.inr_history.length - 1];
+            expect(latestReport.inr_value).toBe(2.7);
+        });
+
+        test('should map MalwareScanError INFECTED to 422 and UNAVAILABLE to 503', async () => {
+            const pdfBuffer = Buffer.from('%PDF-1.4 malware test');
+            const infectedForm = new FormData();
+            infectedForm.append('file', pdfBuffer, { filename: 'infected.pdf', contentType: 'application/pdf' });
+            infectedForm.append('inr_value', '2.5');
+            infectedForm.append('test_date', '28-02-2026');
+
+            const infectedSpy = jest.spyOn(fileAssetService, 'uploadTrackedFile')
+                .mockRejectedValueOnce(new MalwareScanError('Upload rejected by malware scanner', 'INFECTED'));
+            const infectedRes = await api.post('/api/patient/reports', infectedForm, {
+                headers: { Authorization: `Bearer ${patientToken}`, ...infectedForm.getHeaders() },
+            });
+            infectedSpy.mockRestore();
+            expect(infectedRes.status).toBe(422);
+
+            const unavailableForm = new FormData();
+            unavailableForm.append('file', pdfBuffer, { filename: 'unavailable.pdf', contentType: 'application/pdf' });
+            unavailableForm.append('inr_value', '2.5');
+            unavailableForm.append('test_date', '28-02-2026');
+
+            const unavailableSpy = jest.spyOn(fileAssetService, 'uploadTrackedFile')
+                .mockRejectedValueOnce(new MalwareScanError('Malware scanner is unavailable', 'UNAVAILABLE'));
+            const unavailableRes = await api.post('/api/patient/reports', unavailableForm, {
+                headers: { Authorization: `Bearer ${patientToken}`, ...unavailableForm.getHeaders() },
+            });
+            unavailableSpy.mockRestore();
+            expect(unavailableRes.status).toBe(503);
+        });
+
         test('should not assign clinical urgency when INR is below the global threshold', async () => {
             const response = await api.post('/api/patient/reports', {
                 inr_value: '1.4',
@@ -397,7 +468,7 @@ describe('Patient File Upload Routes', () => {
             expect(response.data.success).toBe(false);
         });
 
-        test('should retrieve reports without presigned URLs by default', async () => {
+        test('should retrieve reports without presigned URLs or raw storage keys by default', async () => {
             const response = await api.get('/api/patient/reports', {
                 headers: { Authorization: `Bearer ${patientToken}` }
             });
@@ -406,13 +477,12 @@ describe('Patient File Upload Routes', () => {
             expect(response.data.success).toBe(true);
             expect(response.data.data.report.inr_history).toBeDefined();
 
-            const reportsWithFiles = response.data.data.report.inr_history.filter((r: any) => r.file_url);
+            const reportsWithFiles = response.data.data.report.inr_history.filter((r: any) => r.has_file);
             expect(reportsWithFiles.length).toBeGreaterThan(0);
 
-            // Default list payload keeps storage keys (no S3 signing cost).
+            // Default list payload omits raw storage keys and avoids S3 signing cost.
             for (const report of reportsWithFiles) {
-                expect(report.file_url).not.toContain('https://');
-                expect(report.file_url).not.toContain('X-Amz-Algorithm');
+                expect(report.file_url).toBeNull();
             }
         });
 
@@ -480,6 +550,45 @@ describe('Patient File Upload Routes', () => {
             await updatedPatient.save();
             expect(response.status).toBe(404);
             expect(downloadMock).not.toHaveBeenCalledWith(foreignAsset.object_key, foreignAsset.bucket);
+        });
+
+        test('should degrade a single missing or retired FileAsset to null while still resolving valid sibling reports', async () => {
+            const updatedPatient = await PatientProfile.findById(patientProfile._id);
+            const missingAssetId = new mongoose.Types.ObjectId();
+            updatedPatient.inr_history.push({
+                test_date: new Date('2026-02-15T00:00:00.000Z'),
+                inr_value: 2.3,
+                is_critical: false,
+                uploaded_at: new Date('2026-02-15T00:00:00.000Z'),
+                file_url: 'hospitals/test/patients/missing/report.pdf',
+                file_asset_id: missingAssetId,
+                notes: 'Missing FileAsset degradation test',
+            });
+            await updatedPatient.save();
+
+            try {
+                const response = await api.get('/api/patient/reports', {
+                    headers: { Authorization: `Bearer ${patientToken}` },
+                    params: { include_urls: 'true' },
+                });
+
+                expect(response.status).toBe(200);
+                const history = response.data.data.report.inr_history as any[];
+                const missingEntry = history.find((r) => r.notes === 'Missing FileAsset degradation test');
+                expect(missingEntry).toBeDefined();
+                expect(missingEntry.file_url).toBeNull();
+
+                const validEntries = history.filter((r) => r.notes !== 'Missing FileAsset degradation test' && r.has_file);
+                expect(validEntries.length).toBeGreaterThan(0);
+                for (const entry of validEntries) {
+                    expect(entry.file_url).toContain('https://');
+                }
+            } finally {
+                await PatientProfile.updateOne(
+                    { _id: patientProfile._id },
+                    { $pull: { inr_history: { notes: 'Missing FileAsset degradation test' } } },
+                );
+            }
         });
     });
 

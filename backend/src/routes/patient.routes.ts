@@ -23,6 +23,7 @@ import {
 	createPatientNotificationStreamTicket,
 } from '@alias/controllers/patient.controller'
 import {
+	reportsQuerySchema,
 	reportSchema,
 	takeDosageSchema,
 	dosageCalendarQuerySchema,
@@ -44,7 +45,12 @@ const PROFILE_PICTURE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/jp
 
 const reportUpload = multer({
 	storage: multer.memoryStorage(),
-	limits: { fileSize: REPORT_MAX_SIZE_BYTES },
+	limits: {
+		fileSize: REPORT_MAX_SIZE_BYTES,
+		files: 1,
+		fields: 10,
+		fieldSize: 64 * 1024,
+	},
 	fileFilter: (_req, file, cb) => {
 		if (!REPORT_MIME_TYPES.has(file.mimetype)) {
 			cb(new ApiError(StatusCodes.BAD_REQUEST, 'Invalid file type. Only PDF, PNG, JPEG allowed'))
@@ -56,7 +62,12 @@ const reportUpload = multer({
 
 const profilePictureUpload = multer({
 	storage: multer.memoryStorage(),
-	limits: { fileSize: PROFILE_PICTURE_MAX_SIZE_BYTES },
+	limits: {
+		fileSize: PROFILE_PICTURE_MAX_SIZE_BYTES,
+		files: 1,
+		fields: 5,
+		fieldSize: 16 * 1024,
+	},
 	fileFilter: (_req, file, cb) => {
 		if (!PROFILE_PICTURE_MIME_TYPES.has(file.mimetype)) {
 			cb(new ApiError(StatusCodes.BAD_REQUEST, 'Invalid file type. Only PNG, JPEG, JPG, and WEBP images are allowed'))
@@ -73,8 +84,12 @@ const uploadReportFile = (req: Request, res: Response, next: NextFunction) => {
 			return
 		}
 
-		if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-			next(new ApiError(StatusCodes.BAD_REQUEST, 'File size exceeds 10MB limit'))
+		if (err instanceof multer.MulterError) {
+			if (err.code === 'LIMIT_FILE_SIZE') {
+				next(new ApiError(StatusCodes.BAD_REQUEST, 'File size exceeds 10MB limit'))
+				return
+			}
+			next(new ApiError(StatusCodes.BAD_REQUEST, err.message))
 			return
 		}
 
@@ -89,8 +104,12 @@ const uploadProfilePictureFile = (req: Request, res: Response, next: NextFunctio
 			return
 		}
 
-		if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-			next(new ApiError(StatusCodes.BAD_REQUEST, 'File size exceeds 5MB limit'))
+		if (err instanceof multer.MulterError) {
+			if (err.code === 'LIMIT_FILE_SIZE') {
+				next(new ApiError(StatusCodes.BAD_REQUEST, 'File size exceeds 5MB limit'))
+				return
+			}
+			next(new ApiError(StatusCodes.BAD_REQUEST, err.message))
 			return
 		}
 
@@ -101,7 +120,7 @@ const uploadProfilePictureFile = (req: Request, res: Response, next: NextFunctio
 const router = Router()
 
 router.route('/profile').get(authenticate, AllowPatient, getProfile).put(authenticate, AllowPatient, validate(updateProfileSchema), updateProfile)
-router.get('/reports', authenticate, AllowPatient, getReport)
+router.get('/reports', authenticate, AllowPatient, validate(reportsQuerySchema), getReport)
 router.post('/reports', authenticate, AllowPatient, uploadReportFile, validate(reportSchema), submitReport)
 router.get('/missed-doses', authenticate, AllowPatient, missedDoses)
 router.get('/dosage-calendar', authenticate, AllowPatient, validate(dosageCalendarQuerySchema), getDosageCalendar)

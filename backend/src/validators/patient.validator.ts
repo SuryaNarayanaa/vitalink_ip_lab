@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { HealthLog } from '.'
-import { optionalPrimaryPhoneNumberSchema } from './phone.validator'
+import { primaryPhoneNumberSchema } from './phone.validator'
 import { parseStrictDateOnly } from '@alias/utils/dateOnly'
 
 const ddmmyyyy = z.string('Date should be a string')
@@ -14,22 +14,36 @@ const ddmmyyyy = z.string('Date should be a string')
         return date
     })
 
-const isoDateTime = z.string('Date should be a string')
-    .datetime({ offset: true, message: 'Date must be a valid ISO-8601 timestamp' })
-    .transform((value) => new Date(value))
+const inrValueSchema = z.union([
+    z.number('INR value must be a number').refine(value => Number.isFinite(value), 'INR value must be a finite number'),
+    z.string('INR value must be a string').trim().regex(/^\d+(?:\.\d+)?$/, 'INR value must be a positive decimal').transform(Number),
+]).refine(value => Number.isFinite(value) && value > 0 && value <= 20, 'INR value must be between 0 and 20')
+
+const clearablePrimaryPhoneNumberSchema = z.union([
+    z.literal(''),
+    z.null(),
+    primaryPhoneNumberSchema,
+]).optional()
+
+export const reportsQuerySchema = z.object({
+    query: z.object({
+        include_urls: z.enum(['true', 'false']).optional(),
+    }).strict()
+})
+export type ReportsQueryInput = z.infer<typeof reportsQuerySchema>
 
 export const reportSchema = z.object({
     body: z.object({
-        inr_value: z.string().regex(/^\d+(?:\.\d+)?$/, 'INR value must be a positive decimal').transform(Number).refine(value => Number.isFinite(value) && value > 0 && value <= 20, 'INR value must be between 0 and 20'),
+        inr_value: inrValueSchema,
         test_date: ddmmyyyy,
-    })
+    }).strict()
 })
 export type ReportInput = z.infer<typeof reportSchema>
 
 export const takeDosageSchema = z.object({
     body: z.object({
         date: ddmmyyyy,
-    })
+    }).strict()
 })
 export type TakeDosageInput = z.infer<typeof takeDosageSchema>
 
@@ -54,16 +68,16 @@ export type UpdateHealthLog = z.infer<typeof updateHealthLogSchema>
 export const updateProfileSchema = z.object({
     body: z.object({
         demographics: z.object({
-            name: z.string().min(1, "Name is required").optional(),
-            age: z.number().int().positive().optional(),
+            name: z.string().trim().min(1, "Name is required").max(200, "Name is too long").optional(),
+            age: z.union([z.number().int().positive().max(120, "Age must be at most 120"), z.null()]).optional(),
             gender: z.enum(["Male", "Female", "Other"]).optional(),
-            phone: optionalPrimaryPhoneNumberSchema,
+            phone: clearablePrimaryPhoneNumberSchema,
             next_of_kin: z.object({
-                name: z.string().optional(),
-                relation: z.string().optional(),
-                phone: z.string().optional()
-            }).optional()
-        }).optional(),
+                name: z.union([z.string().trim().max(200, "Next of kin name is too long"), z.null()]).optional(),
+                relation: z.union([z.string().trim().max(100, "Next of kin relation is too long"), z.null()]).optional(),
+                phone: z.union([z.string().trim().max(30, "Next of kin phone is too long"), z.null()]).optional()
+            }).strict().nullable().optional()
+        }).strict().optional(),
         medical_history: z.array(z.object({
             diagnosis: z.string().trim().max(500).optional(),
             duration_value: z.number().finite().positive().optional(),

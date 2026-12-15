@@ -38,3 +38,48 @@ export function calendarDateKeyInTimeZone(date: Date, timeZone: string): string 
     parts.find(item => item.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
+
+/** Normalize an instant to UTC midnight (00:00:00.000Z) of its UTC calendar date. */
+export function toUtcMidnight(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+}
+
+/** Return UTC midnight of the day following the given UTC calendar date. */
+export function nextUtcDay(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1))
+}
+
+/** Format a UTC calendar date as sortable YYYY-MM-DD. */
+export function utcDateOnlyKey(date: Date): string {
+  const yyyy = date.getUTCFullYear()
+  const mm = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(date.getUTCDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
+}
+
+/** Parse a YYYY-MM-DD date-only key into a UTC midnight Date. */
+export function utcDateFromKey(key: string): Date {
+  const [year, month, day] = key.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day))
+}
+
+/** Format a UTC calendar date as DD-MM-YYYY. */
+export function formatDDMMYYYY(date: Date): string {
+  const dd = String(date.getUTCDate()).padStart(2, '0')
+  const mm = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const yyyy = date.getUTCFullYear()
+  return `${dd}-${mm}-${yyyy}`
+}
+
+/**
+ * Subtract calendar months from a UTC date while clamping the day-of-month
+ * to the target month's last day (preventing e.g. Mar 31 - 1 month -> Mar 3).
+ */
+export function subtractUtcMonthsClamped(date: Date, months: number): Date {
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth()
+  const day = date.getUTCDate()
+  const targetMonthIndex = month - months
+  const lastDayOfTargetMonth = new Date(Date.UTC(year, targetMonthIndex + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, targetMonthIndex, Math.min(day, lastDayOfTargetMonth)))
+}

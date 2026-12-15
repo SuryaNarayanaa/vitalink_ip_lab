@@ -2,7 +2,8 @@ import axios, { AxiosInstance } from 'axios';
 import { GenericContainer, StartedTestContainer } from 'testcontainers';
 import mongoose from 'mongoose';
 import app from '@alias/app';
-import { User, DoctorProfile, PatientProfile, Notification, Hospital } from '@alias/models';
+import { User, DoctorProfile, PatientProfile, Notification, Hospital, FileAsset } from '@alias/models';
+import { FileAssetStatus } from '@alias/models/fileasset.model';
 import { NotificationType } from '@alias/models/notification.model';
 import { Server } from 'http';
 
@@ -136,6 +137,54 @@ describe('Patient Routes', () => {
             expect(response.data.data.patient.salt).toBeUndefined();
             expect(response.data.data.patient.password_history).toBeUndefined();
             expect(response.data.data.patient.admin_mfa).toBeUndefined();
+            expect(response.data.data.patient.security_version).toBeUndefined();
+            expect(response.data.data.patient.profile_id.file_operation_leases).toBeUndefined();
+            expect(response.data.data.patient.profile_id.file_purge).toBeUndefined();
+            expect(response.data.data.patient.profile_id.assigned_doctor_fence).toBeUndefined();
+            expect(response.headers['cache-control']).toBe('no-store');
+        });
+
+        test('should degrade a missing profile picture FileAsset to null instead of failing profile load', async () => {
+            const missingAssetId = new mongoose.Types.ObjectId();
+            const originalUrl = patientProfile.profile_picture_url;
+            const originalAssetId = patientProfile.profile_picture_file_asset_id;
+            await PatientProfile.updateOne(
+                { _id: patientProfile._id },
+                {
+                    $set: {
+                        profile_picture_url: 'hospitals/test/profiles/missing.png',
+                        profile_picture_file_asset_id: missingAssetId,
+                    },
+                },
+            );
+            try {
+                const response = await api.get('/api/patient/profile', {
+                    headers: { Authorization: `Bearer ${patientToken}` },
+                });
+                expect(response.status).toBe(200);
+                expect(response.data.data.patient.profile_id.profile_picture_url).toBeNull();
+            } finally {
+                await PatientProfile.updateOne(
+                    { _id: patientProfile._id },
+                    originalUrl
+                        ? { $set: { profile_picture_url: originalUrl, profile_picture_file_asset_id: originalAssetId } }
+                        : { $unset: { profile_picture_url: 1, profile_picture_file_asset_id: 1 } },
+                );
+            }
+        });
+
+        test('should enforce role isolation and reject doctor access to patient routes with 403', async () => {
+            const doctorLogin = await api.post('/api/auth/login', {
+                login_id: 'patient-suite-doctor',
+                password: 'Doctor123!',
+            });
+            expect(doctorLogin.status).toBe(200);
+            const doctorToken = doctorLogin.data.data.token;
+
+            const response = await api.get('/api/patient/profile', {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(response.status).toBe(403);
         });
 
         test('should include populated doctor profile', async () => {
@@ -210,15 +259,25 @@ describe('Patient Routes', () => {
             });
 
             expect(response.status).toBe(200);
+            expect(response.headers['cache-control']).toBe('no-store');
             expect(response.data.data.report).toBeDefined();
             const reportWithFile = response.data.data.report.inr_history.find(
                 (r: any) => r.notes === 'Test report for presigned URL'
             );
             expect(reportWithFile).toBeDefined();
-            expect(reportWithFile.file_url).toBe('uploads/test-patient-report/test123.pdf');
+            expect(reportWithFile.has_file).toBe(true);
+            expect(reportWithFile.file_url).toBeNull();
             expect(response.data.data.report.health_logs).toBeDefined();
             expect(response.data.data.report.weekly_dosage).toBeDefined();
             expect(response.data.data.report.medical_config).toBeDefined();
+        });
+
+        test('should reject invalid include_urls query parameter', async () => {
+            const response = await api.get('/api/patient/reports?include_urls=invalid', {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(response.status).toBe(400);
+            expect(response.data.success).toBe(false);
         });
 
         test('should get patient reports with presigned URLs when include_urls=true', async () => {
@@ -347,6 +406,68 @@ describe('Patient Routes', () => {
             expect(response.data.message).toContain('No dose is scheduled');
         });
 
+        test('should reject duplicate, future, and pre-therapy doses', async () => {
+            const duplicate = await api.post('/api/patient/dosage', {
+                date: '11-02-2026',
+            }, { headers: { Authorization: `Bearer ${patientToken}` } });
+            expect(duplicate.status).toBe(400);
+            expect(duplicate.data.message).toContain('already been marked as taken');
+
+            const future = await api.post('/api/patient/dosage', {
+                date: '01-01-2099',
+            }, { headers: { Authorization: `Bearer ${patientToken}` } });
+            expect(future.status).toBe(400);
+            expect(future.data.message).toContain('future dose');
+
+            const preTherapy = await api.post('/api/patient/dosage', {
+                date: '29-12-2023',
+            }, { headers: { Authorization: `Bearer ${patientToken}` } });
+            expect(preTherapy.status).toBe(400);
+            expect(preTherapy.data.message).toContain('before therapy started');
+        });
+
+        test('should allow logging Day 1 dose when therapy_start_date has a non-midnight timestamp', async () => {
+            const before = await PatientProfile.findById(patientProfile._id).lean();
+            const originalStart = before?.medical_config?.therapy_start_date;
+            const originalTaken = before?.medical_config?.taken_doses ?? [];
+            const day1Timestamp = new Date('2026-02-09T14:30:00.000Z'); // Monday afternoon UTC
+
+            await PatientProfile.updateOne(
+                { _id: patientProfile._id },
+                {
+                    $set: {
+                        'medical_config.therapy_start_date': day1Timestamp,
+                        'medical_config.taken_doses': [],
+                    },
+                },
+            );
+            try {
+                const response = await api.post('/api/patient/dosage', {
+                    date: '09-02-2026',
+                }, { headers: { Authorization: `Bearer ${patientToken}` } });
+                expect(response.status).toBe(200);
+                expect(response.data.success).toBe(true);
+            } finally {
+                await PatientProfile.updateOne(
+                    { _id: patientProfile._id },
+                    {
+                        $set: {
+                            'medical_config.therapy_start_date': originalStart,
+                            'medical_config.taken_doses': originalTaken,
+                        },
+                    },
+                );
+            }
+        });
+
+        test('should reject unknown fields in dosage body', async () => {
+            const response = await api.post('/api/patient/dosage', {
+                date: '11-02-2026',
+                extra_field: 'unexpected',
+            }, { headers: { Authorization: `Bearer ${patientToken}` } });
+            expect(response.status).toBe(400);
+        });
+
         test('should fail with invalid date format', async () => {
             const response = await api.post('/api/patient/dosage', {
                 date: '2026-02-15'
@@ -409,9 +530,8 @@ describe('Patient Routes', () => {
                 ? [...before.medical_config.taken_doses]
                 : [];
 
-            const fourteenDaysAgo = new Date();
-            fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-            fourteenDaysAgo.setHours(0, 0, 0, 0);
+            const now = new Date();
+            const fourteenDaysAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 14));
 
             try {
                 const updated = await PatientProfile.findByIdAndUpdate(
@@ -454,8 +574,8 @@ describe('Patient Routes', () => {
                     const allMissedDates = [...recent_missed_doses, ...missed_doses];
                     allMissedDates.forEach((dateStr: string) => {
                         const [day, month, year] = dateStr.split('-').map(Number);
-                        const dateObj = new Date(year, month - 1, day);
-                        const dayOfWeek = dateObj.getDay(); // 0=Sunday, 1=Monday, 2=Tuesday, 4=Thursday
+                        const dateObj = new Date(Date.UTC(year, month - 1, day));
+                        const dayOfWeek = dateObj.getUTCDay(); // 0=Sunday, 1=Monday, 2=Tuesday, 4=Thursday
 
                         // Should only be Monday (1), Tuesday (2), or Thursday (4)
                         expect([1, 2, 4]).toContain(dayOfWeek);
@@ -609,13 +729,21 @@ describe('Patient Routes', () => {
             expect(response.data.success).toBe(true);
         });
 
-        test('should update existing health log of same type', async () => {
-            await api.post('/api/patient/health-logs', {
-                type: 'ILLNESS',
-                description: 'Experiencing mild cold symptoms'
-            }, {
-                headers: { Authorization: `Bearer ${patientToken}` }
-            });
+        test('should append longitudinal health logs of the same type and preserve prior doctor feedback', async () => {
+            await PatientProfile.updateOne(
+                { _id: patientProfile._id },
+                {
+                    $set: {
+                        health_logs: [{
+                            _id: new mongoose.Types.ObjectId(),
+                            type: 'ILLNESS',
+                            description: 'Experiencing mild cold symptoms',
+                            date: new Date('2026-02-01T10:00:00.000Z'),
+                            feedback: 'Monitor temperature and stay hydrated',
+                        }],
+                    },
+                },
+            );
 
             const response = await api.post('/api/patient/health-logs', {
                 type: 'ILLNESS',
@@ -626,6 +754,35 @@ describe('Patient Routes', () => {
 
             expect(response.status).toBe(200);
             expect(response.data.success).toBe(true);
+
+            const updated = await PatientProfile.findById(patientProfile._id).lean();
+            const illnessLogs = (updated?.health_logs ?? []).filter((entry: any) => entry.type === 'ILLNESS');
+            expect(illnessLogs).toHaveLength(2);
+            expect(illnessLogs[0].description).toBe('Experiencing mild cold symptoms');
+            expect(illnessLogs[0].feedback).toBe('Monitor temperature and stay hydrated');
+            expect(illnessLogs[1].description).toBe('Cold symptoms have improved');
+            expect(illnessLogs[1]._id).toBeDefined();
+        });
+
+        test('should safely append a health log when health_logs is null in storage', async () => {
+            await PatientProfile.collection.updateOne(
+                { _id: patientProfile._id },
+                { $set: { health_logs: null } },
+            );
+
+            const response = await api.post('/api/patient/health-logs', {
+                type: 'SIDE_EFFECT',
+                description: 'Recovered from null health_logs',
+            }, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+
+            expect(response.status).toBe(200);
+            const updated = await PatientProfile.findById(patientProfile._id).lean();
+            expect(Array.isArray(updated?.health_logs)).toBe(true);
+            expect(updated?.health_logs).toHaveLength(1);
+            expect(updated?.health_logs?.[0]?.description).toBe('Recovered from null health_logs');
+            expect(updated?.health_logs?.[0]?._id).toBeDefined();
         });
 
         test('should fail with invalid health log type', async () => {
@@ -1009,6 +1166,89 @@ describe('Patient Routes', () => {
             expect(response.status).toBe(401);
             expect(response.data.success).toBe(false);
         });
+
+        test('should not reset phone_verification when legacy 10-digit stored phone matches incoming phone', async () => {
+            const verifiedAt = new Date('2026-01-15T12:00:00.000Z');
+            await PatientProfile.updateOne(
+                { _id: patientProfile._id },
+                {
+                    $set: {
+                        'demographics.phone': '9876543210',
+                        'demographics.phone_verification': {
+                            status: 'VERIFIED',
+                            verified_at: verifiedAt,
+                        },
+                    },
+                },
+            );
+
+            const response = await api.put('/api/patient/profile', {
+                demographics: {
+                    phone: '9876543210',
+                },
+            }, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+
+            expect(response.status).toBe(200);
+            expect(response.data.data.profile.demographics.phone).toBe('+919876543210');
+            expect(response.data.data.profile.demographics.phone_verification.status).toBe('VERIFIED');
+            expect(new Date(response.data.data.profile.demographics.phone_verification.verified_at).toISOString())
+                .toBe(verifiedAt.toISOString());
+        });
+
+        test('should return 409 Conflict when updating profile of a Discharged patient even without medical_history', async () => {
+            await PatientProfile.updateOne(
+                { _id: patientProfile._id },
+                { $set: { account_status: 'Discharged' } },
+            );
+            try {
+                const response = await api.put('/api/patient/profile', {
+                    demographics: { name: 'Discharged Rename Attempt' },
+                }, {
+                    headers: { Authorization: `Bearer ${patientToken}` },
+                });
+                expect(response.status).toBe(409);
+            } finally {
+                await PatientProfile.updateOne(
+                    { _id: patientProfile._id },
+                    { $set: { account_status: 'Active' } },
+                );
+            }
+        });
+
+        test('should allow explicitly clearing optional demographics fields and reject unknown fields', async () => {
+            const invalidExtra = await api.put('/api/patient/profile', {
+                demographics: { name: 'Valid Name', unknown_field: true },
+            }, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(invalidExtra.status).toBe(400);
+
+            const invalidAge = await api.put('/api/patient/profile', {
+                demographics: { age: 150 },
+            }, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(invalidAge.status).toBe(400);
+
+            const cleared = await api.put('/api/patient/profile', {
+                demographics: {
+                    age: null,
+                    next_of_kin: null,
+                },
+            }, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(cleared.status).toBe(200);
+            expect(cleared.data.data.profile.demographics.age).toBeUndefined();
+            expect(cleared.data.data.profile.demographics.next_of_kin).toBeUndefined();
+
+            // Restore age for subsequent tests
+            await api.put('/api/patient/profile', {
+                demographics: { age: 45 },
+            }, { headers: { Authorization: `Bearer ${patientToken}` } });
+        });
     });
 
     describe('Doctor update notifications', () => {
@@ -1196,6 +1436,52 @@ describe('Patient Routes', () => {
             expect(item.is_read).toBe(false);
             expect(item.change_type).toBe('INSTRUCTIONS_UPDATED');
         });
+
+        test('should mark a single doctor update as read idempotently without overwriting read_at', async () => {
+            const created = await Notification.create({
+                user_id: patientUser._id,
+                type: NotificationType.DOCTOR_UPDATE,
+                title: 'Single update',
+                message: 'Check dosage',
+                is_read: false,
+                data: { change_type: 'DOSAGE_UPDATED', changed_fields: ['weekly_dosage'] },
+            });
+
+            const first = await api.patch(`/api/patient/doctor-updates/${created._id}/read`, {}, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(first.status).toBe(200);
+            const afterFirst = await Notification.findById(created._id).lean();
+            expect(afterFirst?.is_read).toBe(true);
+            expect(afterFirst?.read_at).toBeDefined();
+
+            await new Promise((r) => setTimeout(r, 25));
+            const second = await api.patch(`/api/patient/doctor-updates/${created._id}/read`, {}, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(second.status).toBe(200);
+            const afterSecond = await Notification.findById(created._id).lean();
+            expect(afterSecond?.read_at?.getTime()).toBe(afterFirst?.read_at?.getTime());
+        });
+
+        test('should reject cross-patient IDOR on doctor-updates mark-as-read with 404', async () => {
+            const otherUserId = new mongoose.Types.ObjectId();
+            const foreignUpdate = await Notification.create({
+                user_id: otherUserId,
+                type: NotificationType.DOCTOR_UPDATE,
+                title: 'Other patient update',
+                message: 'Private clinical update',
+                is_read: false,
+            });
+
+            const response = await api.patch(`/api/patient/doctor-updates/${foreignUpdate._id}/read`, {}, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(response.status).toBe(404);
+            const persisted = await Notification.findById(foreignUpdate._id).lean();
+            expect(persisted?.is_read).toBe(false);
+            await Notification.deleteOne({ _id: foreignUpdate._id });
+        });
     });
 
     describe('General notifications', () => {
@@ -1242,40 +1528,169 @@ describe('Patient Routes', () => {
             expect(fresh?.is_read).toBe(true);
         });
 
-        test('should reject notification stream with a revoked session token', async () => {
+        test('should fetch unread notification count and mark all notifications as read', async () => {
+            await Notification.create([
+                {
+                    user_id: patientUser._id,
+                    type: NotificationType.SYSTEM_ANNOUNCEMENT,
+                    title: 'Unread 1',
+                    message: 'Message 1',
+                    is_read: false,
+                },
+                {
+                    user_id: patientUser._id,
+                    type: NotificationType.SYSTEM_ANNOUNCEMENT,
+                    title: 'Unread 2',
+                    message: 'Message 2',
+                    is_read: false,
+                },
+            ]);
+
+            const countBefore = await api.get('/api/patient/notifications/unread-count', {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(countBefore.status).toBe(200);
+            expect(countBefore.data.data.unread_count).toBe(2);
+
+            const markAll = await api.patch('/api/patient/notifications/read-all', {}, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(markAll.status).toBe(200);
+            expect(markAll.data.data.marked_count).toBe(2);
+
+            const countAfter = await api.get('/api/patient/notifications/unread-count', {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(countAfter.status).toBe(200);
+            expect(countAfter.data.data.unread_count).toBe(0);
+        });
+
+        test('should reject cross-patient notification IDOR with 404', async () => {
+            const otherUserId = new mongoose.Types.ObjectId();
+            const foreignNotification = await Notification.create({
+                user_id: otherUserId,
+                type: NotificationType.SYSTEM_ANNOUNCEMENT,
+                title: 'Foreign notification',
+                message: 'Should not be readable by another patient',
+                is_read: false,
+            });
+
+            const response = await api.patch(`/api/patient/notifications/${foreignNotification._id}/read`, {}, {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(response.status).toBe(404);
+            const persisted = await Notification.findById(foreignNotification._id).lean();
+            expect(persisted?.is_read).toBe(false);
+            await Notification.deleteOne({ _id: foreignNotification._id });
+        });
+
+        const openAndCloseSseStream = async (url: string, headers?: Record<string, string>) => {
+            const controller = new AbortController();
+            const response = await api.get(url, {
+                headers,
+                responseType: 'stream',
+                signal: controller.signal,
+            });
+            const status = response.status;
+            const contentType = String(response.headers['content-type'] ?? '');
+            if (response.data && typeof response.data.destroy === 'function') {
+                response.data.destroy();
+            }
+            controller.abort();
+            return { status, contentType };
+        };
+
+        test('should allow active bearer token on SSE stream and reject revoked or rotated bearer tokens', async () => {
             const loginResponse = await api.post('/api/auth/login', {
                 login_id: 'patient001',
                 password: 'patient123'
             });
             const token = loginResponse.data.data.token;
+
+            const active = await openAndCloseSseStream('/api/patient/notifications/stream', {
+                Authorization: `Bearer ${token}`,
+            });
+            expect(active.status).toBe(200);
+            expect(active.contentType).toContain('text/event-stream');
 
             await api.post('/api/auth/logout', {}, {
                 headers: { Authorization: `Bearer ${token}` }
             });
 
-            const response = await api.get(`/api/patient/notifications/stream?token=${encodeURIComponent(token)}`);
+            const revoked = await api.get('/api/patient/notifications/stream', {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(revoked.status).toBe(401);
+            expect(revoked.data.success).toBe(false);
 
-            expect(response.status).toBe(401);
-            expect(response.data.success).toBe(false);
-        });
-
-        test('should reject notification stream with a rotated session token', async () => {
-            const loginResponse = await api.post('/api/auth/login', {
+            const loginForRotation = await api.post('/api/auth/login', {
                 login_id: 'patient001',
                 password: 'patient123'
             });
-            const token = loginResponse.data.data.token;
-            const refreshToken = loginResponse.data.data.refresh_token;
+            const preRotateToken = loginForRotation.data.data.token;
+            const refreshToken = loginForRotation.data.data.refresh_token;
 
             const refreshResponse = await api.post('/api/auth/refresh', {
                 refresh_token: refreshToken,
             });
             expect(refreshResponse.status).toBe(200);
 
-            const response = await api.get(`/api/patient/notifications/stream?token=${encodeURIComponent(token)}`);
+            const rotated = await api.get('/api/patient/notifications/stream', {
+                headers: { Authorization: `Bearer ${preRotateToken}` },
+            });
+            expect(rotated.status).toBe(401);
+            expect(rotated.data.success).toBe(false);
+        });
 
-            expect(response.status).toBe(401);
-            expect(response.data.success).toBe(false);
+        test('should issue single-use stream ticket and reject replayed, revoked, and rotated tickets', async () => {
+            const loginResponse = await api.post('/api/auth/login', {
+                login_id: 'patient001',
+                password: 'patient123'
+            });
+            const token = loginResponse.data.data.token;
+
+            const ticketRes = await api.post('/api/patient/notifications/stream-ticket', {}, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(ticketRes.status).toBe(200);
+            const ticket = ticketRes.data.data.ticket as string;
+            expect(typeof ticket).toBe('string');
+
+            // First use succeeds
+            const active = await openAndCloseSseStream(`/api/patient/notifications/stream?ticket=${encodeURIComponent(ticket)}`);
+            expect(active.status).toBe(200);
+            expect(active.contentType).toContain('text/event-stream');
+
+            // Replaying the same single-use ticket fails
+            const replayed = await api.get(`/api/patient/notifications/stream?ticket=${encodeURIComponent(ticket)}`);
+            expect(replayed.status).toBe(401);
+
+            // Ticket minted before logout fails after logout
+            const ticketBeforeLogoutRes = await api.post('/api/patient/notifications/stream-ticket', {}, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const ticketBeforeLogout = ticketBeforeLogoutRes.data.data.ticket as string;
+            await api.post('/api/auth/logout', {}, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const revokedTicket = await api.get(`/api/patient/notifications/stream?ticket=${encodeURIComponent(ticketBeforeLogout)}`);
+            expect(revokedTicket.status).toBe(401);
+
+            // Ticket minted before refresh fails after rotation
+            const login2 = await api.post('/api/auth/login', {
+                login_id: 'patient001',
+                password: 'patient123',
+            });
+            const ticketBeforeRefreshRes = await api.post('/api/patient/notifications/stream-ticket', {}, {
+                headers: { Authorization: `Bearer ${login2.data.data.token}` },
+            });
+            const ticketBeforeRefresh = ticketBeforeRefreshRes.data.data.ticket as string;
+            const refreshed = await api.post('/api/auth/refresh', {
+                refresh_token: login2.data.data.refresh_token,
+            });
+            expect(refreshed.status).toBe(200);
+            const rotatedTicket = await api.get(`/api/patient/notifications/stream?ticket=${encodeURIComponent(ticketBeforeRefresh)}`);
+            expect(rotatedTicket.status).toBe(401);
         });
     });
 
@@ -1457,8 +1872,20 @@ describe('Patient Routes', () => {
 
             calendarData.forEach((entry: any) => {
                 const [day, month, year] = entry.date.split('-').map(Number);
-                const entryDate = new Date(year, month - 1, day);
+                const entryDate = new Date(Date.UTC(year, month - 1, day));
                 expect(entryDate.getTime()).toBeGreaterThanOrEqual(therapyStart.getTime());
+            });
+        });
+
+        test('should clamp end-of-month rollover when subtracting months in dosage calendar', async () => {
+            const response = await api.get('/api/patient/dosage-calendar?start_date=31-03-2026&months=1', {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+
+            expect(response.status).toBe(200);
+            expect(response.data.data.date_range).toEqual({
+                start: '28-02-2026',
+                end: '31-03-2026',
             });
         });
     });
