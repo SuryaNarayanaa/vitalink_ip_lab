@@ -52,8 +52,33 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   bool _imageLoadingTimedOut = false;
   Timer? _pdfLoadingTimer;
   bool _pdfLoadingTimedOut = false;
+  int _retryCount = 0;
 
   static const _previewLoadTimeout = Duration(seconds: 45);
+
+  Uri? get _validHttpUri {
+    final uri = Uri.tryParse(widget.fileUrl.trim());
+    if (uri == null ||
+        !uri.hasScheme ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri;
+  }
+
+  void _retryInApp() {
+    _imageLoadingTimer?.cancel();
+    _imageLoadingTimer = null;
+    _pdfLoadingTimer?.cancel();
+    _pdfLoadingTimer = null;
+    setState(() {
+      _imageLoadingTimedOut = false;
+      _pdfLoadingTimedOut = false;
+      _retryCount++;
+    });
+  }
 
   @override
   void initState() {
@@ -217,7 +242,9 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
             ),
           IconButton(
             tooltip: AppCopy.text('text.open_externally_6c6bbb3f'),
-            onPressed: _isOpeningExternal ? null : _openExternally,
+            onPressed: (_isOpeningExternal || _validHttpUri == null)
+                ? null
+                : _openExternally,
             icon: _isOpeningExternal
                 ? const SizedBox(
                     width: 18,
@@ -233,18 +260,13 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   }
 
   Widget _buildPdfViewer() {
-    final uri = Uri.tryParse(widget.fileUrl);
-    if (uri == null ||
-        !uri.hasScheme ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        !uri.hasAuthority ||
-        uri.host.isEmpty) {
+    final uri = _validHttpUri;
+    if (uri == null) {
       return _ErrorPane(
         message: AppCopy.text(
           'text.this_report_link_is_invalid_or_expired_df867650',
         ),
         onDark: true,
-        onRetryExternal: _openExternally,
       );
     }
 
@@ -255,6 +277,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
         ),
         detail: 'Loading timed out after 45 seconds.',
         onDark: true,
+        onRetry: _retryInApp,
         onRetryExternal: _openExternally,
       );
     }
@@ -268,6 +291,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
     // pdfrx 2.1.x (Flutter 3.32 / Dart 3.8 compatible) has no PdfViewer.uri timeout.
     return PdfViewer.uri(
       uri,
+      key: ValueKey('pdf-$_retryCount'),
       controller: _pdfController,
       params: PdfViewerParams(
         backgroundColor: const Color(0xFF1F2937),
@@ -322,6 +346,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
             ),
             detail: error.toString(),
             onDark: true,
+            onRetry: _retryInApp,
             onRetryExternal: _openExternally,
           );
         },
@@ -359,6 +384,19 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   }
 
   Widget _buildImagePreview() {
+    final uri = _validHttpUri;
+    if (uri == null) {
+      return ColoredBox(
+        color: const Color(0xFFF9FAFB),
+        child: _ErrorPane(
+          message: AppCopy.text(
+            'text.this_report_link_is_invalid_or_expired_df867650',
+          ),
+          icon: Icons.broken_image_outlined,
+        ),
+      );
+    }
+
     if (_imageLoadingTimedOut) {
       return ColoredBox(
         color: const Color(0xFFF9FAFB),
@@ -367,6 +405,8 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
             'text.could_not_load_this_image_in_the_app_the_link_ma_b0e005c6',
           ),
           detail: 'Loading timed out after 45 seconds.',
+          icon: Icons.broken_image_outlined,
+          onRetry: _retryInApp,
           onRetryExternal: _openExternally,
         ),
       );
@@ -379,12 +419,15 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
         maxScale: 5,
         child: Center(
           child: Image.network(
-            widget.fileUrl,
+            uri.toString(),
+            key: ValueKey('img-$_retryCount'),
             fit: BoxFit.contain,
             errorBuilder: (context, error, stackTrace) {
               _imageLoadingTimer?.cancel();
               return _ErrorPane(
                 message: AppCopy.text('text.failed_to_load_image_eaf8ce9c'),
+                icon: Icons.broken_image_outlined,
+                onRetry: _retryInApp,
                 onRetryExternal: _openExternally,
               );
             },
@@ -423,12 +466,16 @@ class _ErrorPane extends StatelessWidget {
     required this.message,
     this.detail,
     this.onDark = false,
+    this.icon = Icons.picture_as_pdf_outlined,
+    this.onRetry,
     this.onRetryExternal,
   });
 
   final String message;
   final String? detail;
   final bool onDark;
+  final IconData icon;
+  final VoidCallback? onRetry;
   final VoidCallback? onRetryExternal;
 
   @override
@@ -443,7 +490,7 @@ class _ErrorPane extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.picture_as_pdf_outlined, size: 48, color: muted),
+            Icon(icon, size: 48, color: muted),
             const SizedBox(height: 16),
             Text(
               message,
@@ -464,18 +511,32 @@ class _ErrorPane extends StatelessWidget {
                 style: TextStyle(fontSize: 12, color: muted),
               ),
             ],
-            if (onRetryExternal != null) ...[
+            if (onRetry != null || onRetryExternal != null) ...[
               const SizedBox(height: 20),
-              OutlinedButton.icon(
-                onPressed: onRetryExternal,
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: Text(AppCopy.text('text.open_externally_6c6bbb3f')),
-                style: onDark
-                    ? OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white54),
-                      )
-                    : null,
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (onRetry != null)
+                    ElevatedButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Retry'),
+                    ),
+                  if (onRetryExternal != null)
+                    OutlinedButton.icon(
+                      onPressed: onRetryExternal,
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: Text(AppCopy.text('text.open_externally_6c6bbb3f')),
+                      style: onDark
+                          ? OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(color: Colors.white54),
+                            )
+                          : null,
+                    ),
+                ],
               ),
             ],
           ],

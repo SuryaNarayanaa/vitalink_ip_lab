@@ -61,7 +61,8 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
       );
     }
     final days = (data?['days'] as List? ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
         .toList();
     final month = _month ?? DateTime(today.year, today.month);
     final start = _window == null
@@ -71,9 +72,11 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
         ? DateTime(month.year, month.month + 1, 0)
         : today;
     final key = DateFormat('yyyy-MM-dd');
+    final todayKey = key.format(today);
     final shown = days
         .where(
           (d) =>
+              d['date'] != null &&
               d['date'].toString().compareTo(key.format(start)) >= 0 &&
               d['date'].toString().compareTo(key.format(end)) <= 0,
         )
@@ -82,14 +85,31 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
         .where(
           (d) =>
               d['state'] == 'taken' &&
-              d['date'].toString().compareTo(key.format(today)) < 0,
+              d['date'].toString().compareTo(todayKey) <= 0,
         )
         .length;
     final gaps = shown.where((d) => d['state'] == 'not_recorded').length;
     final elapsed = taken + gaps;
-    final minDay = days.isEmpty ? today : DateTime.parse(days.first['date']);
+    final firstParsedDay = days.isEmpty
+        ? null
+        : DateTime.tryParse(days.first['date']?.toString() ?? '');
+    final minDay = firstParsedDay ?? today;
     final maxMonth = DateTime(today.year, today.month);
     final minMonth = DateTime(minDay.year, minDay.month);
+    final rawTimezone = data?['timezone']?.toString().trim();
+    final timezoneLabel = (rawTimezone != null && rawTimezone.isNotEmpty)
+        ? rawTimezone
+        : 'Clinic time';
+    final firstShownDate = shown.isNotEmpty
+        ? (DateTime.tryParse(shown.first['date']?.toString() ?? '') ?? start)
+        : start;
+    final leadingSpacers = firstShownDate.weekday - 1;
+    final selectedEntry = _selected == null
+        ? null
+        : shown.cast<Map<String, dynamic>?>().firstWhere(
+            (d) => d?['date']?.toString() == _selected,
+            orElse: () => null,
+          );
     return Container(
       width: double.infinity,
       padding: PortalLayout.cardInsetsComfortable,
@@ -111,11 +131,13 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
             children: [
               Icon(Icons.calendar_month_outlined, color: AppColors.secondary),
               const SizedBox(width: 10),
-              Text(
-                AppCopy.text('text.dose_history_3df58db8'),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              Expanded(
+                child: Text(
+                  AppCopy.text('text.dose_history_3df58db8'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),
@@ -123,7 +145,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
           Text(
             AppCopy.text(
               'text.dose_recording_by_day_value1_2963fc16',
-              arguments: {'value1': (data?['timezone']).toString()},
+              arguments: {'value1': timezoneLabel},
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -190,7 +212,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
               _count(
                 context,
                 '$elapsed',
-                'Past scheduled days',
+                'Scheduled days to date',
                 const Color(0xFF374151),
               ),
             ],
@@ -243,69 +265,98 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (var i = 0; i < start.weekday - 1; i++)
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                      for (var i = 0; i < leadingSpacers; i++)
                         SizedBox(width: width, height: 56),
                       for (final entry in shown)
-                        SizedBox(
-                          width: width,
-                          height: 56,
-                          child: Semantics(
-                            selected: _selected == entry['date'],
-                            button: true,
-                            label:
-                                "${(entry['date']).toString()}: ${(labels[entry['state']]).toString()}",
-                            child: Tooltip(
-                              message:
-                                  "${(entry['date']).toString()} • ${(labels[entry['state']]).toString()}",
-                              child: Material(
-                                color: _color(
-                                  entry['state'],
-                                ).withValues(alpha: .09),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  side: _selected == entry['date']
-                                      ? BorderSide(
-                                          color: AppColors.secondary,
-                                          width: 2,
-                                        )
-                                      : BorderSide.none,
-                                ),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () =>
-                                      setState(() => _selected = entry['date']),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        '${DateTime.parse(entry['date']).day}',
-                                        style: TextStyle(
-                                          color: _color(entry['state']),
-                                          fontWeight: FontWeight.w600,
+                        Builder(
+                          builder: (context) {
+                            final dateStr = entry['date']?.toString() ?? '';
+                            final parsedDate = DateTime.tryParse(dateStr);
+                            final stateKey = entry['state']?.toString() ?? 'unknown';
+                            final stateLabel = labels[stateKey] ?? labels['unknown']!;
+                            final dayText = parsedDate != null
+                                ? '${parsedDate.day}'
+                                : '—';
+                            return ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minWidth: width,
+                                maxWidth: width,
+                                minHeight: 56,
+                              ),
+                              child: Semantics(
+                                selected: _selected == dateStr,
+                                button: true,
+                                label: '$dateStr: $stateLabel',
+                                child: Tooltip(
+                                  message: '$dateStr • $stateLabel',
+                                  child: Material(
+                                    color: _color(
+                                      stateKey,
+                                    ).withValues(alpha: .09),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      side: _selected == dateStr
+                                          ? BorderSide(
+                                              color: AppColors.secondary,
+                                              width: 2,
+                                            )
+                                          : BorderSide.none,
+                                    ),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () => setState(
+                                        () => _selected = _selected == dateStr
+                                            ? null
+                                            : dateStr,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 6,
+                                          horizontal: 2,
+                                        ),
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              dayText,
+                                              style: TextStyle(
+                                                color: _color(stateKey),
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Icon(
+                                              _icon(stateKey),
+                                              size: 16,
+                                              color: _color(stateKey),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      Icon(
-                                        _icon(entry['state']),
-                                        size: 16,
-                                        color: _color(entry['state']),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                     ],
+                  ),
                   ),
                 ],
               );
             },
           ),
+          if (selectedEntry != null) ...[
+            const SizedBox(height: 12),
+            _buildSelectedDayBanner(context, selectedEntry),
+          ],
           const SizedBox(height: 16),
           Wrap(
             spacing: 12,
@@ -324,6 +375,74 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
                   ],
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectedDayBanner(
+    BuildContext context,
+    Map<String, dynamic> entry,
+  ) {
+    final dateStr = entry['date']?.toString() ?? '';
+    final parsed = DateTime.tryParse(dateStr);
+    final formattedDate = parsed != null
+        ? DateFormat('dd MMM yyyy').format(parsed)
+        : dateStr;
+    final stateKey = entry['state']?.toString() ?? 'unknown';
+    final stateLabel = labels[stateKey] ?? labels['unknown']!;
+    final rawAmount = entry['amount'];
+    final amount = rawAmount is num
+        ? rawAmount.toDouble()
+        : double.tryParse(rawAmount?.toString() ?? '');
+    final doseText = (amount != null && amount > 0)
+        ? '${amount.truncateToDouble() == amount ? amount.toInt() : amount} mg'
+        : null;
+    final color = _color(stateKey);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(_icon(stateKey), size: 18, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  formattedDate,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1F2937),
+                  ),
+                ),
+                Text(
+                  stateLabel,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+                if (doseText != null)
+                  Text(
+                    doseText,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF374151),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),

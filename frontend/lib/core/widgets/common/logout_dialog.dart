@@ -1,20 +1,48 @@
+import 'dart:async';
+
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:styled_widget/styled_widget.dart';
 
-class LogoutDialog extends StatelessWidget {
-  final VoidCallback onLogout;
+class LogoutDialog extends StatefulWidget {
+  final FutureOr<void> Function() onLogout;
 
   const LogoutDialog({super.key, required this.onLogout});
 
   @override
+  State<LogoutDialog> createState() => _LogoutDialogState();
+}
+
+class _LogoutDialogState extends State<LogoutDialog> {
+  bool _isLoggingOut = false;
+
+  Future<void> _handleConfirm() async {
+    if (_isLoggingOut) return;
+    setState(() => _isLoggingOut = true);
+    try {
+      await widget.onLogout();
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoggingOut = false);
+      }
+      rethrow;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      elevation: 0,
-      backgroundColor: Colors.transparent,
-      child: _content(context),
+    return PopScope(
+      canPop: !_isLoggingOut,
+      child: Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        child: _content(context),
+      ),
     );
   }
 
@@ -44,7 +72,10 @@ class LogoutDialog extends StatelessWidget {
                   .fontWeight(FontWeight.bold)
                   .textColor(const Color(0xFF1F2937)),
               IconButton(
-                onPressed: () => Navigator.of(context).pop(),
+                tooltip: AppCopy.text('text.close_cd86acc3'),
+                onPressed: _isLoggingOut
+                    ? null
+                    : () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close, color: Color(0xFF6B7280)),
               ),
             ],
@@ -71,18 +102,28 @@ class LogoutDialog extends StatelessWidget {
 
           // Logout Button
           ElevatedButton.icon(
-            onPressed: () {
-              Navigator.of(context).pop();
-              onLogout();
-            },
-            icon: const Icon(Icons.logout, color: Colors.white),
+            onPressed: _isLoggingOut ? null : _handleConfirm,
+            icon: _isLoggingOut
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.logout, color: Colors.white),
             label: Text(
-              AppCopy.text('text.logout_877a6a0b'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              _isLoggingOut
+                  ? 'Logging out...'
+                  : AppCopy.text('text.logout_877a6a0b'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
+              disabledBackgroundColor: Colors.red.withValues(alpha: 0.6),
+              disabledForegroundColor: Colors.white,
               minimumSize: const Size.fromHeight(56),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),

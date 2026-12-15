@@ -5,11 +5,13 @@ import 'package:frontend/core/widgets/common/api_error_state.dart';
 /// Owns its controller until the route has actually unmounted, including exit animation.
 class ReportReviewSheet extends StatefulWidget {
   final String initialNotes;
+  final bool isAlreadyReviewed;
   final Future<void> Function(String notes, bool markReviewed) onSave;
   const ReportReviewSheet({
     super.key,
     required this.initialNotes,
     required this.onSave,
+    this.isAlreadyReviewed = false,
   });
 
   @override
@@ -20,7 +22,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
   late final TextEditingController _notes = TextEditingController(
     text: widget.initialNotes,
   );
-  bool _markReviewed = false;
+  late bool _markReviewed = widget.isAlreadyReviewed;
   bool _saving = false;
   Object? _error;
 
@@ -105,16 +107,20 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                 borderRadius: BorderRadius.circular(16),
                 child: SwitchListTile(
                   title: Text(
-                    AppCopy.text('text.record_report_review_d6af738a'),
+                    widget.isAlreadyReviewed
+                        ? 'Report already reviewed'
+                        : AppCopy.text('text.record_report_review_d6af738a'),
                   ),
                   subtitle: Text(
-                    AppCopy.text(
-                      'text.confirms_you_have_reviewed_this_report_6e215a6a',
-                    ),
+                    widget.isAlreadyReviewed
+                        ? 'This report has already been recorded as reviewed.'
+                        : AppCopy.text(
+                            'text.confirms_you_have_reviewed_this_report_6e215a6a',
+                          ),
                   ),
                   value: _markReviewed,
                   activeThumbColor: const Color(0xFF6366F1),
-                  onChanged: _saving
+                  onChanged: (_saving || widget.isAlreadyReviewed)
                       ? null
                       : (value) => setState(() => _markReviewed = value),
                 ),

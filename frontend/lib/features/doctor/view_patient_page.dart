@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/widgets/common/dose_history_card.dart';
 import 'package:frontend/features/doctor/doctor_reports_page.dart';
@@ -41,8 +43,17 @@ class _ViewPatientPageState extends State<ViewPatientPage> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex ?? 0;
-    _currentOpNumber = widget.opNumber;
+    final patients = widget.allPatients;
+    if (patients != null && patients.isNotEmpty) {
+      _currentIndex = (widget.initialIndex ?? 0).clamp(0, patients.length - 1);
+      final initialOp = patients[_currentIndex].opNumber?.trim();
+      _currentOpNumber = (initialOp != null && initialOp.isNotEmpty)
+          ? initialOp
+          : widget.opNumber;
+    } else {
+      _currentIndex = 0;
+      _currentOpNumber = widget.opNumber;
+    }
     _pageController = PageController(initialPage: _currentIndex);
   }
 
@@ -85,12 +96,9 @@ class _ViewPatientPageState extends State<ViewPatientPage> {
       return;
     }
     final patient = widget.allPatients![index];
-    if (patient.opNumber == null) {
-      return;
-    }
     setState(() {
       _currentIndex = index;
-      _currentOpNumber = patient.opNumber!;
+      _currentOpNumber = patient.opNumber?.trim() ?? '';
     });
     _pageController.animateToPage(
       index,
@@ -148,24 +156,26 @@ class _ViewPatientPageState extends State<ViewPatientPage> {
               itemCount: widget.allPatients!.length,
               onPageChanged: (index) {
                 final patient = widget.allPatients![index];
-                if (patient.opNumber != null) {
-                  setState(() {
-                    _currentIndex = index;
-                    _currentOpNumber = patient.opNumber!;
-                  });
+                final op = patient.opNumber?.trim() ?? '';
+                setState(() {
+                  _currentIndex = index;
+                  _currentOpNumber = op;
+                });
+                if (op.isNotEmpty) {
                   _scheduleAdjacentPrefetch();
                 }
               },
               itemBuilder: (context, index) {
                 final patient = widget.allPatients![index];
-                if (patient.opNumber == null) {
+                final op = patient.opNumber?.trim();
+                if (op == null || op.isEmpty) {
                   return Center(
                     child: Text(AppCopy.text('text.invalid_patient_fcb41989')),
                   );
                 }
                 return _PatientDetailContent(
-                  key: ValueKey(patient.opNumber),
-                  opNumber: patient.opNumber!,
+                  key: ValueKey(op),
+                  opNumber: op,
                   repository: _repo,
                 );
               },
@@ -288,8 +298,8 @@ class _PatientDetailContentState extends State<_PatientDetailContent> {
         }
 
         if (patientQuery.isError && !patientQuery.hasData) {
-          return _ErrorView(
-            message: patientQuery.error.toString(),
+          return ApiErrorState(
+            error: patientQuery.error,
             onRetry: () => patientQuery.refetch(),
           );
         }
@@ -375,6 +385,7 @@ class _PatientDetailContentState extends State<_PatientDetailContent> {
                           ),
                         ),
                         body: DoctorReportsPage(
+                          repository: widget.repository,
                           initialPatientOp: widget.opNumber,
                           initialPatientName: patient.name,
                         ),
@@ -467,7 +478,9 @@ class _PatientHeaderCard extends StatelessWidget {
                   ),
                 ),
                 PortalLayout.metaSpacer,
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
                     _InfoChip(
                       icon: Icons.badge_outlined,
@@ -479,12 +492,7 @@ class _PatientHeaderCard extends StatelessWidget {
                       ),
                       color: const Color(0xFF6366F1),
                     ),
-                  ],
-                ),
-                PortalLayout.labelSpacer,
-                Row(
-                  children: [
-                    if (patient.age != null) ...[
+                    if (patient.age != null)
                       _InfoChip(
                         icon: Icons.cake_outlined,
                         label: AppCopy.text(
@@ -493,13 +501,13 @@ class _PatientHeaderCard extends StatelessWidget {
                         ),
                         color: const Color(0xFF059669),
                       ),
-                      PortalLayout.inlineSpacer,
-                    ],
                     if (patient.gender != null)
                       _InfoChip(
-                        icon: patient.gender == 'Male'
-                            ? Icons.male
-                            : Icons.female,
+                        icon: switch (patient.gender) {
+                          'Male' => Icons.male,
+                          'Female' => Icons.female,
+                          _ => Icons.person,
+                        },
                         label: patient.gender!,
                         color: const Color(0xFFF59E0B),
                       ),
@@ -784,14 +792,25 @@ class _QuickActionsCard extends StatelessWidget {
   }
 
   void _showReassignDialog(BuildContext context) {
+    final queryClient = QueryClientProvider.of(context);
+    final navigator = Navigator.of(context);
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => _ReassignDialog(
         opNumber: opNumber,
         repository: repository,
         onSuccess: () {
           Navigator.of(ctx).pop();
-          onPatientUpdated();
+          queryClient.invalidateQueries(DoctorQueryKeys.patients());
+          queryClient.invalidateQueries(DoctorQueryKeys.profile());
+          final detailKey = DoctorQueryKeys.patientDetail(opNumber);
+          final reportsKey = DoctorQueryKeys.patientReports(opNumber);
+          unawaited(QueryCache.instance.remove(detailKey.toString()));
+          unawaited(QueryCache.instance.remove(reportsKey.toString()));
+          if (navigator.canPop()) {
+            navigator.pop(true);
+          }
         },
       ),
     );
@@ -827,11 +846,54 @@ class _ReassignDialogState extends State<_ReassignDialog> {
   }
 
   Future<void> _loadDoctors() async {
+    setState(() {
+      _loadingDoctors = true;
+      _error = null;
+    });
     try {
-      final doctors = await widget.repository.getDoctors();
+      final results = await Future.wait<dynamic>([
+        widget.repository.getDoctors(),
+        AppDependencies.secureStorage
+            .readUser()
+            .timeout(const Duration(milliseconds: 500), onTimeout: () => null)
+            .catchError((_) => null),
+      ]);
+      final rawDoctors = results[0] as List<dynamic>;
+      final currentUser = results[1] as Map<String, dynamic>?;
+      final currentLoginId = currentUser?['login_id']?.toString().trim();
+      final currentUserId = currentUser?['_id']?.toString().trim();
+      final currentProfileId = currentUser?['profile_id'] is Map
+          ? (currentUser!['profile_id'] as Map)['_id']?.toString().trim()
+          : currentUser?['profile_id']?.toString().trim();
+
+      final filteredDoctors = rawDoctors.where((doc) {
+        if (doc is! Map) return false;
+        final loginId = doc['login_id']?.toString().trim();
+        final id = doc['_id']?.toString().trim();
+        final profileId = doc['profile_id'] is Map
+            ? (doc['profile_id'] as Map)['_id']?.toString().trim()
+            : doc['profile_id']?.toString().trim();
+        if (currentLoginId != null &&
+            currentLoginId.isNotEmpty &&
+            loginId == currentLoginId) {
+          return false;
+        }
+        if (currentUserId != null &&
+            currentUserId.isNotEmpty &&
+            id == currentUserId) {
+          return false;
+        }
+        if (currentProfileId != null &&
+            currentProfileId.isNotEmpty &&
+            profileId == currentProfileId) {
+          return false;
+        }
+        return true;
+      }).toList();
+
       if (!mounted) return;
       setState(() {
-        _doctors = doctors;
+        _doctors = filteredDoctors;
         _loadingDoctors = false;
       });
     } catch (e) {
@@ -846,136 +908,172 @@ class _ReassignDialogState extends State<_ReassignDialog> {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return AlertDialog(
-      title: Text(AppCopy.text('text.reassign_patient_8d604fc4')),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: _loadingDoctors
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? Text(
-                AppCopy.text(
-                  'text.error_value1_caf169bf',
-                  arguments: {'value1': (_error).toString()},
-                ),
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppCopy.text(
-                      'text.select_a_doctor_to_reassign_this_patient_d5fef877',
+    return PopScope(
+      canPop: !_isLoading,
+      child: AlertDialog(
+        title: Text(AppCopy.text('text.reassign_patient_8d604fc4')),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: _loadingDoctors
+              ? const SizedBox(
+                  height: 120,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : _error != null
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      AppCopy.text(
+                        'text.error_value1_caf169bf',
+                        arguments: {'value1': (_error).toString()},
+                      ),
                     ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _loadDoctors,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                )
+              : _doctors.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'No other doctors are available for reassignment.',
                     style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 200,
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: _doctors.length,
-                      itemBuilder: (context, index) {
-                        final doctor = _doctors[index];
-                        final loginId = doctor['login_id'] as String?;
-                        final profile =
-                            doctor['profile_id'] as Map<String, dynamic>?;
-                        final name = profile?['name'] ?? loginId ?? 'Unknown';
-                        final doctorId = loginId ?? '';
-                        final selected = _selectedDoctorId == doctorId;
-
-                        return ListTile(
-                          dense: true,
-                          onTap: doctorId.isEmpty
-                              ? null
-                              : () => setState(
-                                  () => _selectedDoctorId = doctorId,
-                                ),
-                          leading: Icon(
-                            selected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                            color: selected
-                                ? const Color(0xFFF59E0B)
-                                : Colors.grey,
-                          ),
-                          title: Text(name),
-                          subtitle: loginId != null
-                              ? Text(
-                                  AppCopy.text(
-                                    'text.id_value1_33495a',
-                                    arguments: {'value1': (loginId).toString()},
-                                  ),
-                                )
-                              : null,
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(AppCopy.text('text.cancel_35afca3b')),
-        ),
-        ElevatedButton(
-          onPressed: _selectedDoctorId == null || _isLoading
-              ? null
-              : () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  setState(() => _isLoading = true);
-                  try {
-                    await widget.repository.reassignPatient(
-                      widget.opNumber,
-                      _selectedDoctorId!,
-                    );
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppCopy.text(
-                            'text.patient_reassigned_successfully_a95fba9c',
-                          ),
-                        ),
-                      ),
-                    );
-                    widget.onSuccess();
-                  } catch (e) {
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppCopy.text(
-                            'text.error_value1_caf169bf',
-                            arguments: {'value1': (e).toString()},
-                          ),
-                        ),
-                      ),
-                    );
-                  } finally {
-                    if (mounted) {
-                      setState(() => _isLoading = false);
-                    }
-                  }
-                },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFF59E0B),
-            foregroundColor: Colors.white,
-          ),
-          child: _isLoading
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
                 )
-              : Text(AppCopy.text('text.reassign_9376a1e1')),
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppCopy.text(
+                        'text.select_a_doctor_to_reassign_this_patient_d5fef877',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 200,
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: _doctors.length,
+                        itemBuilder: (context, index) {
+                          final doctor = _doctors[index] as Map;
+                          final loginId = doctor['login_id']?.toString();
+                          final profile = doctor['profile_id'] is Map
+                              ? Map<String, dynamic>.from(
+                                  doctor['profile_id'] as Map,
+                                )
+                              : null;
+                          final name =
+                              profile?['name']?.toString() ??
+                              loginId ??
+                              'Unknown';
+                          final doctorId = loginId ?? '';
+                          final selected = _selectedDoctorId == doctorId;
+
+                          return ListTile(
+                            dense: true,
+                            onTap: (doctorId.isEmpty || _isLoading)
+                                ? null
+                                : () => setState(
+                                    () => _selectedDoctorId = doctorId,
+                                  ),
+                            leading: Icon(
+                              selected
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_unchecked,
+                              color: selected
+                                  ? const Color(0xFFF59E0B)
+                                  : Colors.grey,
+                            ),
+                            title: Text(name),
+                            subtitle: loginId != null
+                                ? Text(
+                                    AppCopy.text(
+                                      'text.id_value1_33495a',
+                                      arguments: {
+                                        'value1': (loginId).toString(),
+                                      },
+                                    ),
+                                  )
+                                : null,
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+            child: Text(AppCopy.text('text.cancel_35afca3b')),
+          ),
+          ElevatedButton(
+            onPressed: _selectedDoctorId == null || _isLoading
+                ? null
+                : () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    setState(() => _isLoading = true);
+                    try {
+                      await widget.repository.reassignPatient(
+                        widget.opNumber,
+                        _selectedDoctorId!,
+                      );
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            AppCopy.text(
+                              'text.patient_reassigned_successfully_a95fba9c',
+                            ),
+                          ),
+                        ),
+                      );
+                      widget.onSuccess();
+                    } catch (e) {
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            AppCopy.text(
+                              'text.error_value1_caf169bf',
+                              arguments: {'value1': (e).toString()},
+                            ),
+                          ),
+                        ),
+                      );
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isLoading = false);
+                      }
+                    }
+                  },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFF59E0B),
+              foregroundColor: Colors.white,
+            ),
+            child: _isLoading
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(AppCopy.text('text.reassign_9376a1e1')),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1142,39 +1240,19 @@ class _DosageCard extends StatefulWidget {
 
 class _DosageCardState extends State<_DosageCard> {
   bool _isEditing = false;
-  bool _isSaving = false;
 
   Future<void> _saveDosage(Map<String, double> dosage) async {
-    setState(() => _isSaving = true);
-    try {
-      await widget.repository.updatePatientDosage(widget.opNumber, dosage);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppCopy.text('text.dosage_updated_successfully_9ac4e458'),
-          ),
+    await widget.repository.updatePatientDosage(widget.opNumber, dosage);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppCopy.text('text.dosage_updated_successfully_9ac4e458'),
         ),
-      );
-      widget.onUpdated();
-      setState(() => _isEditing = false);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppCopy.text(
-              'text.error_value1_caf169bf',
-              arguments: {'value1': (e).toString()},
-            ),
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
-    }
+      ),
+    );
+    widget.onUpdated();
+    setState(() => _isEditing = false);
   }
 
   @override
@@ -1183,21 +1261,14 @@ class _DosageCardState extends State<_DosageCard> {
     return InfoCard(
       title: AppCopy.text('text.weekly_dosage_ce5489d7'),
       actions: [
-        if (!_isEditing && !_isSaving)
+        if (!_isEditing)
           IconButton(
             icon: const Icon(Icons.edit, size: 20, color: Color(0xFF6366F1)),
             onPressed: () => setState(() => _isEditing = true),
             tooltip: AppCopy.text('text.edit_dosage_ba49486e'),
           ),
       ],
-      child: _isSaving
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          : _isEditing
+      child: _isEditing
           ? DosageEditor(
               initialDosage: widget.patient.weeklyDosage,
               readOnly: false,
@@ -1616,59 +1687,4 @@ String _formatApiError(Object? error) {
   }
   return error?.toString() ??
       AppCopy.text('text.something_went_wrong_76fc465e');
-}
-
-class _ErrorView extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _ErrorView({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    AppProperties.watch(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 64, color: Color(0xFFDC2626)),
-            const SizedBox(height: 16),
-            Text(
-              AppCopy.text('text.something_went_wrong_76fc465e'),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1F2937),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: Text(AppCopy.text('text.try_again_f5b37c9a')),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

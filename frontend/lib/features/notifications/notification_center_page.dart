@@ -9,19 +9,107 @@ import 'package:frontend/core/query/doctor_query_keys.dart';
 import 'package:frontend/core/query/patient_query_keys.dart';
 import 'package:frontend/core/widgets/common/api_error_state.dart';
 import 'package:frontend/core/widgets/common/page_skeleton.dart';
+import 'package:frontend/features/doctor/data/doctor_repository.dart';
+import 'package:frontend/features/patient/data/patient_repository.dart';
 
 class NotificationCenterPage extends StatefulWidget {
-  const NotificationCenterPage({super.key, required this.forDoctor});
+  const NotificationCenterPage({
+    super.key,
+    required this.forDoctor,
+    this.doctorRepository,
+    this.patientRepository,
+  });
 
   final bool forDoctor;
+  final DoctorRepository? doctorRepository;
+  final PatientRepository? patientRepository;
 
   @override
   State<NotificationCenterPage> createState() => _NotificationCenterPageState();
 }
 
 class _NotificationCenterPageState extends State<NotificationCenterPage> {
+  static const int _pageSize = 50;
+
   bool _markAllLoading = false;
   bool _showUnreadOnly = false;
+  bool _isLoadingMore = false;
+  int _loadedPage = 1;
+  final Set<String> _markingIds = <String>{};
+  final List<Map<String, dynamic>> _extraNotifications =
+      <Map<String, dynamic>>[];
+  Map<String, dynamic>? _latestPagination;
+
+  DoctorRepository get _doctorRepo =>
+      widget.doctorRepository ?? AppDependencies.doctorRepository;
+  PatientRepository get _patientRepo =>
+      widget.patientRepository ?? AppDependencies.patientRepository;
+
+  Future<Map<String, dynamic>> _fetchPage(int page) {
+    if (widget.forDoctor) {
+      return _doctorRepo.getNotifications(page: page, limit: _pageSize);
+    }
+    return _patientRepo.getNotifications(page: page, limit: _pageSize);
+  }
+
+  bool _hasMorePages(
+    Map<String, dynamic>? pagination,
+    int loadedCount,
+  ) {
+    if (pagination == null) return false;
+    final hasMore = pagination['hasMore'] ?? pagination['has_more'];
+    if (hasMore is bool) return hasMore;
+    final page = (pagination['page'] as num?)?.toInt();
+    final totalPages =
+        (pagination['totalPages'] ?? pagination['total_pages']) as num?;
+    if (page != null && totalPages != null) {
+      return page < totalPages.toInt();
+    }
+    final total = (pagination['total'] as num?)?.toInt();
+    if (total != null) {
+      return loadedCount < total;
+    }
+    return false;
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore) return;
+    setState(() => _isLoadingMore = true);
+    try {
+      final nextPage = _loadedPage + 1;
+      final res = await _fetchPage(nextPage);
+      if (!mounted) return;
+      final nextItems =
+          (res['notifications'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          const <Map<String, dynamic>>[];
+      final pagination = res['pagination'] is Map
+          ? Map<String, dynamic>.from(res['pagination'] as Map)
+          : null;
+      setState(() {
+        _loadedPage = nextPage;
+        _extraNotifications.addAll(nextItems);
+        if (pagination != null) {
+          _latestPagination = pagination;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not load more notifications: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingMore = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,22 +134,48 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
         queryKey: widget.forDoctor
             ? DoctorQueryKeys.notifications()
             : PatientQueryKeys.notifications(),
-        queryFn: () {
-          if (widget.forDoctor) {
-            return AppDependencies.doctorRepository.getNotifications(limit: 50);
-          }
-          return AppDependencies.patientRepository.getNotifications(limit: 50);
-        },
+        queryFn: () => _fetchPage(1),
       ),
       builder: (context, query) {
         final data = query.data ?? <String, dynamic>{};
-        final notifications =
-            (data['notifications'] as List?)?.cast<Map<String, dynamic>>() ??
+        final firstPageNotifications =
+            (data['notifications'] as List?)
+                ?.whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList() ??
             <Map<String, dynamic>>[];
+        final seenIds = <String>{};
+        final notifications = <Map<String, dynamic>>[];
+        for (final item in [...firstPageNotifications, ..._extraNotifications]) {
+          final id = item['id']?.toString() ?? '';
+          if (id.isNotEmpty) {
+            if (!seenIds.add(id)) continue;
+          }
+          notifications.add(item);
+        }
+        final pagination =
+            _latestPagination ??
+            (data['pagination'] is Map
+                ? Map<String, dynamic>.from(data['pagination'] as Map)
+                : null);
+        final serverTotal = (pagination?['total'] as num?)?.toInt();
+        final displayTotal = serverTotal ?? notifications.length;
+        final hasMore = _hasMorePages(pagination, notifications.length);
         final unreadCount = (data['unreadCount'] as num?)?.toInt() ?? 0;
         final filteredNotifications = _showUnreadOnly
             ? notifications.where((item) => item['isRead'] != true).toList()
             : notifications;
+
+        Future<void> refreshAll() async {
+          if (mounted) {
+            setState(() {
+              _loadedPage = 1;
+              _extraNotifications.clear();
+              _latestPagination = null;
+            });
+          }
+          await query.refetch();
+        }
 
         return Scaffold(
           backgroundColor: pageBottom,
@@ -73,7 +187,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
             actions: [
               TextButton.icon(
                 onPressed: (!_markAllLoading && unreadCount > 0)
-                    ? () => _markAllAsRead(query.refetch)
+                    ? () => _markAllAsRead(refreshAll)
                     : null,
                 icon: _markAllLoading
                     ? const SizedBox(
@@ -97,61 +211,105 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                 colors: [pageTop, pageBottom],
               ),
             ),
-            child: query.isLoading
+            child: query.isLoading && !query.hasData
                 ? const _LoadingState()
-                : query.isError
+                : query.isError && !query.hasData
                 ? ApiErrorState(
                     error: query.error,
-                    onRetry: () => query.refetch(),
+                    onRetry: () => refreshAll(),
                   )
-                : notifications.isEmpty
-                ? const _EmptyState(isFiltered: false)
                 : RefreshIndicator(
-                    onRefresh: () async => query.refetch(),
-                    child: CustomScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: _NotificationSummaryCard(
-                            totalCount: notifications.length,
-                            unreadCount: unreadCount,
-                            showUnreadOnly: _showUnreadOnly,
-                            onToggleFilter: (value) {
-                              setState(() => _showUnreadOnly = value);
-                            },
-                          ),
-                        ),
-                        if (filteredNotifications.isEmpty)
-                          const SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: _EmptyState(isFiltered: true),
+                    onRefresh: refreshAll,
+                    child: notifications.isEmpty
+                        ? CustomScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            slivers: [
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: _EmptyState(
+                                  isFiltered: false,
+                                  forDoctor: widget.forDoctor,
+                                ),
+                              ),
+                            ],
                           )
-                        else
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(
-                              PortalLayout.pageGutter,
-                              AppSpacing.xs - 2,
-                              PortalLayout.pageGutter,
-                              PortalLayout.pageBottomStandalone,
-                            ),
-                            sliver: SliverList.separated(
-                              itemCount: filteredNotifications.length,
-                              separatorBuilder: (_, _) =>
-                                  PortalLayout.itemSpacer,
-                              itemBuilder: (context, index) {
-                                final item = filteredNotifications[index];
-                                return _NotificationTile(
-                                  item: item,
-                                  onTap: () => _markSingleAsReadIfNeeded(
-                                    item,
-                                    query.refetch,
+                        : CustomScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            slivers: [
+                              SliverToBoxAdapter(
+                                child: _NotificationSummaryCard(
+                                  totalCount: displayTotal,
+                                  unreadCount: unreadCount,
+                                  showUnreadOnly: _showUnreadOnly,
+                                  onToggleFilter: (value) {
+                                    setState(() => _showUnreadOnly = value);
+                                  },
+                                ),
+                              ),
+                              if (filteredNotifications.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: _EmptyState(
+                                    isFiltered: true,
+                                    forDoctor: widget.forDoctor,
                                   ),
-                                );
-                              },
-                            ),
+                                )
+                              else
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    PortalLayout.pageGutter,
+                                    AppSpacing.xs - 2,
+                                    PortalLayout.pageGutter,
+                                    PortalLayout.pageBottomStandalone,
+                                  ),
+                                  sliver: SliverList.separated(
+                                    itemCount:
+                                        filteredNotifications.length +
+                                        (hasMore ? 1 : 0),
+                                    separatorBuilder: (_, _) =>
+                                        PortalLayout.itemSpacer,
+                                    itemBuilder: (context, index) {
+                                      if (index == filteredNotifications.length) {
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 8,
+                                          ),
+                                          child: Center(
+                                            child: OutlinedButton(
+                                              onPressed: _isLoadingMore
+                                                  ? null
+                                                  : _loadMore,
+                                              child: _isLoadingMore
+                                                  ? const SizedBox(
+                                                      width: 16,
+                                                      height: 16,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                          ),
+                                                    )
+                                                  : const Text('Load more'),
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      final item = filteredNotifications[index];
+                                      final id = item['id']?.toString() ?? '';
+                                      return _NotificationTile(
+                                        item: item,
+                                        isBusy:
+                                            id.isNotEmpty &&
+                                            _markingIds.contains(id),
+                                        onTap: () => _markSingleAsReadIfNeeded(
+                                          item,
+                                          refreshAll,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
                   ),
           ),
         );
@@ -166,26 +324,55 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
     if (item['isRead'] == true) return;
     final id = item['id']?.toString() ?? '';
     if (id.isEmpty) return;
+    if (_markingIds.contains(id)) return;
 
-    if (widget.forDoctor) {
-      await AppDependencies.doctorRepository.markNotificationAsRead(id);
-    } else {
-      await AppDependencies.patientRepository.markNotificationAsRead(id);
-    }
-    await _invalidateNotificationKeys();
-    await refetch();
-  }
-
-  Future<void> _markAllAsRead(Future<void> Function() refetch) async {
-    setState(() => _markAllLoading = true);
+    setState(() => _markingIds.add(id));
     try {
       if (widget.forDoctor) {
-        await AppDependencies.doctorRepository.markAllNotificationsAsRead();
+        await _doctorRepo.markNotificationAsRead(id);
       } else {
-        await AppDependencies.patientRepository.markAllNotificationsAsRead();
+        await _patientRepo.markNotificationAsRead(id);
       }
       await _invalidateNotificationKeys();
       await refetch();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to mark notification as read: ${e.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _markingIds.remove(id));
+      }
+    }
+  }
+
+  Future<void> _markAllAsRead(Future<void> Function() refetch) async {
+    if (_markAllLoading) return;
+    setState(() => _markAllLoading = true);
+    try {
+      if (widget.forDoctor) {
+        await _doctorRepo.markAllNotificationsAsRead();
+      } else {
+        await _patientRepo.markAllNotificationsAsRead();
+      }
+      await _invalidateNotificationKeys();
+      await refetch();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to mark all notifications as read: ${e.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _markAllLoading = false);
     }
@@ -208,10 +395,15 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.item, required this.onTap});
+  const _NotificationTile({
+    required this.item,
+    required this.onTap,
+    this.isBusy = false,
+  });
 
   final Map<String, dynamic> item;
   final VoidCallback onTap;
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -221,11 +413,19 @@ class _NotificationTile extends StatelessWidget {
     final isRead = item['isRead'] == true;
     final priority = item['priority']?.toString() ?? 'MEDIUM';
     final priorityVisual = _priorityVisual(priority, scheme);
+    final titleText =
+        item['title']?.toString() ?? AppCopy.text('text.notification_146a2866');
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: onTap,
-      child: Container(
+    return Semantics(
+      button: true,
+      selected: !isRead,
+      label: '$titleText, ${isRead ? "read" : "unread"}',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: isBusy ? null : onTap,
+          child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: isRead
@@ -344,6 +544,8 @@ class _NotificationTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    ),
       ),
     );
   }
@@ -523,28 +725,37 @@ class _FilterPill extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: AnimatedContainer(
-        duration: AppMotion.duration(context, AppMotion.state),
-        curve: AppMotion.easeOutQuint,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected
-              ? scheme.primary
-              : scheme.surface.withValues(alpha: 0.75),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(999),
-        ),
-        child: Center(
-          child: AnimatedDefaultTextStyle(
-            duration: AppMotion.duration(context, AppMotion.instant),
+          child: AnimatedContainer(
+            duration: AppMotion.duration(context, AppMotion.state),
             curve: AppMotion.easeOutQuint,
-            style: (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
-              color: selected ? scheme.onPrimary : scheme.onSurface,
-              fontWeight: FontWeight.w700,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: selected
+                  ? scheme.primary
+                  : scheme.surface.withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(999),
             ),
-            child: Text(label),
+            child: Center(
+              child: AnimatedDefaultTextStyle(
+                duration: AppMotion.duration(context, AppMotion.instant),
+                curve: AppMotion.easeOutQuint,
+                style: (theme.textTheme.labelLarge ?? const TextStyle())
+                    .copyWith(
+                      color: selected ? scheme.onPrimary : scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                child: Text(label),
+              ),
+            ),
           ),
         ),
       ),
@@ -566,9 +777,10 @@ class _LoadingState extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.isFiltered});
+  const _EmptyState({required this.isFiltered, required this.forDoctor});
 
   final bool isFiltered;
+  final bool forDoctor;
 
   @override
   Widget build(BuildContext context) {
@@ -578,6 +790,8 @@ class _EmptyState extends StatelessWidget {
     final title = isFiltered ? 'No unread notifications' : 'All caught up';
     final subtitle = isFiltered
         ? 'Switch to "All" to review older updates.'
+        : forDoctor
+        ? 'You will see new patient alerts and INR report updates here.'
         : 'You will see new updates from your care team here.';
 
     return Center(

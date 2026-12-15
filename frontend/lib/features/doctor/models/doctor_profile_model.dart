@@ -16,16 +16,34 @@ class DoctorProfileModel {
   });
 
   factory DoctorProfileModel.fromJson(Map<String, dynamic> json) {
-    final doctor = json['doctor'] as Map<String, dynamic>?;
-    final profileId = doctor?['profile_id'] as Map<String, dynamic>?;
-    
+    final doctor = json['doctor'] is Map
+        ? Map<String, dynamic>.from(json['doctor'] as Map)
+        : null;
+    final profileId = doctor?['profile_id'] is Map
+        ? Map<String, dynamic>.from(doctor!['profile_id'] as Map)
+        : null;
+    final rawCount = json['patients_count'];
+    final patientsCount = rawCount is int
+        ? rawCount
+        : rawCount is num
+        ? rawCount.toInt()
+        : int.tryParse(rawCount?.toString() ?? '') ?? 0;
+    final contact = profileId?['contact_number']?.toString().trim();
+    final picture = profileId?['profile_picture_url']?.toString().trim();
+
     return DoctorProfileModel(
-      id: (profileId?['_id'] ?? '') as String,
-      name: (profileId?['name'] ?? 'Unknown') as String,
-      department: (profileId?['department'] ?? 'General') as String,
-      contactNumber: profileId?['contact_number'] as String?,
-      profilePictureUrl: profileId?['profile_picture_url'] as String?,
-      patientsCount: (json['patients_count'] ?? 0) as int,
+      id: (profileId?['_id'] ?? doctor?['_id'] ?? '').toString(),
+      name: (profileId?['name']?.toString().trim().isNotEmpty == true)
+          ? profileId!['name'].toString().trim()
+          : 'Unknown',
+      department:
+          (profileId?['department']?.toString().trim().isNotEmpty == true)
+          ? profileId!['department'].toString().trim()
+          : 'General',
+      contactNumber: (contact != null && contact.isNotEmpty) ? contact : null,
+      profilePictureUrl:
+          (picture != null && picture.isNotEmpty) ? picture : null,
+      patientsCount: patientsCount,
     );
   }
 }

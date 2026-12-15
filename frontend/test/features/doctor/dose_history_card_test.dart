@@ -80,4 +80,51 @@ void main() {
     expect(find.textContaining('Dose history unavailable'), findsOneWidget);
     expect(find.text('0'), findsNothing);
   });
+
+  testWidgets(
+    'aligns partial-month days under actual weekday and shows tap detail banner',
+    (tester) async {
+      // October 2026 starts on Thursday (weekday=4), but suppose data starts
+      // on Monday 2026-10-12 (weekday=1). Day 12 must align under column 0 ('M'),
+      // not under Thursday!
+      final partialHistory = {
+        'today': '2026-10-14',
+        'timezone': null,
+        'days': [
+          {'date': '2026-10-12', 'amount': 2.5, 'state': 'taken'},
+          {'date': '2026-10-13', 'amount': 3.0, 'state': 'not_recorded'},
+          {'date': '2026-10-14', 'amount': 2.5, 'state': 'taken'},
+        ],
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DoseHistoryCard(history: partialHistory),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Literal 'null' must never appear when timezone is missing.
+      expect(find.textContaining('null'), findsNothing);
+
+      // Today's taken dose (2026-10-14) is counted alongside 2026-10-12 => Taken = 2.
+      expect(find.text('2'), findsOneWidget);
+
+      // Day 12 (Monday) aligns horizontally with the 'M' weekday header.
+      final mondayHeaderCenter = tester.getCenter(find.text('M').first);
+      final day12Center = tester.getCenter(find.text('12'));
+      expect((day12Center.dx - mondayHeaderCenter.dx).abs(), lessThan(8));
+
+      // Tapping day 12 renders the selected-day detail banner with formatted date and dose.
+      await tester.tap(find.text('12'));
+      await tester.pump();
+      expect(find.text('12 Oct 2026'), findsOneWidget);
+      expect(find.text('2.5 mg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

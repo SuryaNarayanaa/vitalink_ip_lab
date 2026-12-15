@@ -47,7 +47,20 @@ class DoctorBottomNavBar extends StatelessWidget {
             child: BottomNavigationBar(
               currentIndex: currentIndex,
               onTap: (index) {
-                if (index != 2 || reportsEnabled) onTap(index);
+                if (index == 2 && !reportsEnabled) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Select a patient first to view their reports.',
+                        ),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  return;
+                }
+                onTap(index);
               },
               type: BottomNavigationBarType.fixed,
               backgroundColor: navBackgroundColor,
@@ -68,12 +81,14 @@ class DoctorBottomNavBar extends StatelessWidget {
                 _navItem(
                   iconSvg: _homeIcon,
                   label: AppCopy.text('text.home_52f50eae'),
+                  selected: currentIndex == 0,
                   activeColor: activeColor,
                   inactiveColor: inactiveColor,
                 ),
                 _navItem(
                   iconSvg: _addIcon,
                   label: AppCopy.text('text.add_9dc3aa14'),
+                  selected: currentIndex == 1,
                   activeColor: activeColor,
                   inactiveColor: inactiveColor,
                 ),
@@ -81,12 +96,17 @@ class DoctorBottomNavBar extends StatelessWidget {
                   enabled: reportsEnabled,
                   iconSvg: _reportsIcon,
                   label: AppCopy.text('text.reports_769d4ae8'),
+                  tooltip: reportsEnabled
+                      ? AppCopy.text('text.reports_769d4ae8')
+                      : 'Select a patient first to view reports',
+                  selected: currentIndex == 2,
                   activeColor: activeColor,
                   inactiveColor: inactiveColor,
                 ),
                 _navItem(
                   iconSvg: _profileIcon,
                   label: AppCopy.text('text.profile_cd17328e'),
+                  selected: currentIndex == 3,
                   activeColor: activeColor,
                   inactiveColor: inactiveColor,
                 ),
@@ -100,14 +120,20 @@ class DoctorBottomNavBar extends StatelessWidget {
 
   BottomNavigationBarItem _navItem({
     bool enabled = true,
+    bool selected = false,
+    String? tooltip,
     required String iconSvg,
     required String label,
     required Color activeColor,
     required Color inactiveColor,
   }) {
     return BottomNavigationBarItem(
+      tooltip: tooltip ?? label,
       icon: Semantics(
+        button: true,
         enabled: enabled,
+        selected: selected,
+        label: enabled ? label : '$label (select a patient first)',
         child: Opacity(
           opacity: enabled ? 1 : 0.35,
           child: SvgPicture.string(
@@ -116,9 +142,15 @@ class DoctorBottomNavBar extends StatelessWidget {
           ),
         ),
       ),
-      activeIcon: SvgPicture.string(
-        iconSvg,
-        colorFilter: ColorFilter.mode(activeColor, BlendMode.srcIn),
+      activeIcon: Semantics(
+        button: true,
+        enabled: enabled,
+        selected: true,
+        label: label,
+        child: SvgPicture.string(
+          iconSvg,
+          colorFilter: ColorFilter.mode(activeColor, BlendMode.srcIn),
+        ),
       ),
       label: label,
     );

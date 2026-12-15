@@ -29,7 +29,7 @@ class PhoneUtils {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return null;
     final local = indianMobileRegex.hasMatch(text) ? text : toLocalDigits(text);
-    if (local.isEmpty) return null;
+    if (!indianMobileRegex.hasMatch(local)) return null;
     return '+91$local';
   }
 

@@ -1,7 +1,6 @@
 import 'package:frontend/core/config/app_properties.dart';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/core/constants/layout.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
@@ -37,9 +36,10 @@ class PatientMedicalHistoryDraft {
 }
 
 class AddPatientForm extends StatefulWidget {
-  const AddPatientForm({super.key, this.onSuccess});
+  const AddPatientForm({super.key, this.onSuccess, this.repository});
 
   final VoidCallback? onSuccess;
+  final DoctorRepository? repository;
 
   @override
   State<AddPatientForm> createState() => _AddPatientFormState();
@@ -47,7 +47,8 @@ class AddPatientForm extends StatefulWidget {
 
 class _AddPatientFormState extends State<AddPatientForm> {
   final _formKey = GlobalKey<FormState>();
-  final DoctorRepository _repo = AppDependencies.doctorRepository;
+  DoctorRepository get _repo =>
+      widget.repository ?? AppDependencies.doctorRepository;
 
   final _nameCtrl = TextEditingController();
   final _opCtrl = TextEditingController();
@@ -164,13 +165,48 @@ class _AddPatientFormState extends State<AddPatientForm> {
     return payload;
   }
 
+  void _resetForm() {
+    _nameCtrl.clear();
+    _opCtrl.clear();
+    _ageCtrl.clear();
+    _contactCtrl.clear();
+    _targetMinCtrl.clear();
+    _targetMaxCtrl.clear();
+    _therapyStartCtrl.clear();
+    _kinNameCtrl.clear();
+    _kinContactCtrl.clear();
+    _monCtrl.clear();
+    _tueCtrl.clear();
+    _wedCtrl.clear();
+    _thuCtrl.clear();
+    _friCtrl.clear();
+    _satCtrl.clear();
+    _sunCtrl.clear();
+    for (final entry in _medicalHistories) {
+      entry.dispose();
+    }
+    _medicalHistories
+      ..clear()
+      ..add(PatientMedicalHistoryDraft());
+    _gender = 'Male';
+    _therapy = null;
+    _therapyStartDate = null;
+    for (final key in _dayEnabled.keys) {
+      _dayEnabled[key] = false;
+    }
+    _formKey.currentState?.reset();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _pickTherapyDate() async {
     final now = DateTime.now();
     final initial = _therapyStartDate ?? now;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(now.year - 5),
+      firstDate: DateTime(1950),
       lastDate: DateTime(now.year + 5),
       helpText: 'Select therapy start date',
       builder: (context, child) {
@@ -202,9 +238,9 @@ class _AddPatientFormState extends State<AddPatientForm> {
         mutationFn: _repo.addPatient,
         onSuccess: (data, variables) async {
           if (!context.mounted) return;
-          QueryClientProvider.of(
-            context,
-          ).invalidateQueries(DoctorQueryKeys.patients());
+          final queryClient = QueryClientProvider.of(context);
+          queryClient.invalidateQueries(DoctorQueryKeys.patients());
+          queryClient.invalidateQueries(DoctorQueryKeys.profile());
           final temporaryPassword = data['temporary_password'] as String?;
           if (temporaryPassword != null && context.mounted) {
             await showDialog<void>(
@@ -226,13 +262,55 @@ class _AddPatientFormState extends State<AddPatientForm> {
                     const SizedBox(height: 16),
                     Text(
                       AppCopy.text('text.temporary_password_a3435015'),
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
-                    SelectableText(temporaryPassword),
+                    Row(
+                      children: [
+                        Expanded(child: SelectableText(temporaryPassword)),
+                        IconButton(
+                          tooltip: 'Copy password',
+                          icon: const Icon(Icons.copy_rounded, size: 20),
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: temporaryPassword),
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Temporary password copied to clipboard',
+                                  ),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
                   ],
                 ),
                 actions: [
+                  TextButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: temporaryPassword),
+                      );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Temporary password copied to clipboard',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    label: const Text('Copy password'),
+                  ),
                   FilledButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
                     child: Text(
@@ -244,6 +322,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
             );
           }
           if (!context.mounted) return;
+          _resetForm();
           widget.onSuccess?.call();
         },
         onError: (error, variables) {
@@ -280,29 +359,23 @@ class _AddPatientFormState extends State<AddPatientForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _DoctorGreeting(),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(
-                    PortalLayout.cardRadius + 4,
-                  ),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(
-                          PortalLayout.cardRadius + 4,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
+                _DoctorGreeting(repository: _repo),
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.96),
+                    borderRadius: BorderRadius.circular(
+                      PortalLayout.cardRadius + 4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
                       ),
-                      child: Form(
+                    ],
+                  ),
+                  child: Form(
                         key: _formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,7 +399,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                                   child: _buildTextField(
                                     _ageCtrl,
                                     'Age',
-                                    hint: 'Enter your age',
+                                    hint: 'Enter patient age',
                                     keyboard: TextInputType.number,
                                     numeric: true,
                                     integerOnly: true,
@@ -402,7 +475,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                               onTap: _pickTherapyDate,
                             ),
                             PortalLayout.itemSpacer,
-                            _sectionTitle('Prescription *'),
+                            _sectionTitle('Prescription (Optional)'),
                             _dosageList(),
                             PortalLayout.sectionSpacerTight,
                             _buildTextField(
@@ -485,8 +558,6 @@ class _AddPatientFormState extends State<AddPatientForm> {
                         ).padding(all: PortalLayout.cardPaddingComfortable),
                       ),
                     ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -721,7 +792,15 @@ class _AddPatientFormState extends State<AddPatientForm> {
             suffixIcon: suffix,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFF6B5FB3)),
             ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
@@ -899,14 +978,21 @@ class _AddPatientFormState extends State<AddPatientForm> {
   Widget _dayDose(String day, TextEditingController ctrl) {
     final enabled = _dayEnabled[day] ?? false;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          _FancyToggle(
-            value: enabled,
-            onChanged: (v) => setState(() => _dayEnabled[day] = v),
+          Semantics(
+            label: 'Enable $day dosage',
+            toggled: enabled,
+            child: Switch(
+              value: enabled,
+              onChanged: (v) => setState(() => _dayEnabled[day] = v),
+              activeThumbColor: const Color(0xFF30C86B),
+              activeTrackColor: const Color(0xFFE7F7EF),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+            ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           SizedBox(
             width: 48,
             child: Text(
@@ -954,7 +1040,15 @@ class _AddPatientFormState extends State<AddPatientForm> {
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFF6B5FB3)),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -980,12 +1074,20 @@ class _AddPatientFormState extends State<AddPatientForm> {
 }
 
 class AddPatientPage extends StatelessWidget {
-  const AddPatientPage({super.key});
+  const AddPatientPage({super.key, this.repository});
+
+  final DoctorRepository? repository;
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
     return Scaffold(
+      appBar: AppBar(
+        title: Text(AppCopy.text('text.add_patient_243c1f9d')),
+        backgroundColor: const Color(0xFFC8B5E1),
+        foregroundColor: const Color(0xFF1F2937),
+        elevation: 0,
+      ),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -994,22 +1096,28 @@ class AddPatientPage extends StatelessWidget {
             colors: [Color(0xFFC8B5E1), Color(0xFFF8C7D7)],
           ),
         ),
-        child: SafeArea(child: const AddPatientForm()),
+        child: SafeArea(
+          top: false,
+          child: AddPatientForm(repository: repository),
+        ),
       ),
     );
   }
 }
 
 class _DoctorGreeting extends StatelessWidget {
-  const _DoctorGreeting();
+  const _DoctorGreeting({this.repository});
+
+  final DoctorRepository? repository;
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
+    final repo = repository ?? AppDependencies.doctorRepository;
     return UseQuery<DoctorProfileModel>(
       options: QueryOptions<DoctorProfileModel>(
         queryKey: DoctorQueryKeys.profile(),
-        queryFn: AppDependencies.doctorRepository.getDoctorProfile,
+        queryFn: repo.getDoctorProfile,
       ),
       builder: (context, query) {
         final doctorName = query.isSuccess ? query.data?.name.trim() : null;
@@ -1031,68 +1139,6 @@ class _DoctorGreeting extends StatelessWidget {
           ),
         ).padding(bottom: 14);
       },
-    );
-  }
-}
-
-class _FancyToggle extends StatefulWidget {
-  const _FancyToggle({required this.value, required this.onChanged});
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  State<_FancyToggle> createState() => _FancyToggleState();
-}
-
-class _FancyToggleState extends State<_FancyToggle> {
-  static const Color _trackOff = Color(0xfff2f2f2);
-  static const Color _trackOn = Color(0xffe7f7ef); // soft green by default
-  static const Color _thumbOff = Color(0xffb0b0b0);
-  static const Color _thumbOn = Color(0xff30c86b);
-
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    AppProperties.watch(context);
-    final isOn = widget.value;
-    final trackColor = isOn ? _trackOn : _trackOff;
-    final thumbColor = isOn ? _thumbOn : _thumbOff;
-
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onChanged(!widget.value);
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: Container(
-        width: 58,
-        height: 26,
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        decoration: BoxDecoration(
-          color: trackColor,
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: AnimatedAlign(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          alignment: isOn ? Alignment.centerRight : Alignment.centerLeft,
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 100),
-            curve: Curves.easeOut,
-            scale: _pressed ? 0.9 : 1.0,
-            child: Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                color: thumbColor,
-                borderRadius: BorderRadius.circular(9),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

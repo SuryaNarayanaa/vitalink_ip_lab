@@ -1,6 +1,7 @@
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/features/doctor/widgets/patient_attention_summary.dart';
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
@@ -43,6 +44,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   final Set<int> _activatedTabs = <int>{0};
   final List<Widget?> _tabCache = List<Widget?>.filled(_tabCount, null);
   final Set<String> _seenAnnouncementIds = <String>{};
+  final Queue<Map<String, String>> _pendingPopups = Queue<Map<String, String>>();
   final TextEditingController _searchController = TextEditingController();
   late final DoctorRepository _doctorRepository =
       widget.repository ?? AppDependencies.doctorRepository;
@@ -53,7 +55,6 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _searchController.addListener(() => setState(() {}));
     unawaited(
       _realtimeService.start(
         onDoctorUpdate: _refreshNotificationsUnread,
@@ -73,7 +74,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _refreshClinicalData();
+      unawaited(_realtimeService.reconnect());
+      _refreshClinicalData(patientOp: _selectedPatient?.opNumber);
     }
   }
 
@@ -101,32 +103,48 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
       _refreshClinicalData(patientOp: patientOp.isEmpty ? null : patientOp);
     }
 
-    if (_notificationPopupScheduled) return;
-    if (type != 'SYSTEM_ANNOUNCEMENT' && type != 'REPORT_AVAILABLE') return;
+    if (type != 'SYSTEM_ANNOUNCEMENT' &&
+        type != 'REPORT_AVAILABLE' &&
+        type != 'CRITICAL_ALERT') {
+      return;
+    }
 
     final id = notification['id']?.toString();
     if (id == null || id.isEmpty) return;
-    if (_seenAnnouncementIds.contains(id)) return;
-    _seenAnnouncementIds.add(id);
-
-    _notificationPopupScheduled = true;
+    if (!_seenAnnouncementIds.add(id)) return;
 
     final title = notification['title']?.toString().trim().isNotEmpty == true
         ? notification['title']!.toString()
+        : type == 'CRITICAL_ALERT'
+        ? 'Critical alert'
         : 'System announcement';
     final message =
         notification['message']?.toString().trim().isNotEmpty == true
         ? notification['message']!.toString()
         : 'You have a new notification.';
 
+    _pendingPopups.add({'title': title, 'message': message});
+    _drainPopupQueue();
+  }
+
+  void _drainPopupQueue() {
+    if (_notificationPopupScheduled || _pendingPopups.isEmpty || !mounted) {
+      return;
+    }
+    _notificationPopupScheduled = true;
+    final next = _pendingPopups.removeFirst();
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted) {
+        _notificationPopupScheduled = false;
+        return;
+      }
 
       showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(message),
+          title: Text(next['title'] ?? ''),
+          content: Text(next['message'] ?? ''),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -136,6 +154,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
         ),
       ).whenComplete(() {
         _notificationPopupScheduled = false;
+        _drainPopupQueue();
       });
     });
   }
@@ -213,7 +232,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     if (clamped == _currentNavIndex && _activatedTabs.contains(clamped)) {
       // Re-tapping Reports should still refresh clinical caches.
       if (clamped == 2) {
-        _refreshClinicalData();
+        _refreshClinicalData(patientOp: _selectedPatient?.opNumber);
       }
       return;
     }
@@ -230,7 +249,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     });
     // Entering Patients or Reports: drop stale list/report caches.
     if (clamped == 0 || clamped == 2) {
-      _refreshClinicalData();
+      _refreshClinicalData(
+        patientOp: clamped == 2 ? _selectedPatient?.opNumber : null,
+      );
     }
   }
 
@@ -269,7 +290,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   Widget _createTab(int index) {
     switch (index) {
       case 1:
-        return const AddPatientForm();
+        return AddPatientForm(
+          repository: _doctorRepository,
+          onSuccess: () => _onNavChanged(0),
+        );
       case 2:
         return DoctorReportsPage(
           key: ValueKey('${_selectedPatient?.id}:$_reportActivation'),
@@ -278,7 +302,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
           initialPatientName: _selectedPatient?.name,
         );
       case 3:
-        return const DoctorProfilePage();
+        return DoctorProfilePage(repository: _doctorRepository);
       case 0:
       default:
         return const SizedBox.expand();
@@ -309,7 +333,6 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
       final detailKey = DoctorQueryKeys.patientDetail(op);
       queryClient.invalidateQueries(reportsKey);
       queryClient.invalidateQueries(detailKey);
-      queryClient.refetchQueries(reportsKey);
       unawaited(QueryCache.instance.remove(reportsKey.toString()));
       unawaited(QueryCache.instance.remove(detailKey.toString()));
     }
@@ -378,125 +401,136 @@ class _PatientsView extends StatelessWidget {
             if (context.mounted) onPatientSelected(null);
           });
         }
-        final filtered = filterPatients(patients)
-            .where((p) => !onlyAttention || p.attentionReasons.isNotEmpty)
-            .toList();
+        return ValueListenableBuilder<TextEditingValue>(
+          valueListenable: searchController,
+          builder: (context, _, _) {
+            final filtered = filterPatients(patients)
+                .where((p) => !onlyAttention || p.attentionReasons.isNotEmpty)
+                .toList();
 
-        return SingleChildScrollView(
-          padding: PortalLayout.doctorShellPadding,
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final selection = _ToggleGroup(
-                    children: [
-                      _TogglePill(
-                        label: AppCopy.text(
-                          'text.needs_attention_value1_143944af',
-                          arguments: {
-                            'value1':
-                                (patients
-                                        .where(
-                                          (p) => p.attentionReasons.isNotEmpty,
-                                        )
-                                        .length)
-                                    .toString(),
-                          },
+            return SingleChildScrollView(
+              padding: PortalLayout.doctorShellPadding,
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final selection = _ToggleGroup(
+                        children: [
+                          _TogglePill(
+                            label: AppCopy.text(
+                              'text.needs_attention_value1_143944af',
+                              arguments: {
+                                'value1':
+                                    (patients
+                                            .where(
+                                              (p) =>
+                                                  p.attentionReasons.isNotEmpty,
+                                            )
+                                            .length)
+                                        .toString(),
+                              },
+                            ),
+                            isActive: onlyAttention,
+                            onTap: () => onAttentionChanged(true),
+                          ),
+                          _TogglePill(
+                            label: AppCopy.text(
+                              'text.all_patients_value1_9b60fd61',
+                              arguments: {
+                                'value1': (patients.length).toString(),
+                              },
+                            ),
+                            isActive: !onlyAttention,
+                            onTap: () => onAttentionChanged(false),
+                          ),
+                        ],
+                      );
+                      final refresh = IconButton(
+                        tooltip: AppCopy.text(
+                          'text.refresh_patient_overview_4d662000',
                         ),
-                        isActive: onlyAttention,
-                        onTap: () => onAttentionChanged(true),
-                      ),
-                      _TogglePill(
-                        label: AppCopy.text(
-                          'text.all_patients_value1_9b60fd61',
-                          arguments: {'value1': (patients.length).toString()},
-                        ),
-                        isActive: !onlyAttention,
-                        onTap: () => onAttentionChanged(false),
-                      ),
-                    ],
-                  );
-                  final refresh = IconButton(
-                    tooltip: AppCopy.text(
-                      'text.refresh_patient_overview_4d662000',
+                        onPressed: () => query.refetch(),
+                        icon: const Icon(Icons.refresh),
+                      );
+                      final views = _ToggleGroup(
+                        children: [
+                          _TogglePill(
+                            label: AppCopy.text('text.cards_2a273ae4'),
+                            isActive: !isTableView,
+                            onTap: () => onToggleView(false),
+                          ),
+                          _TogglePill(
+                            label: AppCopy.text('text.table_d70ceb7f'),
+                            isActive: isTableView,
+                            onTap: () => onToggleView(true),
+                          ),
+                        ],
+                      );
+                      if (constraints.maxWidth >= 760) {
+                        return Row(
+                          children: [
+                            selection,
+                            const Spacer(),
+                            views,
+                            const SizedBox(width: 8),
+                            refresh,
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: selection,
+                          ),
+                          const SizedBox(height: 12),
+                          Row(children: [views, const Spacer(), refresh]),
+                        ],
+                      );
+                    },
+                  ),
+                  PortalLayout.itemSpacer,
+                  _SearchBar(
+                    controller: searchController,
+                    count: filtered.length,
+                  ),
+                  PortalLayout.sectionSpacerTight,
+                  if (query.isLoading && !query.hasData)
+                    const ListSkeleton(itemCount: 4, shrinkWrap: true),
+                  if (query.isError)
+                    ApiErrorState(
+                      error: query.error,
+                      onRetry: () => query.refetch(),
+                      compact: true,
                     ),
-                    onPressed: () => query.refetch(),
-                    icon: const Icon(Icons.refresh),
-                  );
-                  final views = _ToggleGroup(
-                    children: [
-                      _TogglePill(
-                        label: AppCopy.text('text.cards_2a273ae4'),
-                        isActive: !isTableView,
-                        onTap: () => onToggleView(false),
+                  if (query.isError && query.hasData)
+                    Text(
+                      AppCopy.text(
+                        'text.showing_the_last_loaded_patient_data_refresh_fai_46adcc1e',
                       ),
-                      _TogglePill(
-                        label: AppCopy.text('text.table_d70ceb7f'),
-                        isActive: isTableView,
-                        onTap: () => onToggleView(true),
+                    ),
+                  if (query.hasData || (!query.isLoading && !query.isError))
+                    if (isTableView)
+                      DoctorPatientTable(
+                        filtered,
+                        selectedPatientId: selectedPatientId,
+                        onPatientSelected: onPatientSelected,
+                        key: const ValueKey('patients-table-view'),
+                      )
+                    else
+                      DoctorPatientCards(
+                        filtered,
+                        selectedPatientId: selectedPatientId,
+                        onPatientSelected: onPatientSelected,
+                        key: const ValueKey('patients-card-view'),
                       ),
-                    ],
-                  );
-                  if (constraints.maxWidth >= 760) {
-                    return Row(
-                      children: [
-                        selection,
-                        const Spacer(),
-                        views,
-                        const SizedBox(width: 8),
-                        refresh,
-                      ],
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: selection,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(children: [views, const Spacer(), refresh]),
-                    ],
-                  );
-                },
+                ],
               ),
-              PortalLayout.itemSpacer,
-              _SearchBar(controller: searchController, count: filtered.length),
-              PortalLayout.sectionSpacerTight,
-              if (query.isLoading && !query.hasData)
-                const ListSkeleton(itemCount: 4, shrinkWrap: true),
-              if (query.isError)
-                ApiErrorState(
-                  error: query.error,
-                  onRetry: () => query.refetch(),
-                  compact: true,
-                ),
-              if (query.isError && query.hasData)
-                Text(
-                  AppCopy.text(
-                    'text.showing_the_last_loaded_patient_data_refresh_fai_46adcc1e',
-                  ),
-                ),
-              if (query.hasData || (!query.isLoading && !query.isError))
-                if (isTableView)
-                  DoctorPatientTable(
-                    filtered,
-                    selectedPatientId: selectedPatientId,
-                    onPatientSelected: onPatientSelected,
-                    key: const ValueKey('patients-table-view'),
-                  )
-                else
-                  DoctorPatientCards(
-                    filtered,
-                    selectedPatientId: selectedPatientId,
-                    onPatientSelected: onPatientSelected,
-                    key: const ValueKey('patients-card-view'),
-                  ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -519,6 +553,13 @@ class _SearchBar extends StatelessWidget {
           child: const Icon(Icons.search, color: Color(0xFF6B7280)),
         ),
         prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+        suffixIcon: controller.text.isNotEmpty
+            ? IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.clear, color: Color(0xFF6B7280)),
+                onPressed: controller.clear,
+              )
+            : null,
         hintText: AppCopy.text(
           'text.search_value1_patients_by_name_or_op_number_89e85dcc',
           arguments: {'value1': (count).toString()},
@@ -696,90 +737,90 @@ class DoctorPatientCards extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / 360).floor().clamp(1, 4);
-        final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
-        return Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            for (final entry in patients.asMap().entries)
-              SizedBox(
-                width: width,
-                child: Builder(
-                  builder: (context) {
-                    final patient = entry.value;
-                    final canOpen = patient.opNumber?.trim().isNotEmpty == true;
-                    final selected = canOpen && patient.id == selectedPatientId;
-                    return Semantics(
-                      selected: selected,
-                      child: Material(
-                        color: selected
-                            ? const Color(0xFFEDE7F6)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(
-                          PortalLayout.cardRadius,
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: canOpen && onPatientSelected != null
-                              ? () => onPatientSelected!(patient)
-                              : null,
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  patient.name,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  AppCopy.text(
-                                    'text.op_value1_3a304631',
-                                    arguments: {
-                                      'value1': patient.opNumber ?? '-',
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                PatientAttentionSummary(patient: patient),
-                                const SizedBox(height: 12),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: canOpen
-                                      ? TextButton(
-                                          onPressed: () => _openPatientDetails(
-                                            context,
-                                            patients,
-                                            entry.key,
-                                          ),
-                                          child: Text(
-                                            AppCopy.text(
-                                              'text.view_details_e2c15a0e',
-                                            ),
-                                          ),
-                                        )
-                                      : Text(
-                                          AppCopy.text(
-                                            'text.doctor_table_missing_op',
-                                          ),
-                                        ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+        final rowCount = (patients.length + columns - 1) ~/ columns;
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: rowCount,
+          itemBuilder: (context, rowIndex) {
+            final start = rowIndex * columns;
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: rowIndex == rowCount - 1 ? 0 : 16,
               ),
-          ],
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var col = 0; col < columns; col++) ...[
+                    if (col > 0) const SizedBox(width: 16),
+                    Expanded(
+                      child: start + col < patients.length
+                          ? _buildCard(context, start + col)
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         );
       },
+    );
+  }
+
+  Widget _buildCard(BuildContext context, int index) {
+    final patient = patients[index];
+    final canOpen = patient.opNumber?.trim().isNotEmpty == true;
+    final selected = canOpen && patient.id == selectedPatientId;
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: selected ? const Color(0xFFEDE7F6) : Colors.white,
+        borderRadius: BorderRadius.circular(PortalLayout.cardRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canOpen && onPatientSelected != null
+              ? () => onPatientSelected!(patient)
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  patient.name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppCopy.text(
+                    'text.op_value1_3a304631',
+                    arguments: {'value1': patient.opNumber ?? '-'},
+                  ),
+                ),
+                const SizedBox(height: 12),
+                PatientAttentionSummary(patient: patient),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: canOpen
+                      ? TextButton(
+                          onPressed: () =>
+                              _openPatientDetails(context, patients, index),
+                          child: Text(
+                            AppCopy.text('text.view_details_e2c15a0e'),
+                          ),
+                        )
+                      : Text(AppCopy.text('text.doctor_table_missing_op')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

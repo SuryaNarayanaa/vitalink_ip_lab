@@ -18,22 +18,30 @@ class PatientModel {
   });
 
   factory PatientModel.fromJson(Map<String, dynamic> json) {
-    final demographics = json['demographics'] as Map<String, dynamic>?;
+    final demographics = json['demographics'] is Map
+        ? Map<String, dynamic>.from(json['demographics'] as Map)
+        : null;
     final dynamic ageVal = demographics?['age'];
-    final attention = Map<String, dynamic>.from(
-      json['attention'] as Map? ?? {},
-    );
+    final age = ageVal is int
+        ? ageVal
+        : ageVal is num
+        ? ageVal.toInt()
+        : int.tryParse(ageVal?.toString() ?? '');
+    final attention = json['attention'] is Map
+        ? Map<String, dynamic>.from(json['attention'] as Map)
+        : <String, dynamic>{};
     final condition = attention['outside_target'] == true
         ? 'Outside patient target'
         : attention['outside_target'] == false
         ? 'Within patient target'
         : 'Target comparison unavailable';
+    final rawName = demographics?['name']?.toString().trim();
     return PatientModel(
-      id: (json['_id'] ?? '') as String,
-      name: (demographics?['name'] ?? 'Unknown') as String,
-      age: ageVal is int ? ageVal : null,
-      gender: demographics?['gender'] as String?,
-      opNumber: json['login_id'] as String?,
+      id: json['_id']?.toString() ?? '',
+      name: (rawName != null && rawName.isNotEmpty) ? rawName : 'Unknown',
+      age: age,
+      gender: demographics?['gender']?.toString(),
+      opNumber: json['login_id']?.toString(),
       condition: condition,
       attention: attention,
     );

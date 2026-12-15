@@ -2,6 +2,7 @@ import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
+import 'package:frontend/core/query/doctor_query_keys.dart';
 import 'package:frontend/app/routers.dart';
 import 'package:frontend/core/utils/phone_utils.dart';
 import 'package:frontend/features/doctor/data/doctor_repository.dart';
@@ -11,16 +12,29 @@ import 'package:frontend/core/widgets/index.dart';
 class DoctorProfileContent extends StatelessWidget {
   final DoctorProfileModel profile;
   final VoidCallback onProfileUpdated;
+  final DoctorRepository? repository;
 
   const DoctorProfileContent({
     super.key,
     required this.profile,
     required this.onProfileUpdated,
+    this.repository,
   });
+
+  bool _hasValidPictureUrl(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.hasAuthority &&
+        uri.host.isNotEmpty;
+  }
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
+    final hasValidAvatar = _hasValidPictureUrl(profile.profilePictureUrl);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -43,10 +57,10 @@ class DoctorProfileContent extends StatelessWidget {
               ),
             ],
           ),
-          child: profile.profilePictureUrl != null
+          child: hasValidAvatar
               ? ClipOval(
                   child: Image.network(
-                    profile.profilePictureUrl!,
+                    profile.profilePictureUrl!.trim(),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) =>
                         DoctorAvatarPlaceholder(name: profile.name),
@@ -117,6 +131,7 @@ class DoctorProfileContent extends StatelessWidget {
         DoctorActionButtons(
           profile: profile,
           onProfileUpdated: onProfileUpdated,
+          repository: repository,
         ),
       ],
     );
@@ -295,6 +310,7 @@ class DoctorDetailRow extends StatelessWidget {
     AppProperties.watch(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
@@ -304,12 +320,16 @@ class DoctorDetailRow extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
           ),
         ),
       ],
@@ -320,11 +340,13 @@ class DoctorDetailRow extends StatelessWidget {
 class DoctorActionButtons extends StatelessWidget {
   final DoctorProfileModel profile;
   final VoidCallback onProfileUpdated;
+  final DoctorRepository? repository;
 
   const DoctorActionButtons({
     super.key,
     required this.profile,
     required this.onProfileUpdated,
+    this.repository,
   });
 
   @override
@@ -341,6 +363,7 @@ class DoctorActionButtons extends StatelessWidget {
               backgroundColor: Colors.transparent,
               builder: (ctx) => DoctorEditProfileModal(
                 profile: profile,
+                repository: repository,
                 onSuccess: () {
                   Navigator.of(ctx).pop();
                   onProfileUpdated();
@@ -385,10 +408,26 @@ class DoctorActionButtons extends StatelessWidget {
   }
 
   Future<void> _performLogout(BuildContext context) async {
-    await AppDependencies.authRepository.logout();
-    await QueryCache.instance.clear();
-
+    try {
+      await AppDependencies.authRepository.logout();
+    } catch (_) {
+      // Proceed to clear local caches and return to login even if remote logout fails.
+    }
+    try {
+      await QueryCache.instance.clear();
+    } catch (_) {
+      // Ignore cache clear failures so navigation is never blocked.
+    }
     if (context.mounted) {
+      try {
+        final queryClient = QueryClientProvider.of(context);
+        queryClient.invalidateQueries(DoctorQueryKeys.profile());
+        queryClient.invalidateQueries(DoctorQueryKeys.patients());
+        queryClient.invalidateQueries(DoctorQueryKeys.notifications());
+        queryClient.invalidateQueries(DoctorQueryKeys.notificationsUnread());
+      } catch (_) {
+        // Ignore if no QueryClientProvider is in scope.
+      }
       Navigator.of(
         context,
       ).pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
@@ -399,11 +438,13 @@ class DoctorActionButtons extends StatelessWidget {
 class DoctorEditProfileModal extends StatefulWidget {
   final DoctorProfileModel profile;
   final VoidCallback onSuccess;
+  final DoctorRepository? repository;
 
   const DoctorEditProfileModal({
     super.key,
     required this.profile,
     required this.onSuccess,
+    this.repository,
   });
 
   @override
@@ -412,7 +453,8 @@ class DoctorEditProfileModal extends StatefulWidget {
 
 class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
   final _formKey = GlobalKey<FormState>();
-  final DoctorRepository _repository = AppDependencies.doctorRepository;
+  DoctorRepository get _repository =>
+      widget.repository ?? AppDependencies.doctorRepository;
 
   late final TextEditingController _nameController;
   late final TextEditingController _departmentController;
@@ -461,15 +503,22 @@ class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
       final existingLocal = PhoneUtils.toLocalDigits(
         widget.profile.contactNumber,
       );
-      if (_contactController.text.trim() != existingLocal) {
-        final contactNumber = PhoneUtils.formatForApi(_contactController.text);
-        if (contactNumber != null) {
-          data['contact_number'] = contactNumber;
+      final trimmedContact = _contactController.text.trim();
+      if (trimmedContact != existingLocal) {
+        if (trimmedContact.isEmpty) {
+          data['contact_number'] = '';
+        } else {
+          final contactNumber = PhoneUtils.formatForApi(trimmedContact);
+          if (contactNumber != null) {
+            data['contact_number'] = contactNumber;
+          }
         }
       }
 
       if (data.isEmpty) {
-        widget.onSuccess();
+        if (mounted) {
+          Navigator.of(context).pop();
+        }
         return;
       }
 
@@ -501,15 +550,19 @@ class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
     AppProperties.watch(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Container(
-      margin: EdgeInsets.only(bottom: bottomInset),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+    return PopScope(
+      canPop: !_isLoading,
+      child: Container(
+        margin: EdgeInsets.only(bottom: bottomInset),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
           child: Form(
             key: _formKey,
             child: Column(
@@ -571,7 +624,10 @@ class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: AppCopy.text('text.close_cd86acc3'),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close, color: Color(0xFF6B7280)),
                     ),
                   ],
@@ -698,6 +754,8 @@ class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
               ],
             ),
           ),
+        ),
+      ),
         ),
       ),
     );

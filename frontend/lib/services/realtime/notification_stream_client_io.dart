@@ -18,21 +18,36 @@ class _IoNotificationStreamClient implements NotificationStreamClient {
   }) async {
     await disconnect();
 
-    final client = HttpClient();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
     _httpClient = client;
 
-    final request = await client.getUrl(uri);
-    request.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
-    if (token.isNotEmpty) {
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-    }
+    late final HttpClientResponse response;
+    try {
+      final request = await client.getUrl(uri);
+      request.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
+      if (token.isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      }
 
-    final response = await request.close();
-    if (response.statusCode != HttpStatus.ok) {
-      throw HttpException(
-        'Failed to connect to notification stream: ${response.statusCode}',
-        uri: uri,
-      );
+      response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>().catchError((_) {});
+        client.close(force: true);
+        if (identical(_httpClient, client)) {
+          _httpClient = null;
+        }
+        throw HttpException(
+          'Failed to connect to notification stream: ${response.statusCode}',
+          uri: uri,
+        );
+      }
+    } catch (_) {
+      client.close(force: true);
+      if (identical(_httpClient, client)) {
+        _httpClient = null;
+      }
+      rethrow;
     }
 
     String currentEvent = 'message';

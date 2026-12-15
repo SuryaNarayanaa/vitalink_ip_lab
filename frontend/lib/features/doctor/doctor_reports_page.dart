@@ -113,82 +113,127 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
         final patients = query.data ?? [];
         final bool hasSelection = _selectedPatientName != null;
 
-        return InkWell(
-          onTap: query.isLoading ? null : () => _showPatientSearch(patients),
-          borderRadius: BorderRadius.circular(28),
+        if (query.isError && !query.hasData) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Color(0xFFDC2626),
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Could not load patients list.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF991B1B),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => query.refetch(),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Semantics(
+          button: true,
+          label: hasSelection
+              ? 'Selected patient $_selectedPatientName, OP ${_selectedPatientOp ?? 'N/A'}. Tap to change patient.'
+              : AppCopy.text('text.select_patient_to_view_reports_2e7c5299'),
           child: Material(
             color: Colors.transparent,
-            child: Ink(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.person_search_rounded,
-                    color: hasSelection
-                        ? const Color(0xFF4F46E5)
-                        : const Color(0xFF6B7280),
-                    size: 22,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: hasSelection
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _selectedPatientName!,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF1F2937),
+            borderRadius: BorderRadius.circular(28),
+            child: InkWell(
+              onTap: query.isLoading ? null : () => _showPatientSearch(patients),
+              borderRadius: BorderRadius.circular(28),
+              child: Ink(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 15,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.person_search_rounded,
+                      color: hasSelection
+                          ? const Color(0xFF4F46E5)
+                          : const Color(0xFF6B7280),
+                      size: 22,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: hasSelection
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _selectedPatientName!,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF1F2937),
+                                  ),
                                 ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  AppCopy.text(
+                                    'text.op_value1_38c57f2b',
+                                    arguments: {
+                                      'value1': (_selectedPatientOp ?? 'N/A')
+                                          .toString(),
+                                    },
+                                  ),
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF6B7280),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Text(
+                              AppCopy.text(
+                                'text.select_patient_to_view_reports_2e7c5299',
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                AppCopy.text(
-                                  'text.op_value1_38c57f2b',
-                                  arguments: {
-                                    'value1': (_selectedPatientOp ?? 'N/A')
-                                        .toString(),
-                                  },
-                                ),
-                                style: GoogleFonts.outfit(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF6B7280),
-                                ),
+                              style: GoogleFonts.outfit(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF6B7280),
                               ),
-                            ],
-                          )
-                        : Text(
-                            AppCopy.text(
-                              'text.select_patient_to_view_reports_2e7c5299',
                             ),
-                            style: GoogleFonts.outfit(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w500,
-                              color: const Color(0xFF6B7280),
-                            ),
-                          ),
-                  ),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: hasSelection
-                        ? const Color(0xFF4F46E5)
-                        : const Color(0xFF6B7280),
-                  ),
-                ],
+                    ),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: hasSelection
+                          ? const Color(0xFF4F46E5)
+                          : const Color(0xFF6B7280),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -324,12 +369,14 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
             final order = reviewOrder(a).compareTo(reviewOrder(b));
             if (order != 0) return order;
             final first = DateTime.tryParse(
-              (a['uploaded_at'] ?? a['test_date']).toString(),
+              (a['uploaded_at'] ?? a['test_date'])?.toString() ?? '',
             );
             final second = DateTime.tryParse(
-              (b['uploaded_at'] ?? b['test_date']).toString(),
+              (b['uploaded_at'] ?? b['test_date'])?.toString() ?? '',
             );
-            if (first == null || second == null) return 0;
+            if (first == null && second == null) return 0;
+            if (first == null) return 1;
+            if (second == null) return -1;
             return reviewOrder(a) == 0
                 ? first.compareTo(second)
                 : second.compareTo(first);
@@ -422,6 +469,16 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
   ) async {
     final op = _selectedPatientOp;
     if (op == null) return;
+    final reportId = report is Map ? report['_id']?.toString().trim() : null;
+    if (reportId == null || reportId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Report identifier is missing and cannot be updated.'),
+        ),
+      );
+      return;
+    }
+    final isAlreadyReviewed = report['review_status'] == 'reviewed';
     final client = QueryClientProvider.of(context);
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -429,10 +486,14 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
       backgroundColor: Colors.transparent,
       builder: (_) => ReportReviewSheet(
         initialNotes: report['notes']?.toString() ?? '',
+        isAlreadyReviewed: isAlreadyReviewed,
         onSave: (notes, reviewed) => repository.updateReport(
           op,
-          report['_id'].toString(),
-          {'notes': notes, if (reviewed) 'mark_reviewed': true},
+          reportId,
+          {
+            'notes': notes,
+            if (reviewed && !isAlreadyReviewed) 'mark_reviewed': true,
+          },
         ),
       ),
     );
@@ -490,125 +551,153 @@ class _PatientSearchSheetState extends State<_PatientSearchSheet> {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-      ),
-      child: Column(
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[300],
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Row(
-              children: [
-                Text(
-                  AppCopy.text('text.select_patient_d1dca630'),
-                  style: GoogleFonts.outfit(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _filter,
-              decoration: InputDecoration(
-                hintText: AppCopy.text(
-                  'text.search_by_name_or_op_number_a9148b68',
-                ),
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: const Color(0xFFF3F4F6),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Container(
+        height: MediaQuery.of(context).size.height * 0.75,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _filteredPatients.length,
-              itemBuilder: (context, index) {
-                final p = _filteredPatients[index];
-                final patientOp = p.opNumber?.trim();
-                final canSelect = patientOp != null && patientOp.isNotEmpty;
-                final patientName = p.name.trim();
-                return ListTile(
-                  enabled: canSelect,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  leading: CircleAvatar(
-                    backgroundColor: canSelect
-                        ? const Color(0xFF6366F1).withValues(alpha: 0.1)
-                        : Colors.grey.withValues(alpha: 0.1),
-                    child: Text(
-                      patientName.isNotEmpty ? patientName[0] : '?',
-                      style: TextStyle(
-                        color: canSelect
-                            ? const Color(0xFF6366F1)
-                            : Colors.grey,
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Row(
+                  children: [
+                    Text(
+                      AppCopy.text('text.select_patient_d1dca630'),
+                      style: GoogleFonts.outfit(
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                  title: Text(
-                    canSelect
-                        ? AppCopy.text(
-                            'text.value1_op_value2_8ec19247',
-                            arguments: {
-                              'value1': (p.name).toString(),
-                              'value2': (patientOp).toString(),
-                            },
-                          )
-                        : p.name,
-                    style: GoogleFonts.outfit(
-                      fontWeight: FontWeight.w600,
-                      color: canSelect
-                          ? const Color(0xFF111827)
-                          : const Color(0xFF9CA3AF),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: AppCopy.text('text.close_cd86acc3'),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: _filter,
+                  decoration: InputDecoration(
+                    hintText: AppCopy.text(
+                      'text.search_by_name_or_op_number_a9148b68',
+                    ),
+                    prefixIcon: const Icon(Icons.search),
+                    filled: true,
+                    fillColor: const Color(0xFFF3F4F6),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
                     ),
                   ),
-                  subtitle: Text(
-                    canSelect
-                        ? AppCopy.text('text.tap_to_select_9375b5f9')
-                        : AppCopy.text('text.op_login_id_unavailable_2388dde7'),
-                    style: GoogleFonts.outfit(fontSize: 12),
-                  ),
-                  onTap: canSelect
-                      ? () {
-                          widget.onSelected(p);
-                          Navigator.pop(context);
-                        }
-                      : null,
-                );
-              },
-            ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: _filteredPatients.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            _searchController.text.trim().isEmpty
+                                ? 'No patients available.'
+                                : 'No patients matching "${_searchController.text.trim()}".',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(
+                              fontSize: 15,
+                              color: const Color(0xFF6B7280),
+                            ),
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _filteredPatients.length,
+                        itemBuilder: (context, index) {
+                          final p = _filteredPatients[index];
+                          final patientOp = p.opNumber?.trim();
+                          final canSelect =
+                              patientOp != null && patientOp.isNotEmpty;
+                          final patientName = p.name.trim();
+                          return ListTile(
+                            enabled: canSelect,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            leading: CircleAvatar(
+                              backgroundColor: canSelect
+                                  ? const Color(0xFF6366F1)
+                                        .withValues(alpha: 0.1)
+                                  : Colors.grey.withValues(alpha: 0.1),
+                              child: Text(
+                                patientName.isNotEmpty ? patientName[0] : '?',
+                                style: TextStyle(
+                                  color: canSelect
+                                      ? const Color(0xFF6366F1)
+                                      : Colors.grey,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              canSelect
+                                  ? AppCopy.text(
+                                      'text.value1_op_value2_8ec19247',
+                                      arguments: {
+                                        'value1': (p.name).toString(),
+                                        'value2': (patientOp).toString(),
+                                      },
+                                    )
+                                  : p.name,
+                              style: GoogleFonts.outfit(
+                                fontWeight: FontWeight.w600,
+                                color: canSelect
+                                    ? const Color(0xFF111827)
+                                    : const Color(0xFF9CA3AF),
+                              ),
+                            ),
+                            subtitle: Text(
+                              canSelect
+                                  ? AppCopy.text('text.tap_to_select_9375b5f9')
+                                  : AppCopy.text(
+                                      'text.op_login_id_unavailable_2388dde7',
+                                    ),
+                              style: GoogleFonts.outfit(fontSize: 12),
+                            ),
+                            onTap: canSelect
+                                ? () {
+                                    widget.onSelected(p);
+                                    Navigator.pop(context);
+                                  }
+                                : null,
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

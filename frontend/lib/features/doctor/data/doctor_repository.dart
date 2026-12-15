@@ -9,15 +9,21 @@ class DoctorRepository {
 
   final ApiClient _apiClient;
 
+  String _encode(String value) => Uri.encodeComponent(value);
+
   Future<List<PatientModel>> getPatients() async {
     final response = await _apiClient.get(AppStrings.doctorPatientsPath);
     final patients = response['patients'];
-    if (patients is List) {
-      return patients
-          .map((e) => PatientModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+    if (patients is! List) {
+      throw ApiException(
+        'Patients payload is malformed',
+        kind: ApiErrorKind.malformedResponse,
+      );
     }
-    return [];
+    return patients
+        .whereType<Map>()
+        .map((e) => PatientModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<Map<String, dynamic>> addPatient(Map<String, dynamic> payload) async {
@@ -30,94 +36,98 @@ class DoctorRepository {
   }
 
   Future<PatientDetailModel> getPatientDetail(String opNumber) async {
-    final response =
-        await _apiClient.get('${AppStrings.doctorPatientsPath}/$opNumber');
+    final encodedOp = _encode(opNumber);
+    final response = await _apiClient.get(
+      '${AppStrings.doctorPatientsPath}/$encodedOp',
+    );
     final patient = response['patient'];
     if (patient is! Map) {
-      throw Exception('Patient detail payload is incomplete');
+      throw ApiException(
+        'Patient detail payload is incomplete',
+        kind: ApiErrorKind.malformedResponse,
+      );
     }
     // Coerce map typing so nested health_logs survive Dio/JSON decode shapes.
     return PatientDetailModel.fromJson(Map<String, dynamic>.from(patient));
   }
 
   Future<void> updatePatientDosage(
-      String opNumber, Map<String, dynamic> prescription) async {
-    await _apiClient.put('${AppStrings.doctorPatientsPath}/$opNumber/dosage',
-        data: {'prescription': prescription});
+    String opNumber,
+    Map<String, dynamic> prescription,
+  ) async {
+    final encodedOp = _encode(opNumber);
+    await _apiClient.put(
+      '${AppStrings.doctorPatientsPath}/$encodedOp/dosage',
+      data: {'prescription': prescription},
+    );
   }
 
   Future<void> updateNextReview(String opNumber, String date) async {
-    await _apiClient.put('${AppStrings.doctorPatientsPath}/$opNumber/config',
-        data: {'date': date});
-  }
-
-  Future<void> updateInstructions(
-      String opNumber, List<String> instructions) async {
+    final encodedOp = _encode(opNumber);
     await _apiClient.put(
-        '${AppStrings.doctorPatientsPath}/$opNumber/instructions',
-        data: {'instructions': instructions});
+      '${AppStrings.doctorPatientsPath}/$encodedOp/config',
+      data: {'date': date},
+    );
   }
 
   Future<List<dynamic>> getPatientReports(
     String opNumber, {
     bool includeUrls = false,
   }) async {
+    final encodedOp = _encode(opNumber);
     final response = await _apiClient.get(
-      '${AppStrings.doctorPatientsPath}/$opNumber/reports',
+      '${AppStrings.doctorPatientsPath}/$encodedOp/reports',
       queryParameters: includeUrls ? const {'include_urls': 'true'} : null,
     );
     final inrHistory = response['inr_history'];
-    return inrHistory is List ? inrHistory : [];
+    if (inrHistory is! List) {
+      throw ApiException(
+        'Patient reports payload is malformed',
+        kind: ApiErrorKind.malformedResponse,
+      );
+    }
+    return inrHistory
+        .map((e) => e is Map ? Map<String, dynamic>.from(e) : e)
+        .toList();
   }
 
   Future<void> updateReport(
-      String opNumber, String reportId, Map<String, dynamic> data) async {
+    String opNumber,
+    String reportId,
+    Map<String, dynamic> data,
+  ) async {
+    final encodedOp = _encode(opNumber);
+    final encodedReportId = _encode(reportId);
     await _apiClient.put(
-        '${AppStrings.doctorPatientsPath}/$opNumber/reports/$reportId',
-        data: data);
+      '${AppStrings.doctorPatientsPath}/$encodedOp/reports/$encodedReportId',
+      data: data,
+    );
   }
 
   Future<void> reassignPatient(String opNumber, String newDoctorId) async {
+    final encodedOp = _encode(opNumber);
     await _apiClient.patch(
-        '${AppStrings.doctorPatientsPath}/$opNumber/reassign',
-        data: {'new_doctor_id': newDoctorId});
+      '${AppStrings.doctorPatientsPath}/$encodedOp/reassign',
+      data: {'new_doctor_id': newDoctorId},
+    );
   }
 
   Future<List<dynamic>> getDoctors() async {
     final response = await _apiClient.get(AppStrings.doctorGetDoctorsPath);
     final doctors = response['doctors'];
-    return doctors is List ? doctors : [];
+    if (doctors is! List) {
+      throw ApiException(
+        'Doctors list payload is malformed',
+        kind: ApiErrorKind.malformedResponse,
+      );
+    }
+    return doctors
+        .map((e) => e is Map ? Map<String, dynamic>.from(e) : e)
+        .toList();
   }
 
   Future<void> updateProfile(Map<String, dynamic> data) async {
     await _apiClient.put(AppStrings.doctorProfilePath, data: data);
-  }
-
-  Future<Map<String, dynamic>> getReport(
-      String opNumber, String reportId) async {
-    final response = await _apiClient
-        .get('${AppStrings.doctorPatientsPath}/$opNumber/reports/$reportId');
-    // Response is already unwrapped by ApiClient, check if it has 'report' key
-    if (response.containsKey('report')) {
-      return response['report'] as Map<String, dynamic>;
-    }
-    // Otherwise return the entire response
-    return response;
-  }
-
-  Future<void> updateReportInstructions(
-    String opNumber,
-    String reportId, {
-    required String notes,
-    required bool isCritical,
-  }) async {
-    await _apiClient.put(
-      '${AppStrings.doctorPatientsPath}/$opNumber/reports/$reportId',
-      data: {
-        'notes': notes,
-        'is_critical': isCritical,
-      },
-    );
   }
 
   Future<Map<String, dynamic>> getNotifications({
@@ -134,12 +144,23 @@ class DoctorRepository {
       },
     );
 
-    final data = raw['data'] is Map<String, dynamic>
-        ? raw['data'] as Map<String, dynamic>
-        : <String, dynamic>{};
-    final notifications =
-        (data['notifications'] as List? ?? const []).map((item) {
-      final row = item as Map<String, dynamic>;
+    final rawData = raw['data'];
+    if (rawData is! Map) {
+      throw ApiException(
+        'Notifications payload is malformed',
+        kind: ApiErrorKind.malformedResponse,
+      );
+    }
+    final data = Map<String, dynamic>.from(rawData);
+    final rawList = data['notifications'];
+    if (rawList is! List) {
+      throw ApiException(
+        'Notifications list payload is malformed',
+        kind: ApiErrorKind.malformedResponse,
+      );
+    }
+    final notifications = rawList.whereType<Map>().map((item) {
+      final row = Map<String, dynamic>.from(item);
       return {
         'id': row['_id']?.toString() ?? '',
         'title': row['title']?.toString() ?? 'Notification',
@@ -147,14 +168,18 @@ class DoctorRepository {
         'type': row['type']?.toString() ?? 'GENERAL',
         'priority': row['priority']?.toString() ?? 'MEDIUM',
         'isRead': row['is_read'] == true,
-        'createdAt': _formatDate(row['created_at']),
+        'createdAt': row['created_at']?.toString() ?? '',
       };
     }).toList();
+
+    final pagination = data['pagination'] is Map
+        ? Map<String, dynamic>.from(data['pagination'] as Map)
+        : <String, dynamic>{};
 
     return {
       'notifications': notifications,
       'unreadCount': (data['unread_count'] as num?)?.toInt() ?? 0,
-      'pagination': data['pagination'] ?? <String, dynamic>{},
+      'pagination': pagination,
     };
   }
 
@@ -165,19 +190,13 @@ class DoctorRepository {
   }
 
   Future<void> markNotificationAsRead(String notificationId) async {
+    final encodedId = _encode(notificationId);
     await _apiClient.patch(
-      '${AppStrings.doctorNotificationsPath}/$notificationId/read',
+      '${AppStrings.doctorNotificationsPath}/$encodedId/read',
     );
   }
 
   Future<void> markAllNotificationsAsRead() async {
     await _apiClient.patch('${AppStrings.doctorNotificationsPath}/read-all');
-  }
-
-  String _formatDate(dynamic value) {
-    if (value == null) return '';
-    final parsed = DateTime.tryParse(value.toString());
-    if (parsed == null) return value.toString();
-    return '${parsed.day.toString().padLeft(2, '0')}-${parsed.month.toString().padLeft(2, '0')}-${parsed.year}';
   }
 }

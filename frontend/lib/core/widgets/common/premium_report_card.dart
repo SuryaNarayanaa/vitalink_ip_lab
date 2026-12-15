@@ -1,4 +1,5 @@
 import 'package:frontend/core/config/app_properties.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -48,8 +49,6 @@ class PremiumReportCard extends StatelessWidget {
     }
 
     try {
-      debugPrint('Opening file preview: $urlString');
-
       final uri = Uri.parse(urlString);
 
       // Validate URL format (require authority/host so hostless schemes fail)
@@ -72,12 +71,19 @@ class PremiumReportCard extends StatelessWidget {
         return;
       }
 
+      if (kDebugMode) {
+        final redacted = uri.replace(query: '', fragment: '');
+        debugPrint('Opening file preview: $redacted');
+      }
+
       // Show the file preview modal
       if (context.mounted) {
         await FilePreviewModal.show(context, fileUrl: urlString);
       }
     } catch (e) {
-      debugPrint('Error opening file preview: $e');
+      if (kDebugMode) {
+        debugPrint('Error opening file preview: $e');
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -176,43 +182,50 @@ class PremiumReportCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _formatDate(report['test_date']),
-                            style: GoogleFonts.outfit(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 18,
-                              color: const Color(0xFF1F2937),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _formatDate(report['test_date']),
+                              style: GoogleFonts.outfit(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                                color: const Color(0xFF1F2937),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        flex: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: statusColor.withValues(alpha: 0.3),
                             ),
                           ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: statusColor.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Text(
-                          AppCopy.text(
-                            'text.inr_value1_e8fc32c4',
-                            arguments: {
-                              'value1': (inr?.toStringAsFixed(1) ?? 'N/A')
-                                  .toString(),
-                            },
-                          ),
-                          style: GoogleFonts.outfit(
-                            color: statusColor,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 22,
+                          child: Text(
+                            AppCopy.text(
+                              'text.inr_value1_e8fc32c4',
+                              arguments: {
+                                'value1': (inr?.toStringAsFixed(1) ?? 'N/A')
+                                    .toString(),
+                              },
+                            ),
+                            style: GoogleFonts.outfit(
+                              color: statusColor,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 22,
+                            ),
                           ),
                         ),
                       ),
@@ -230,13 +243,15 @@ class PremiumReportCard extends StatelessWidget {
                         child: Icon(statusIcon, color: statusColor, size: 16),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        statusHeadline,
-                        style: GoogleFonts.outfit(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: statusColor,
-                          letterSpacing: 0.5,
+                      Expanded(
+                        child: Text(
+                          statusHeadline,
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: statusColor,
+                            letterSpacing: 0.5,
+                          ),
                         ),
                       ),
                     ],
@@ -349,13 +364,14 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return SizedBox(
-      height: 48,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: OutlinedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 18),
         label: Text(
           label,
+          textAlign: TextAlign.center,
           style: GoogleFonts.outfit(
             fontWeight: FontWeight.w800,
             fontSize: 13,
@@ -366,6 +382,7 @@ class _ActionButton extends StatelessWidget {
           foregroundColor: isPrimary ? Colors.white : color,
           backgroundColor: isPrimary ? color : Colors.transparent,
           side: BorderSide(color: color, width: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

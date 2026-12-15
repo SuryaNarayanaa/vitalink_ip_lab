@@ -9,6 +9,7 @@ import 'notification_stream_client_interface.dart';
 class _WebNotificationStreamClient implements NotificationStreamClient {
   html.EventSource? _eventSource;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
+  final List<({String name, html.EventListener listener})> _domListeners = [];
 
   @override
   Future<void> connect({
@@ -20,37 +21,64 @@ class _WebNotificationStreamClient implements NotificationStreamClient {
   }) async {
     await disconnect();
 
-    final ticketUri = uri.replace(
-      path: uri.path.replaceFirst(RegExp(r'/stream$'), '/stream-ticket'),
-    );
-    final ticketResponse = await html.HttpRequest.request(
-      ticketUri.toString(),
-      method: 'POST',
-      requestHeaders: {'Authorization': 'Bearer $token'},
-    );
-    final decoded = jsonDecode(ticketResponse.responseText ?? '');
-    final ticket = decoded is Map
-        ? ((decoded['data'] is Map ? decoded['data']['ticket'] : null) ??
-            decoded['ticket'])
-        : null;
-    if (ticket is! String || ticket.isEmpty) {
-      throw StateError('Notification stream ticket was not returned');
-    }
+    Uri withTicket = uri;
+    final existingTicket = uri.queryParameters['ticket'];
+    if (existingTicket == null || existingTicket.isEmpty) {
+      final ticketUri = uri.replace(
+        path: uri.path.replaceFirst(RegExp(r'/stream$'), '/stream-ticket'),
+      );
+      final html.HttpRequest ticketResponse;
+      try {
+        ticketResponse = await html.HttpRequest.request(
+          ticketUri.toString(),
+          method: 'POST',
+          requestHeaders: {'Authorization': 'Bearer $token'},
+        );
+      } catch (error) {
+        final status = error is html.ProgressEvent &&
+                error.target is html.HttpRequest
+            ? (error.target as html.HttpRequest).status
+            : null;
+        if (status == 401 || status == 403) {
+          throw StateError(
+            'Notification stream ticket request unauthorized ($status)',
+          );
+        }
+        rethrow;
+      }
+      final status = ticketResponse.status;
+      if (status == 401 || status == 403) {
+        throw StateError(
+          'Notification stream ticket request unauthorized ($status)',
+        );
+      }
+      final decoded = jsonDecode(ticketResponse.responseText ?? '');
+      final ticket = decoded is Map
+          ? ((decoded['data'] is Map ? decoded['data']['ticket'] : null) ??
+              decoded['ticket'])
+          : null;
+      if (ticket is! String || ticket.isEmpty) {
+        throw StateError('Notification stream ticket was not returned');
+      }
 
-    final withTicket = uri.replace(queryParameters: {
-      ...uri.queryParameters,
-      'ticket': ticket,
-    });
+      withTicket = uri.replace(queryParameters: {
+        ...uri.queryParameters,
+        'ticket': ticket,
+      });
+    }
 
     final es = html.EventSource(withTicket.toString());
     _eventSource = es;
 
     void listenNamedEvent(String name) {
-      es.addEventListener(name, (event) {
+      void listener(html.Event event) {
         if (event is html.MessageEvent) {
           onEvent(name, event.data?.toString() ?? '');
         }
-      });
+      }
+
+      es.addEventListener(name, listener);
+      _domListeners.add((name: name, listener: listener));
     }
 
     listenNamedEvent('connected');
@@ -62,7 +90,11 @@ class _WebNotificationStreamClient implements NotificationStreamClient {
         onEvent('message', event.data?.toString() ?? '');
       }),
       es.onError.listen((_) {
-        if (es.readyState == html.EventSource.CLOSED) {
+        final wasClosed = es.readyState == html.EventSource.CLOSED;
+        // Close EventSource before notifying caller so browser auto-retry
+        // does not race DoctorUpdateRealtimeService._scheduleReconnect().
+        unawaited(disconnect());
+        if (wasClosed) {
           onDone();
           return;
         }
@@ -73,12 +105,19 @@ class _WebNotificationStreamClient implements NotificationStreamClient {
 
   @override
   Future<void> disconnect() async {
+    final es = _eventSource;
+    _eventSource = null;
+    if (es != null) {
+      for (final entry in _domListeners) {
+        es.removeEventListener(entry.name, entry.listener);
+      }
+    }
+    _domListeners.clear();
     for (final sub in _subscriptions) {
       await sub.cancel();
     }
     _subscriptions.clear();
-    _eventSource?.close();
-    _eventSource = null;
+    es?.close();
   }
 }
 
