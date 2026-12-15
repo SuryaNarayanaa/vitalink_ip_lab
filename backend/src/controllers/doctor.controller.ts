@@ -115,11 +115,12 @@ async function recordDoctorAudit(input: {
 }) {
   try {
     const scope = await snapshotUserAuditScope(input.actor)
+    const resolvedHospitalId = getObjectIdString(input.resourceHospitalId)
     await AuditLog.create({
-      user_id: input.actor._id,
+      user_id: getObjectIdString(input.actor._id) ?? String(input.actor._id),
       scope_version: scope.scope_version,
-      event_hospital_id: input.resourceHospitalId ?? scope.event_hospital_id,
-      resource_hospital_id: input.resourceHospitalId ?? scope.resource_hospital_id,
+      event_hospital_id: resolvedHospitalId ?? scope.event_hospital_id,
+      resource_hospital_id: resolvedHospitalId ?? scope.resource_hospital_id,
       actor_hospital_id: scope.actor_hospital_id,
       actor_role: scope.actor_role,
       user_type: input.actor.user_type ?? UserType.DOCTOR,
@@ -201,12 +202,15 @@ const doctorOwnedPatientFilter = (
   patientProfileId: unknown,
   doctor: { _id: unknown; profile_id?: unknown },
   hospitalId?: unknown,
-) => ({
-  _id: patientProfileId,
-  assigned_doctor_id: { $in: getDoctorOwnershipIds(doctor) },
-  account_status: 'Active',
-  ...(hospitalId ? { hospital_id: hospitalId } : {}),
-})
+) => {
+  const resolvedHospitalId = getObjectIdString(hospitalId)
+  return {
+    _id: getObjectIdString(patientProfileId) ?? String(patientProfileId),
+    assigned_doctor_id: { $in: getDoctorOwnershipIds(doctor) },
+    account_status: 'Active' as const,
+    ...(resolvedHospitalId ? { hospital_id: resolvedHospitalId } : {}),
+  }
+}
 
 const throwOwnershipChanged = (): never => {
   throw new ApiError(StatusCodes.CONFLICT, 'Patient assignment changed while the request was being processed')

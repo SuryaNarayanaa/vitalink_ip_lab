@@ -28,12 +28,12 @@ const NotificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: Object.values(NotificationType),
+    enum: Object.values(NotificationType) as Array<NotificationType | `${NotificationType}`>,
     required: true,
   },
   priority: {
     type: String,
-    enum: Object.values(NotificationPriority),
+    enum: Object.values(NotificationPriority) as Array<NotificationPriority | `${NotificationPriority}`>,
     default: NotificationPriority.MEDIUM,
   },
   title: {

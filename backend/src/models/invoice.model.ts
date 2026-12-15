@@ -36,7 +36,7 @@ const InvoiceSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: Object.values(InvoiceStatus),
+    enum: Object.values(InvoiceStatus) as Array<InvoiceStatus | `${InvoiceStatus}`>,
     default: InvoiceStatus.PENDING,
   },
   issued_date: {

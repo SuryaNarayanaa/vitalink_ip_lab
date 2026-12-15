@@ -34,7 +34,7 @@ const UserSchema = new mongoose.Schema({
   },
   user_type: {
     type: String,
-    enum: Object.values(UserType),
+    enum: Object.values(UserType) as Array<UserType | `${UserType}`>,
     required: [true, 'User type is required']
   },
   profile_id: {

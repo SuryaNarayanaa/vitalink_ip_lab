@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import type { AdminRole } from './adminprofile.model'
 import {
   ADMIN_POLICY_SCHEMA_VERSION,
   ADMIN_ROLE_KEYS,
@@ -9,7 +10,7 @@ import {
 const AdminRolePolicySchema = new mongoose.Schema({
   role_key: {
     type: String,
-    enum: ADMIN_ROLE_KEYS,
+    enum: ADMIN_ROLE_KEYS as readonly (AdminRoleKey | AdminRole)[],
     required: true,
     // unique already creates the index; avoid a second identical index declaration.
     unique: true,
@@ -57,7 +58,7 @@ const AdminRolePolicySchema = new mongoose.Schema({
   schema_version: {
     type: Number,
     required: true,
-    enum: [ADMIN_POLICY_SCHEMA_VERSION],
+    enum: [ADMIN_POLICY_SCHEMA_VERSION] as number[],
     default: ADMIN_POLICY_SCHEMA_VERSION,
     immutable: true,
   },

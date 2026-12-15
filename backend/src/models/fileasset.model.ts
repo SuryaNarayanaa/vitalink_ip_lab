@@ -35,12 +35,12 @@ const FileAssetSchema = new mongoose.Schema({
   },
   purpose: {
     type: String,
-    enum: Object.values(FileAssetPurpose),
+    enum: Object.values(FileAssetPurpose) as Array<FileAssetPurpose | `${FileAssetPurpose}`>,
     required: true,
   },
   storage_provider: {
     type: String,
-    enum: Object.values(FileAssetStorageProvider),
+    enum: Object.values(FileAssetStorageProvider) as Array<FileAssetStorageProvider | `${FileAssetStorageProvider}`>,
     default: FileAssetStorageProvider.S3_COMPATIBLE,
     required: true,
   },
@@ -52,7 +52,7 @@ const FileAssetSchema = new mongoose.Schema({
   sha256_checksum: { type: String, required: true, match: /^[a-f0-9]{64}$/ },
   status: {
     type: String,
-    enum: Object.values(FileAssetStatus),
+    enum: Object.values(FileAssetStatus) as Array<FileAssetStatus | `${FileAssetStatus}`>,
     default: FileAssetStatus.ACTIVE,
     required: true,
   },

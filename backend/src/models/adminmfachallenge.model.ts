@@ -17,13 +17,13 @@ const AdminMfaChallengeSchema = new mongoose.Schema({
   },
   user_type: {
     type: String,
-    enum: [UserType.ADMIN],
+    enum: [UserType.ADMIN] as Array<UserType.ADMIN | 'ADMIN'>,
     required: true,
     default: UserType.ADMIN,
   },
   status: {
     type: String,
-    enum: Object.values(AdminMfaChallengeStatus),
+    enum: Object.values(AdminMfaChallengeStatus) as Array<AdminMfaChallengeStatus | `${AdminMfaChallengeStatus}`>,
     default: AdminMfaChallengeStatus.PENDING,
     index: true,
   },

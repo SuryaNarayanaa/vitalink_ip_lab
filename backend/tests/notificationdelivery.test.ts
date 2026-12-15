@@ -457,13 +457,13 @@ describe('Notification delivery durability', () => {
       timeZone: config.dosageReminderTimezone, year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(new Date())
     const base = {
-      user_id: userId, priority: 'HIGH', push_delivery_required: true,
+      user_id: userId, priority: 'HIGH' as const, push_delivery_required: true,
     }
     const [expiredNotification, currentNotification, unknownNotification, impossibleNotification] = await Notification.create([
-      { ...base, type: 'DOSAGE_REMINDER', title: 'Old dose', message: 'Old dose', data: { dueWindow: '2020-01-01' } },
-      { ...base, type: 'DOSAGE_REMINDER', title: 'Current dose', message: 'Current dose', data: { dueWindow: localToday } },
-      { ...base, type: 'INR_REMINDER', title: 'Unknown INR', message: 'Unknown INR' },
-      { ...base, type: 'DOSAGE_REMINDER', title: 'Impossible date', message: 'Impossible date', data: { dueWindow: '2026-02-31' } },
+      { ...base, type: 'DOSAGE_REMINDER' as const, title: 'Old dose', message: 'Old dose', data: { dueWindow: '2020-01-01' } },
+      { ...base, type: 'DOSAGE_REMINDER' as const, title: 'Current dose', message: 'Current dose', data: { dueWindow: localToday } },
+      { ...base, type: 'INR_REMINDER' as const, title: 'Unknown INR', message: 'Unknown INR' },
+      { ...base, type: 'DOSAGE_REMINDER' as const, title: 'Impossible date', message: 'Impossible date', data: { dueWindow: '2026-02-31' } },
     ])
     const makeLegacy = (notification: any) => NotificationDelivery.create({
       notification_id: notification._id, user_id: userId, status: NotificationDeliveryStatus.PENDING,

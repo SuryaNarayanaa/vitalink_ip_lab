@@ -24,7 +24,7 @@ export interface OtpChallengeLike {
   resend_count: number
   max_resends: number
   resend_available_at?: Date
-  status: OtpChallengeStatus
+  status: OtpChallengeStatus | `${OtpChallengeStatus}`
   verified_at?: Date
 }
 

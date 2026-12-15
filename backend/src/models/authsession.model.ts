@@ -21,7 +21,7 @@ const AuthSessionSchema = new mongoose.Schema({
   },
   user_type: {
     type: String,
-    enum: Object.values(UserType),
+    enum: Object.values(UserType) as Array<UserType | `${UserType}`>,
     required: true,
   },
   security_version: {
@@ -58,7 +58,7 @@ const AuthSessionSchema = new mongoose.Schema({
   },
   revoked_reason: {
     type: String,
-    enum: Object.values(AuthSessionRevocationReason),
+    enum: Object.values(AuthSessionRevocationReason) as Array<AuthSessionRevocationReason | `${AuthSessionRevocationReason}`>,
   },
   last_used_at: {
     type: Date,

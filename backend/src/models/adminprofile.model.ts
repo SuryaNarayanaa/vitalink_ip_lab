@@ -16,12 +16,12 @@ const AdminProfileSchema = new mongoose.Schema({
   name: { type: String, default: 'Admin User' },
   permission: {
     type: String,
-    enum: Object.values(AdminPermission),
+    enum: Object.values(AdminPermission) as Array<AdminPermission | `${AdminPermission}`>,
     default: AdminPermission.FULL_ACCESS,
   },
   admin_role: {
     type: String,
-    enum: Object.values(AdminRole),
+    enum: Object.values(AdminRole) as Array<AdminRole | `${AdminRole}`>,
     default: AdminRole.APP_ADMIN,
     index: true,
   },

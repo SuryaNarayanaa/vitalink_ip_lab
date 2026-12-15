@@ -1816,7 +1816,6 @@ describe('Doctor Routes', () => {
 
             const adminProfile = await AdminProfile.create({
                 name: 'Isolation Admin',
-                email: 'isolation-admin@example.com',
                 admin_role: 'hospital_admin',
                 hospital_id: primaryHospital._id,
             });

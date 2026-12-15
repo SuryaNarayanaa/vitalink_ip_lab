@@ -38,25 +38,25 @@ const NotificationDeliverySchema = new mongoose.Schema({
   },
   channel: {
     type: String,
-    enum: Object.values(NotificationDeliveryChannel),
+    enum: Object.values(NotificationDeliveryChannel) as Array<NotificationDeliveryChannel | `${NotificationDeliveryChannel}`>,
     default: NotificationDeliveryChannel.FCM,
     required: true,
   },
   provider: {
     type: String,
-    enum: Object.values(NotificationDeliveryProvider),
+    enum: Object.values(NotificationDeliveryProvider) as Array<NotificationDeliveryProvider | `${NotificationDeliveryProvider}`>,
     default: NotificationDeliveryProvider.FIREBASE,
     required: true,
   },
   /** Immutable authorization contract copied from the trusted parent notification. */
   recipient_policy: {
     type: String,
-    enum: Object.values(NotificationRecipientPolicy),
+    enum: Object.values(NotificationRecipientPolicy) as Array<NotificationRecipientPolicy | `${NotificationRecipientPolicy}`>,
   },
   notification_type: { type: String },
   status: {
     type: String,
-    enum: Object.values(NotificationDeliveryStatus),
+    enum: Object.values(NotificationDeliveryStatus) as Array<NotificationDeliveryStatus | `${NotificationDeliveryStatus}`>,
     default: NotificationDeliveryStatus.PENDING,
     required: true,
     index: true,

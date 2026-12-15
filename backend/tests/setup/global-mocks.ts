@@ -1,7 +1,33 @@
 import path from 'path';
+import os from 'os';
 import axios from 'axios';
 import type { AxiosInstance } from 'axios';
 import { createHash } from 'crypto';
+import mongoose from 'mongoose';
+
+// mongodb@7.9+ resolves `os` via dynamic `import('os')` unless `runtimeAdapters.os`
+// is provided. Jest 29's CJS VM rejects dynamic `import()` without
+// `--experimental-vm-modules`, causing client metadata to fall back to `{}`.
+const realMongooseConnect = mongoose.connect.bind(mongoose);
+jest.spyOn(mongoose, 'connect').mockImplementation(((uri: string, options?: Record<string, unknown>) => {
+    const existingAdapters = (options?.runtimeAdapters as Record<string, unknown> | undefined) ?? {};
+    return realMongooseConnect(uri, {
+        ...(options ?? {}),
+        runtimeAdapters: { os, ...existingAdapters },
+    } as any);
+}) as typeof mongoose.connect);
+
+const realMongooseCreateConnection = mongoose.createConnection.bind(mongoose);
+jest.spyOn(mongoose, 'createConnection').mockImplementation(((uri?: string, options?: Record<string, unknown>) => {
+    if (typeof uri === 'string') {
+        const existingAdapters = (options?.runtimeAdapters as Record<string, unknown> | undefined) ?? {};
+        return realMongooseCreateConnection(uri, {
+            ...(options ?? {}),
+            runtimeAdapters: { os, ...existingAdapters },
+        } as any);
+    }
+    return realMongooseCreateConnection();
+}) as typeof mongoose.createConnection);
 
 const TEST_BUCKET = 'mock-filebase-bucket';
 let keyCounter = 0;

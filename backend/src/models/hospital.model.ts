@@ -32,7 +32,7 @@ const HospitalSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: Object.values(HospitalStatus),
+    enum: Object.values(HospitalStatus) as Array<HospitalStatus | `${HospitalStatus}`>,
     default: HospitalStatus.ACTIVE,
   },
   /** Set false before suspension begins so new clinical assignments fail closed. */

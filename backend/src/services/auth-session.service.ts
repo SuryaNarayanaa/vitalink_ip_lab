@@ -74,9 +74,10 @@ export const createAuthSession = async ({
   ipAddress?: string
   userAgent?: string | string[]
 }) => {
+  const normalizedUserType = user.user_type as UserType
   const currentUser = await User.findOne({
     _id: user._id,
-    user_type: user.user_type,
+    user_type: normalizedUserType,
     is_active: true,
     security_version: Number(user.security_version || 0),
   }).select('security_version is_active user_type profile_id').lean()
@@ -91,7 +92,7 @@ export const createAuthSession = async ({
 
   const session = await AuthSession.create({
     user_id: user._id,
-    user_type: user.user_type,
+    user_type: normalizedUserType,
     security_version: securityVersion,
     access_token_id: accessTokenId,
     refresh_token_hash: hashRefreshToken(refreshToken),
@@ -106,7 +107,7 @@ export const createAuthSession = async ({
   // one that begins afterward will observe this row in its revocation scan.
   const finalUser = await User.findOne({
     _id: user._id,
-    user_type: user.user_type,
+    user_type: normalizedUserType,
     is_active: true,
     security_version: securityVersion,
   }).select('security_version is_active user_type profile_id').lean()

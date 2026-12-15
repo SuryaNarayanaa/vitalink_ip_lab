@@ -251,7 +251,7 @@ async function createAdminPair(input: {
     const [profile] = await AdminProfile.create([{
       name: input.name,
       admin_role: input.role,
-      ...(input.hospitalId ? { hospital_id: input.hospitalId } : {}),
+      ...(input.hospitalId ? { hospital_id: String(input.hospitalId) } : {}),
     }], session ? { session } : undefined)
     try {
       const [user] = await User.create([{

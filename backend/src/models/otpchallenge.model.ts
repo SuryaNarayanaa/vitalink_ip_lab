@@ -31,13 +31,13 @@ const OtpChallengeSchema = new mongoose.Schema({
   },
   purpose: {
     type: String,
-    enum: Object.values(OtpChallengePurpose),
+    enum: Object.values(OtpChallengePurpose) as Array<OtpChallengePurpose | `${OtpChallengePurpose}`>,
     required: [true, 'OTP purpose is required'],
     default: OtpChallengePurpose.PHONE_FIRST_LOGIN,
   },
   delivery_channel: {
     type: String,
-    enum: Object.values(OtpDeliveryChannel),
+    enum: Object.values(OtpDeliveryChannel) as Array<OtpDeliveryChannel | `${OtpDeliveryChannel}`>,
     required: [true, 'OTP delivery channel is required'],
     default: OtpDeliveryChannel.SMS,
   },
@@ -122,7 +122,7 @@ const OtpChallengeSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: Object.values(OtpChallengeStatus),
+    enum: Object.values(OtpChallengeStatus) as Array<OtpChallengeStatus | `${OtpChallengeStatus}`>,
     default: OtpChallengeStatus.PENDING,
     index: true,
   },

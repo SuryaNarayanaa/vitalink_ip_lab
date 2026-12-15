@@ -54,7 +54,7 @@ const AuditLogSchema = new mongoose.Schema({
   },
   action: {
     type: String,
-    enum: Object.values(AuditAction),
+    enum: Object.values(AuditAction) as Array<AuditAction | `${AuditAction}`>,
     required: true,
   },
   description: {

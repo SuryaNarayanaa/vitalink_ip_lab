@@ -28,7 +28,7 @@ export const HealthLogSchema = new Schema({
   date: { type: Date, default: Date.now },
   type: {
     type: String,
-    enum: Object.values(HealthLog),
+    enum: Object.values(HealthLog) as Array<HealthLog | `${HealthLog}`>,
     required: true
   },
   description: { type: String, required: true, maxlength: 2000 },
