@@ -508,11 +508,13 @@ class DosageDisplay extends StatelessWidget {
           children: [
             Icon(Icons.medication_outlined, color: Color(0xFF9CA3AF), size: 20),
             SizedBox(width: 8),
-            Text(
-              AppCopy.text('text.no_dosage_prescribed_e15d704'),
-              style: TextStyle(
-                color: Color(0xFF6B7280),
-                fontStyle: FontStyle.italic,
+            Flexible(
+              child: Text(
+                AppCopy.text('text.no_dosage_prescribed_e15d704'),
+                style: TextStyle(
+                  color: Color(0xFF6B7280),
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           ],
@@ -546,11 +548,13 @@ class DosageDisplay extends StatelessWidget {
           children: [
             Icon(Icons.medication_outlined, color: Color(0xFF9CA3AF), size: 20),
             SizedBox(width: 8),
-            Text(
-              AppCopy.text('text.no_dosage_prescribed_e15d704'),
-              style: TextStyle(
-                color: Color(0xFF6B7280),
-                fontStyle: FontStyle.italic,
+            Flexible(
+              child: Text(
+                AppCopy.text('text.no_dosage_prescribed_e15d704'),
+                style: TextStyle(
+                  color: Color(0xFF6B7280),
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           ],

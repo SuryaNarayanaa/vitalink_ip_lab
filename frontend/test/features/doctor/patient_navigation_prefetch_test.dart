@@ -35,24 +35,49 @@ final navigationPatients = List.generate(
       PatientModel(id: 'p$i', name: 'Patient ${i + 1}', opNumber: 'OP${i + 1}'),
 );
 
-void main() {
-  setUpAll(() async {
-    var directory = File(Platform.resolvedExecutable).parent;
-    while (!File(
-      '${directory.path}/bin/cache/artifacts/material_fonts/roboto-regular.ttf',
-    ).existsSync()) {
-      final parent = directory.parent;
-      if (parent.path == directory.path) {
-        throw StateError('Flutter SDK Roboto font not found');
+File? _findSdkRobotoFont() {
+  final candidates = <Directory>[];
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  if (flutterRoot != null && flutterRoot.isNotEmpty) {
+    candidates.add(Directory(flutterRoot));
+  }
+  var directory = File(Platform.resolvedExecutable).parent;
+  while (true) {
+    candidates.add(directory);
+    final parent = directory.parent;
+    if (parent.path == directory.path) break;
+    directory = parent;
+  }
+
+  for (final root in candidates) {
+    final fontsDir = Directory(
+      '${root.path}/bin/cache/artifacts/material_fonts',
+    );
+    if (!fontsDir.existsSync()) continue;
+    final exact = File('${fontsDir.path}/roboto-regular.ttf');
+    if (exact.existsSync()) return exact;
+    for (final entity in fontsDir.listSync()) {
+      if (entity is File &&
+          entity.uri.pathSegments.last.toLowerCase() == 'roboto-regular.ttf') {
+        return entity;
       }
-      directory = parent;
     }
-    final bytes = await File(
-      '${directory.path}/bin/cache/artifacts/material_fonts/roboto-regular.ttf',
-    ).readAsBytes();
+  }
+  return null;
+}
+
+void main() {
+  var hasRobotoFont = false;
+  setUpAll(() async {
+    const forceNoSdkFont = bool.fromEnvironment('FORCE_NO_SDK_FONT');
+    if (forceNoSdkFont) return;
+    final fontFile = _findSdkRobotoFont();
+    if (fontFile == null) return;
+    final bytes = await fontFile.readAsBytes();
     await (FontLoader(
       'Roboto',
     )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    hasRobotoFont = true;
   });
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -75,7 +100,7 @@ void main() {
       QueryClientProvider(
         client: client,
         child: MaterialApp(
-          theme: ThemeData(fontFamily: 'Roboto'),
+          theme: hasRobotoFont ? ThemeData(fontFamily: 'Roboto') : ThemeData(),
           home: ViewPatientPage(
             opNumber: navigationPatients[index].opNumber!,
             allPatients: navigationPatients,

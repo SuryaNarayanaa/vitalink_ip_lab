@@ -30,7 +30,8 @@ class InfoCard extends StatelessWidget {
             Text(title!)
                 .fontSize(16)
                 .fontWeight(FontWeight.w600)
-                .textColor(const Color(0xFF1F2937)),
+                .textColor(const Color(0xFF1F2937))
+                .flexible(),
           if (actions != null) actions!.toRow(mainAxisSize: MainAxisSize.min),
         ]
             .toRow(mainAxisAlignment: MainAxisAlignment.spaceBetween)
