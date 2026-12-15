@@ -2,16 +2,31 @@ import { config } from '@alias/config'
 import { calendarDateKeyInTimeZone } from '@alias/utils/dateOnly'
 
 // Clinical date-only values are stored at UTC midnight, not as local instants.
-const dayKey = (value: Date | string) => new Date(value).toISOString().slice(0, 10)
+const dayKey = (value: Date | string): string | null => {
+  const d = value instanceof Date ? value : new Date(value)
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null
+}
 const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
-export function doseRecordForDay(patient: any, date: string, today: string) {
+function buildTakenDoseSet(patient: any): Set<string> {
+  const taken = new Set<string>()
+  for (const d of patient.medical_config?.taken_doses ?? []) {
+    const key = dayKey(d)
+    if (key) taken.add(key)
+  }
+  return taken
+}
+
+export function doseRecordForDay(patient: any, date: string, today: string, takenSet?: Set<string>) {
   const start = patient.medical_config?.therapy_start_date
+  const startKey = start ? dayKey(start) : null
   const amount = Number(patient.weekly_dosage?.[weekdays[new Date(`${date}T00:00:00Z`).getUTCDay()]!] ?? 0)
-  const taken = (patient.medical_config?.taken_doses ?? []).some((d: Date | string) => dayKey(d) === date)
+  const taken = takenSet
+    ? takenSet.has(date)
+    : (patient.medical_config?.taken_doses ?? []).some((d: Date | string) => dayKey(d) === date)
   const state = taken ? 'taken'
-    : !start ? 'unknown'
-    : date < dayKey(start) || amount <= 0 ? 'not_scheduled'
+    : !startKey ? 'unknown'
+    : date < startKey || amount <= 0 ? 'not_scheduled'
     : date > today ? 'upcoming'
     : date === today ? 'pending' : 'not_recorded'
   return { date, amount, state }
@@ -28,9 +43,13 @@ export function buildDoseHistory(patient: any, now = new Date(), historyStart?: 
     }
   }
   const end = new Date(Date.UTC(year, month, 0))
+  const takenSet = buildTakenDoseSet(patient)
   const days = []
   for (const cursor = new Date(start); cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
-    days.push(doseRecordForDay(patient, dayKey(cursor), today))
+    const cursorKey = dayKey(cursor)
+    if (cursorKey) {
+      days.push(doseRecordForDay(patient, cursorKey, today, takenSet))
+    }
   }
   return { today, timezone: config.dosageReminderTimezone, current_schedule_only: true, days }
 }
@@ -49,18 +68,22 @@ export function buildDoctorAttention(patient: any, now = new Date()) {
   const review = patient.medical_config?.next_review_date ? dayKey(patient.medical_config.next_review_date) : null
   const cutoff = new Date(`${today}T00:00:00Z`)
   cutoff.setUTCDate(cutoff.getUTCDate() - config.inrReminderIntervalDays)
+  const cutoffKey = dayKey(cutoff)
   const lastTest = latest?.test_date ?? patient.medical_config?.therapy_start_date
+  const lastTestKey = lastTest ? dayKey(lastTest) : null
+  const takenSet = buildTakenDoseSet(patient)
   let recordingGaps = 0
   for (let i = 1; i <= config.missedDoseEscalationWindowDays; i++) {
     const date = new Date(`${today}T00:00:00Z`)
     date.setUTCDate(date.getUTCDate() - i)
-    if (doseRecordForDay(patient, dayKey(date), today).state === 'not_recorded') recordingGaps++
+    const dateStr = dayKey(date)
+    if (dateStr && doseRecordForDay(patient, dateStr, today, takenSet).state === 'not_recorded') recordingGaps++
   }
   const reasons: string[] = []
   if (pending.length) reasons.push('reports_pending')
   if (review && review < today) reasons.push('review_overdue')
   else if (review === today) reasons.push('review_today')
-  if (lastTest && dayKey(lastTest) <= dayKey(cutoff)) reasons.push('inr_monitoring_gap')
+  if (lastTestKey && cutoffKey && lastTestKey <= cutoffKey) reasons.push('inr_monitoring_gap')
   if (recordingGaps >= config.missedDoseEscalationThreshold) reasons.push('dose_recording_gap')
   if (!history.length) reasons.push('no_inr')
   if (unknown.length) reasons.push('review_unknown')

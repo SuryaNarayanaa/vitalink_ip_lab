@@ -31,9 +31,9 @@ const PatientProfileSchema = new mongoose.Schema({
       verified_at: { type: Date },
     },
     next_of_kin: {
-      name: { type: String },
-      relation: { type: String },
-      phone: { type: String }
+      name: { type: String, maxlength: 200 },
+      relation: { type: String, maxlength: 100 },
+      phone: { type: String, maxlength: 30 }
     }
   },
   medical_config: {
@@ -41,8 +41,23 @@ const PatientProfileSchema = new mongoose.Schema({
     therapy_drug: { type: String },
     therapy_start_date: { type: Date },
     target_inr: {
-      min: { type: Number, default: 2.0, min: Number.MIN_VALUE, validate: Number.isFinite },
-      max: { type: Number, default: 3.0, min: Number.MIN_VALUE, validate: Number.isFinite }
+      min: { type: Number, default: 2.0, min: Number.MIN_VALUE, max: 20, validate: Number.isFinite },
+      max: {
+        type: Number,
+        default: 3.0,
+        min: Number.MIN_VALUE,
+        max: 20,
+        validate: [
+          { validator: Number.isFinite, message: 'Target INR maximum must be a finite number' },
+          {
+            validator: function (this: any, value: number) {
+              const min = this?.medical_config?.target_inr?.min
+              return min === undefined || min === null || min < value
+            },
+            message: 'Target INR minimum must be less than maximum',
+          },
+        ],
+      }
     },
     next_review_date: { type: Date },
     instructions: {
@@ -92,6 +107,21 @@ const PatientProfileSchema = new mongoose.Schema({
     last_error: { type: String, maxlength: 500 },
   },
 }, { timestamps: true });
+
+PatientProfileSchema.pre('validate', function () {
+  const targetInr = this.medical_config?.target_inr
+  if (
+    targetInr &&
+    targetInr.min !== undefined &&
+    targetInr.max !== undefined &&
+    !(targetInr.min < targetInr.max)
+  ) {
+    this.invalidate('medical_config.target_inr', 'Target INR minimum must be less than maximum')
+  }
+})
+
+PatientProfileSchema.index({ assigned_doctor_id: 1, hospital_id: 1, account_status: 1 })
+PatientProfileSchema.index({ account_status: 1, hospital_id: 1 })
 
 export interface PatientProfileDocument extends mongoose.Document, mongoose.InferSchemaType<typeof PatientProfileSchema> { }
 

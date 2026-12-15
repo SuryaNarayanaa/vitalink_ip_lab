@@ -29,6 +29,7 @@ import {
     notificationsQuerySchema,
     patientOpNumParamsSchema,
     patientReportParamsSchema,
+    patientReportsQuerySchema,
     ReassignPatientSchema,
     UpdateNextReviewSchema,
     UpdateReportSchema,
@@ -84,7 +85,7 @@ router.get('/patients/:op_num', authenticate, AllowDoctor, validate(patientOpNum
 router.post('/patients', authenticate, AllowDoctor, validate(createPatient), addPatient)
 router.patch('/patients/:op_num/reassign', authenticate, AllowDoctor, validate(ReassignPatientSchema), reassignPatient)
 router.put('/patients/:op_num/dosage', authenticate, AllowDoctor, validate(EditPatientDosageSchema), editPatientDosage)
-router.route('/patients/:op_num/reports').get(authenticate, AllowDoctor, validate(patientOpNumParamsSchema), getReports)
+router.route('/patients/:op_num/reports').get(authenticate, AllowDoctor, validate(patientReportsQuerySchema), getReports)
 
 router.route('/patients/:op_num/reports/:report_id').get(authenticate, AllowDoctor, validate(patientReportParamsSchema), getReport).put(authenticate, AllowDoctor, validate(UpdateReportSchema), updateReport)
 

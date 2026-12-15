@@ -407,6 +407,8 @@ async function acquireDoctorOperationGuard(
             mode,
             error: sanitizeLogText(error),
           })
+        } else {
+          await new Promise(resolve => setTimeout(resolve, attempt * 50))
         }
       }
     }
@@ -431,6 +433,33 @@ export async function acquireDoctorAssignmentGuard(doctorUserId: unknown) {
   release.leaseId = guard.leaseId
   release.fenceToken = guard.fenceToken
   return release
+}
+
+/**
+ * Acquire assignment guards for multiple doctors in deterministic sorted ID
+ * order to prevent deadlocks on concurrent opposite-direction reassignments.
+ */
+export async function acquireDoctorAssignmentGuards(doctorUserIds: unknown[]) {
+  const uniqueIds = [...new Set(doctorUserIds.filter(Boolean).map(String))].sort()
+  const acquired: Array<{ id: string; guard: DoctorAssignmentGuard }> = []
+  try {
+    for (const id of uniqueIds) {
+      const guard = await acquireDoctorAssignmentGuard(id)
+      acquired.push({ id, guard })
+    }
+    const byId = new Map(acquired.map(entry => [entry.id, entry.guard]))
+    const releaseAll = async () => {
+      for (const entry of [...acquired].reverse()) {
+        await entry.guard()
+      }
+    }
+    return { byId, releaseAll }
+  } catch (error) {
+    for (const entry of [...acquired].reverse()) {
+      await entry.guard()
+    }
+    throw error
+  }
 }
 
 /**

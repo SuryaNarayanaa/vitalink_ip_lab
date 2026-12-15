@@ -2,13 +2,13 @@ import { Schema } from "mongoose";
 import { HealthLog } from "@alias/validators";
 
 export const DosageScheduleSchema = new Schema({
-  monday: { type: Number, default: 0, min: 0, validate: Number.isFinite },
-  tuesday: { type: Number, default: 0, min: 0, validate: Number.isFinite },
-  wednesday: { type: Number, default: 0, min: 0, validate: Number.isFinite },
-  thursday: { type: Number, default: 0, min: 0, validate: Number.isFinite },
-  friday: { type: Number, default: 0, min: 0, validate: Number.isFinite },
-  saturday: { type: Number, default: 0, min: 0, validate: Number.isFinite },
-  sunday: { type: Number, default: 0, min: 0, validate: Number.isFinite }
+  monday: { type: Number, default: 0, min: 0, max: 100, validate: Number.isFinite },
+  tuesday: { type: Number, default: 0, min: 0, max: 100, validate: Number.isFinite },
+  wednesday: { type: Number, default: 0, min: 0, max: 100, validate: Number.isFinite },
+  thursday: { type: Number, default: 0, min: 0, max: 100, validate: Number.isFinite },
+  friday: { type: Number, default: 0, min: 0, max: 100, validate: Number.isFinite },
+  saturday: { type: Number, default: 0, min: 0, max: 100, validate: Number.isFinite },
+  sunday: { type: Number, default: 0, min: 0, max: 100, validate: Number.isFinite }
 }, { _id: false });
 
 export const InrLogSchema = new Schema({

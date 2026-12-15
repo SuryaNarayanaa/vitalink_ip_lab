@@ -2,14 +2,17 @@ import { getServerCopy } from '@alias/services/presentation-copy.service'
 import { Request, Response } from 'express'
 import { ApiError, ApiResponse, asyncHandler, getSafeInrTargetRange } from '@alias/utils'
 import { StatusCodes } from 'http-status-codes'
-import { AuditLog, DoctorProfile, Hospital, Notification, PatientProfile, User } from '@alias/models'
+import { AuditLog, DoctorProfile, Notification, PatientProfile, User } from '@alias/models'
 import { AuditAction } from '@alias/models/auditlog.model'
+import { NotificationPriority, NotificationType } from '@alias/models/notification.model'
 import { UserType } from '@alias/validators'
+import { normalizeIndianPrimaryPhoneNumber } from '@alias/validators/phone.validator'
 import type {
   CreatePatientInput,
   EditPatientDosageInput,
   MarkNotificationReadInput,
   NotificationsQueryInput,
+  PatientReportsQueryInput,
   ReassignPatientInput,
   UpdateInstructionsInput,
   UpdateNextReviewInput,
@@ -23,21 +26,122 @@ import { FileAssetPurpose } from '@alias/models/fileasset.model'
 import { compensateFileAsset, resolveAssetDownloadUrl, resolveAssetDownloadUrls, retireReplacedFileAsset, uploadTrackedFile } from '@alias/services/fileasset.service'
 import logger, { sanitizeLogText } from '@alias/utils/logger'
 import { getObjectIdString } from '@alias/utils/objectid'
-import { registerUserNotificationStream } from '@alias/services/realtime-notification.service'
+import { publishClinicalNotificationToUser, registerUserNotificationStream } from '@alias/services/realtime-notification.service'
 import * as notificationService from '@alias/services/notification.service'
 import {
   DoctorChangeType,
   createDoctorUpdateNotification
 } from '@alias/services/doctor-update-notification.service'
 import { generateTemporaryPassword } from '@alias/services/password.service'
-import { acquireDoctorAssignmentGuard, stampDoctorProfileFence, terminalizePatientAssignment } from '@alias/services/doctor-assignment.service'
+import {
+  acquireDoctorAssignmentGuard,
+  acquireDoctorAssignmentGuards,
+  stampDoctorProfileFence,
+  terminalizePatientAssignment,
+} from '@alias/services/doctor-assignment.service'
 import { createNotificationStreamTicket } from '@alias/services/notification-stream-ticket.service'
 import { resolveStreamUserOrThrow } from '@alias/services/notification-stream-auth.service'
-import { hasActiveHospitalAccess } from '@alias/services/hospital-access.service'
+import { hasActiveClinicalHospitalAccess } from '@alias/services/hospital-access.service'
+import { snapshotUserAuditScope } from '@alias/services/audit-scope.service'
+import { MalwareScanError } from '@alias/services/malware-scan.service'
+import { isFeatureEnabled } from '@alias/services/config.service'
+import { enqueueNotificationPush } from '@alias/services/notification-delivery.service'
 import type { AuthUserSnapshot } from '@alias/types/auth-user'
 import { buildDoctorAttention, buildDoseHistory } from '@alias/services/doctor-attention.service'
 
 const normalizeLoginId = (value: string) => value.trim()
+
+const INTERNAL_OPERATIONAL_FIELDS = [
+  'security_version',
+  'doctor_operation_lock',
+  'doctor_operation_fence',
+  'assigned_doctor_fence',
+  'file_operation_leases',
+  'file_purge',
+] as const
+
+const stripInternalFields = <T extends Record<string, any> | null | undefined>(doc: T): T => {
+  if (!doc || typeof doc !== 'object') return doc
+  const plain = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc }
+  for (const field of INTERNAL_OPERATIONAL_FIELDS) {
+    delete plain[field]
+  }
+  return plain
+}
+
+const setNoStore = (res: Response) => {
+  res.setHeader('Cache-Control', 'no-store')
+}
+
+const ensurePatientActive = (patient: { account_status?: string }) => {
+  if (patient.account_status && patient.account_status !== 'Active') {
+    throw new ApiError(
+      StatusCodes.CONFLICT,
+      `Cannot update patient because account status is ${patient.account_status}`,
+    )
+  }
+}
+
+async function resolveAssetDownloadUrlResilient(
+  params: Parameters<typeof resolveAssetDownloadUrl>[0],
+  context: { route: string; resourceId?: string },
+): Promise<string | null> {
+  try {
+    return await resolveAssetDownloadUrl(params)
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === StatusCodes.NOT_FOUND) {
+      logger.warn('file_asset.missing_degraded_to_null', {
+        route: context.route,
+        resource_id: context.resourceId,
+        file_asset_id: params.fileAssetId ? String(params.fileAssetId) : undefined,
+      })
+      return null
+    }
+    throw error
+  }
+}
+
+async function recordDoctorAudit(input: {
+  req: Request
+  actor: { _id: unknown; user_type?: string; profile_id?: unknown }
+  action: AuditAction
+  description: string
+  resourceType: string
+  resourceId: string
+  resourceHospitalId?: unknown
+  success?: boolean
+  errorMessage?: string
+  metadata?: Record<string, unknown>
+}) {
+  try {
+    const scope = await snapshotUserAuditScope(input.actor)
+    await AuditLog.create({
+      user_id: input.actor._id,
+      scope_version: scope.scope_version,
+      event_hospital_id: input.resourceHospitalId ?? scope.event_hospital_id,
+      resource_hospital_id: input.resourceHospitalId ?? scope.resource_hospital_id,
+      actor_hospital_id: scope.actor_hospital_id,
+      actor_role: scope.actor_role,
+      user_type: input.actor.user_type ?? UserType.DOCTOR,
+      action: input.action,
+      description: input.description,
+      resource_type: input.resourceType,
+      resource_id: input.resourceId,
+      success: input.success ?? true,
+      ...(input.errorMessage ? { error_message: input.errorMessage } : {}),
+      ip_address: input.req.ip || input.req.socket?.remoteAddress,
+      user_agent: input.req.headers['user-agent'],
+      ...(input.metadata ? { metadata: input.metadata } : {}),
+    })
+  } catch (auditError) {
+    logger.error('doctor_portal.audit_log_failed', {
+      action: input.action,
+      resource_type: input.resourceType,
+      resource_id: input.resourceId,
+      error: sanitizeLogText(auditError),
+    })
+  }
+}
 
 const getDoctorOwnershipIds = (doctor: { _id: unknown; profile_id?: unknown }): string[] => {
   const ids = new Set<string>()
@@ -90,6 +194,7 @@ const ensureSameHospital = async (
   if (currentHospitalId && targetHospitalId && currentHospitalId !== targetHospitalId) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Cross-tenant doctor reassignment is not allowed')
   }
+  return currentHospitalId
 }
 
 const doctorOwnedPatientFilter = (
@@ -177,7 +282,16 @@ async function createPatientProfileAndUser(
       user = await createUser(profile._id)
       return { profile, user }
     } catch (fallbackError) {
-      if (profile?._id) await profile.deleteOne()
+      if (profile?._id) {
+        try {
+          await profile.deleteOne()
+        } catch (cleanupError) {
+          logger.error('patient_creation.standalone_profile_cleanup_failed', {
+            profile_id: String(profile._id),
+            error: sanitizeLogText(cleanupError),
+          })
+        }
+      }
       throw fallbackError
     }
   } finally {
@@ -243,7 +357,7 @@ const mapNotificationToAppNotificationItem = (notification: any) => ({
 })
 
 const resolveDoctorStreamUserOrThrow = (req: Request) =>
-  resolveStreamUserOrThrow(req, UserType.DOCTOR, hasActiveHospitalAccess)
+  resolveStreamUserOrThrow(req, UserType.DOCTOR, hasActiveClinicalHospitalAccess)
 
 export const createDoctorNotificationStreamTicket = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user?.session_id || !req.user?.token_id) {
@@ -292,7 +406,7 @@ export const getPatients = asyncHandler(async (req: Request, res: Response) => {
   })
 
   const now = new Date()
-  const patients = patientProfiles.filter(p => profileToUser.has(String(p._id))).map((p) => {
+  let patients = patientProfiles.filter(p => profileToUser.has(String(p._id))).map((p) => {
     const patientUser = profileToUser.get(String(p._id))
     const { medical_config, weekly_dosage, inr_history, ...identity } = p
     return {
@@ -304,6 +418,37 @@ export const getPatients = asyncHandler(async (req: Request, res: Response) => {
   }).sort((a, b) => a.attention.priority - b.attention.priority ||
     +new Date(a.attention.waiting_since ?? a.createdAt) - +new Date(b.attention.waiting_since ?? b.createdAt) ||
     String(a._id).localeCompare(String(b._id)))
+
+  const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : ''
+  if (rawSearch) {
+    patients = patients.filter(p =>
+      String(p.demographics?.name ?? '').toLowerCase().includes(rawSearch) ||
+      String(p.login_id ?? '').toLowerCase().includes(rawSearch)
+    )
+  }
+
+  const hasPagination = req.query.page !== undefined || req.query.limit !== undefined
+  setNoStore(res)
+  if (hasPagination) {
+    const parsedPage = typeof req.query.page === 'string' ? parseInt(req.query.page, 10) : 1
+    const parsedLimit = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : 20
+    const page = Number.isFinite(parsedPage) ? Math.max(parsedPage, 1) : 1
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 20
+    const total = patients.length
+    const paginatedPatients = patients.slice((page - 1) * limit, page * limit)
+    res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, "Patients fetched successfully", {
+      patients: paginatedPatients,
+      pagination: {
+        total,
+        page,
+        limit,
+        pages: Math.ceil(total / limit),
+        hasNext: page * limit < total,
+        hasPrev: page > 1,
+      },
+    }))
+    return
+  }
 
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, "Patients fetched successfully", { patients }))
 })
@@ -317,13 +462,12 @@ export const viewPatient = asyncHandler(async (req: Request, res: Response) => {
   if (!isDoctorOwnerOfPatient(patient, doctor)) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Patient Access')
   }
-  await ensureSameHospital(doctor, patient)
-  const requesterHospitalId = await getRequiredDoctorHospitalId(doctor)
+  const requesterHospitalId = await ensureSameHospital(doctor, patient)
 
-  const patientData = patient.toObject() as any
+  const patientData = stripInternalFields(patient) as any
   patientData.dose_history = buildDoseHistory(patientData)
   if (patientData.profile_picture_url) {
-    patientData.profile_picture_url = await resolveAssetDownloadUrl({
+    patientData.profile_picture_url = await resolveAssetDownloadUrlResilient({
       fileAssetId: patientData.profile_picture_file_asset_id,
       legacyObjectKey: patientData.profile_picture_url,
       hospitalId: patient.hospital_id,
@@ -332,9 +476,10 @@ export const viewPatient = asyncHandler(async (req: Request, res: Response) => {
       patientProfileId: patient._id,
       purpose: FileAssetPurpose.PATIENT_PROFILE_PICTURE,
       legacyEligible: isLegacyFileReferenceEligible(patientData.createdAt),
-    })
+    }, { route: 'viewPatient', resourceId: String(patient._id) })
   }
 
+  setNoStore(res)
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Patient fetched successfully', { patient: patientData }))
 })
 
@@ -370,6 +515,7 @@ export const addPatient = asyncHandler(async (req: Request<{}, {}, CreatePatient
   const tempPassword = generateTemporaryPassword()
   const releaseAssignmentGuard = await acquireDoctorAssignmentGuard(doctorUser._id)
   let patientProfile
+  let createdPatientUserId: unknown
   try {
     const guardedDoctorProfile = await DoctorProfile.findById(doctorUser.profile_id).select('hospital_id')
     if (!guardedDoctorProfile?.hospital_id || String(guardedDoctorProfile.hospital_id) !== hospitalId) {
@@ -413,6 +559,7 @@ export const addPatient = asyncHandler(async (req: Request<{}, {}, CreatePatient
       }], session ? { session } : undefined).then(([user]) => user),
     )
     patientProfile = createdPatient.profile
+    createdPatientUserId = createdPatient.user._id
     try {
       await releaseAssignmentGuard.assertOwned()
     } catch (error) {
@@ -437,8 +584,23 @@ export const addPatient = asyncHandler(async (req: Request<{}, {}, CreatePatient
     await releaseAssignmentGuard()
   }
 
+  await recordDoctorAudit({
+    req,
+    actor: doctorUser,
+    action: AuditAction.USER_CREATE,
+    description: 'Doctor onboarded a new patient',
+    resourceType: 'Patient',
+    resourceId: String(patientProfile._id),
+    resourceHospitalId: hospitalId,
+    metadata: {
+      op_num: normalizedOpNum,
+      patient_user_id: String(createdPatientUserId),
+    },
+  })
+
+  setNoStore(res)
   res.status(StatusCodes.CREATED).json(new ApiResponse(StatusCodes.CREATED, 'Patient created successfully', {
-    patient: patientProfile,
+    patient: stripInternalFields(patientProfile),
     temporary_password: tempPassword,
     must_change_password: true,
   }))
@@ -465,20 +627,22 @@ export const reassignPatient = asyncHandler(async (
   if (!doctorUser.is_active) {
     throw new ApiError(StatusCodes.BAD_REQUEST, 'Target doctor is inactive')
   }
-  await ensureReassignmentHospitalAccess(currentDoctorUser, existingPatientProfile, doctorUser)
-
-  const releaseCurrentDoctorGuard = await acquireDoctorAssignmentGuard(currentDoctorUser._id)
-  let releaseAssignmentGuard: Awaited<ReturnType<typeof acquireDoctorAssignmentGuard>>
   if (String(currentDoctorUser._id) === String(doctorUser._id)) {
-    releaseAssignmentGuard = releaseCurrentDoctorGuard
-  } else {
-    try {
-      releaseAssignmentGuard = await acquireDoctorAssignmentGuard(doctorUser._id)
-    } catch (error) {
-      await releaseCurrentDoctorGuard()
-      throw error
-    }
+    throw new ApiError(StatusCodes.BAD_REQUEST, 'Patient is already assigned to this doctor')
   }
+  await ensureReassignmentHospitalAccess(currentDoctorUser, existingPatientProfile, doctorUser)
+  ensurePatientActive(existingPatientProfile)
+
+  // Pre-fetch copy template and target doctor display name before entering the transaction.
+  const [copy, targetDoctorProfilePre] = await Promise.all([
+    getServerCopy(),
+    DoctorProfile.findById(doctorUser.profile_id).select('name').lean(),
+  ])
+  const targetDoctorDisplayName = targetDoctorProfilePre?.name?.trim() || doctorUser.login_id || normalizeLoginId(new_doctor_id)
+
+  const doctorGuards = await acquireDoctorAssignmentGuards([currentDoctorUser._id, doctorUser._id])
+  const releaseCurrentDoctorGuard = doctorGuards.byId.get(String(currentDoctorUser._id))!
+  const releaseAssignmentGuard = doctorGuards.byId.get(String(doctorUser._id))!
   let patient
   try {
     const guardedTargetProfile = await DoctorProfile.findById(doctorUser.profile_id).select('hospital_id')
@@ -492,12 +656,10 @@ export const reassignPatient = asyncHandler(async (
       fenceToken: releaseAssignmentGuard.fenceToken,
       assertOwned: releaseAssignmentGuard.assertOwned,
     })
-    if (String(currentDoctorUser._id) !== String(doctorUser._id)) {
-      await stampDoctorProfileFence(currentDoctorUser.profile_id, {
-        fenceToken: releaseCurrentDoctorGuard.fenceToken,
-        assertOwned: releaseCurrentDoctorGuard.assertOwned,
-      })
-    }
+    await stampDoctorProfileFence(currentDoctorUser.profile_id, {
+      fenceToken: releaseCurrentDoctorGuard.fenceToken,
+      assertOwned: releaseCurrentDoctorGuard.assertOwned,
+    })
     await releaseAssignmentGuard.assertOwned()
     await releaseCurrentDoctorGuard.assertOwned()
     const reassignmentSession = await mongoose.startSession()
@@ -520,8 +682,8 @@ export const reassignPatient = asyncHandler(async (
           patientUser._id,
           currentDoctorUser._id,
           'DOCTOR_REASSIGNED',
-          (await getServerCopy())('notification.reassigned.title'),
-          `Your case was reassigned to doctor ${new_doctor_id}.`,
+          copy('notification.reassigned.title'),
+          copy('notification.reassigned.message', { doctor: targetDoctorDisplayName }),
           ['assigned_doctor_id'],
           {
             session: reassignmentSession,
@@ -562,34 +724,23 @@ export const reassignPatient = asyncHandler(async (
             quarantine_persisted: Boolean(quarantined),
             error: sanitizeLogText(error),
           })
-          try {
-            await AuditLog.create({
-              user_id: currentDoctorUser._id,
-              scope_version: 1,
-              event_hospital_id: patient.hospital_id,
-              resource_hospital_id: patient.hospital_id,
-              user_type: currentDoctorUser.user_type,
-              action: AuditAction.PATIENT_REASSIGN,
-              description: 'Doctor reassignment entered assignment-conflict review',
-              resource_type: 'Patient',
-              resource_id: String(patient._id),
-              success: false,
-              error_message: 'assignment_conflict',
-              ip_address: req.ip || req.socket?.remoteAddress,
-              user_agent: req.headers['user-agent'],
-              metadata: {
-                patient_user_id: String(patientUser._id),
-                previous_doctor_id: String(currentDoctorUser._id),
-                attempted_doctor_id: String(doctorUser._id),
-                quarantine_persisted: Boolean(quarantined),
-              },
-            })
-          } catch (auditError) {
-            logger.error('patient_reassignment.conflict_audit_failed', {
-              patient_id: String(patient._id),
-              error: sanitizeLogText(auditError),
-            })
-          }
+          await recordDoctorAudit({
+            req,
+            actor: currentDoctorUser,
+            action: AuditAction.PATIENT_REASSIGN,
+            description: 'Doctor reassignment entered assignment-conflict review',
+            resourceType: 'Patient',
+            resourceId: String(patient._id),
+            resourceHospitalId: patient.hospital_id,
+            success: false,
+            errorMessage: 'assignment_conflict',
+            metadata: {
+              patient_user_id: String(patientUser._id),
+              previous_doctor_id: String(currentDoctorUser._id),
+              attempted_doctor_id: String(doctorUser._id),
+              quarantine_persisted: Boolean(quarantined),
+            },
+          })
           throw new ApiError(StatusCodes.CONFLICT,
             'Patient assignment entered conflict review; no clinical discharge was recorded')
         } else {
@@ -598,41 +749,75 @@ export const reassignPatient = asyncHandler(async (
       }
     }
   } finally {
-    await releaseAssignmentGuard()
-    if (releaseCurrentDoctorGuard !== releaseAssignmentGuard) await releaseCurrentDoctorGuard()
+    await doctorGuards.releaseAll()
   }
   if (!patient) throwOwnershipChanged()
 
+  // Notify receiving doctor (best-effort; never fail a committed clinical transfer).
   try {
-    await AuditLog.create({
-      user_id: currentDoctorUser._id,
-      scope_version: 1,
-      event_hospital_id: patient.hospital_id,
-      resource_hospital_id: patient.hospital_id,
-      user_type: currentDoctorUser.user_type,
-      action: AuditAction.PATIENT_REASSIGN,
-      description: 'Doctor reassigned patient successfully',
-      resource_type: 'Patient',
-      resource_id: String(patient._id),
-      success: true,
-      ip_address: req.ip || req.socket?.remoteAddress,
-      user_agent: req.headers['user-agent'],
-      metadata: {
-        patient_user_id: String(patientUser._id),
-        previous_doctor_id: String(currentDoctorUser._id),
-        assigned_doctor_id: String(doctorUser._id),
-      },
-    })
-  } catch (auditError) {
-    // The assignment is already committed and valid. Preserve truthful API
-    // success while surfacing the audit durability failure operationally.
-    logger.error('patient_reassignment.success_audit_failed', {
+    if (await isFeatureEnabled('notifications_enabled')) {
+      const doctorNotification = await Notification.create({
+        user_id: doctorUser._id,
+        type: NotificationType.PATIENT_REASSIGNED,
+        priority: NotificationPriority.HIGH,
+        title: 'Patient assigned to your roster',
+        message: 'A patient case has been reassigned to your roster.',
+        data: {
+          patient_id: String(patient._id),
+          previous_doctor_id: String(currentDoctorUser._id),
+        },
+        push_delivery_required: true,
+        expires_at: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+      })
+      await Promise.allSettled([
+        publishClinicalNotificationToUser(String(doctorUser._id), 'notification', {
+          id: String(doctorNotification._id),
+          title: doctorNotification.title,
+          message: doctorNotification.message,
+          type: doctorNotification.type,
+          priority: doctorNotification.priority,
+          is_read: doctorNotification.is_read,
+          created_at: doctorNotification.createdAt,
+          data: doctorNotification.data,
+        }),
+        enqueueNotificationPush({
+          notificationId: String(doctorNotification._id),
+          userId: String(doctorUser._id),
+          title: doctorNotification.title,
+          body: doctorNotification.message,
+          data: {
+            notification_type: NotificationType.PATIENT_REASSIGNED,
+            patient_id: String(patient._id),
+          },
+        }),
+      ])
+    }
+  } catch (notifyError) {
+    logger.error('patient_reassignment.receiving_doctor_notify_failed', {
       patient_id: String(patient._id),
-      error: sanitizeLogText(auditError),
+      target_doctor_id: String(doctorUser._id),
+      error: sanitizeLogText(notifyError),
     })
   }
 
-  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Patient reassigned successfully', { patient }))
+  await recordDoctorAudit({
+    req,
+    actor: currentDoctorUser,
+    action: AuditAction.PATIENT_REASSIGN,
+    description: 'Doctor reassigned patient successfully',
+    resourceType: 'Patient',
+    resourceId: String(patient._id),
+    resourceHospitalId: patient.hospital_id,
+    success: true,
+    metadata: {
+      patient_user_id: String(patientUser._id),
+      previous_doctor_id: String(currentDoctorUser._id),
+      assigned_doctor_id: String(doctorUser._id),
+    },
+  })
+
+  setNoStore(res)
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Patient reassigned successfully', { patient: stripInternalFields(patient) }))
 })
 
 export const editPatientDosage = asyncHandler(async (
@@ -649,6 +834,7 @@ export const editPatientDosage = asyncHandler(async (
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Patient Access')
   }
   await ensureSameHospital(doctor, patientProfile)
+  ensurePatientActive(patientProfile)
 
   const patient = await PatientProfile.findOneAndUpdate(
     doctorOwnedPatientFilter(patientUser.profile_id, doctor, patientProfile.hospital_id),
@@ -659,19 +845,38 @@ export const editPatientDosage = asyncHandler(async (
   )
   if (!patient) throwOwnershipChanged()
 
+  const copy = await getServerCopy()
   await notifyPatientDoctorUpdate(
     patientUser._id,
     doctor._id,
     'DOSAGE_UPDATED',
-    (await getServerCopy())('notification.dosageUpdated.title'),
-    (await getServerCopy())('notification.dosageUpdated.message'),
+    copy('notification.dosageUpdated.title'),
+    copy('notification.dosageUpdated.message'),
     ['weekly_dosage']
   )
 
-  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Dosage updated successfully', { patient }))
+  await recordDoctorAudit({
+    req,
+    actor: doctor,
+    action: AuditAction.DOSAGE_UPDATE,
+    description: 'Doctor updated patient weekly dosage schedule',
+    resourceType: 'Patient',
+    resourceId: String(patient._id),
+    resourceHospitalId: patient.hospital_id,
+    metadata: {
+      op_num: normalizeLoginId(op_num),
+      patient_user_id: String(patientUser._id),
+    },
+  })
+
+  setNoStore(res)
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Dosage updated successfully', { patient: stripInternalFields(patient) }))
 })
 
-export const getReports = asyncHandler(async (req: Request, res: Response) => {
+export const getReports = asyncHandler(async (
+  req: Request<PatientReportsQueryInput['params'], {}, {}, PatientReportsQueryInput['query']>,
+  res: Response
+) => {
   const { op_num } = req.params
 
   const doctor = await getDoctorUserOrThrow(req.user.user_id, req.authUser)
@@ -685,11 +890,11 @@ export const getReports = asyncHandler(async (req: Request, res: Response) => {
   if (!isDoctorOwnerOfPatient(patient, doctor)) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Doctor to View The Patient')
   }
-  await ensureSameHospital(doctor, patient)
-  const requesterHospitalId = await getRequiredDoctorHospitalId(doctor)
+  const requesterHospitalId = await ensureSameHospital(doctor, patient)
 
   const { targetInrMin, targetInrMax } = getSafeInrTargetRange(patient.medical_config?.target_inr)
-  const includeUrls = String(req.query.include_urls ?? '').toLowerCase() === 'true'
+  const query = (req.validatedQuery ?? req.query) as PatientReportsQueryInput['query']
+  const includeUrls = String(query.include_urls ?? '').toLowerCase() === 'true'
   const history = (patient?.inr_history || []).map((report) => {
     const reportObj = typeof (report as any).toObject === 'function'
       ? (report as any).toObject()
@@ -719,7 +924,23 @@ export const getReports = asyncHandler(async (req: Request, res: Response) => {
         legacyEligible: isLegacyFileReferenceEligible(reportObj.uploaded_at),
       }]
     })
-    const urls = await resolveAssetDownloadUrls(resolveInputs)
+    let urls: Array<string | null>
+    try {
+      urls = await resolveAssetDownloadUrls(resolveInputs)
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === StatusCodes.NOT_FOUND) {
+        urls = await Promise.all(
+          resolveInputs.map((input, idx) =>
+            resolveAssetDownloadUrlResilient(input, {
+              route: 'getReports',
+              resourceId: String(history[resolveIndexes[idx]]?._id ?? ''),
+            }),
+          ),
+        )
+      } else {
+        throw error
+      }
+    }
     const urlByHistoryIndex = new Map<number, string | null>()
     resolveIndexes.forEach((historyIndex, i) => {
       urlByHistoryIndex.set(historyIndex, urls[i] ?? null)
@@ -730,6 +951,7 @@ export const getReports = asyncHandler(async (req: Request, res: Response) => {
     }))
   }
 
+  setNoStore(res)
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'INR reports fetched successfully', { inr_history: inrHistory }))
 })
 
@@ -744,6 +966,7 @@ export const updateReport = asyncHandler(async (req: Request<UpdateReportInput['
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Patient Access')
   }
   await ensureSameHospital(doctor, patientProfile)
+  ensurePatientActive(patientProfile)
 
   const existingReport = patientProfile.inr_history.id(report_id)
   if (!existingReport) {
@@ -757,7 +980,7 @@ export const updateReport = asyncHandler(async (req: Request<UpdateReportInput['
   const reportSet: Record<string, unknown> = {}
   if (notes !== undefined) reportSet['inr_history.$.notes'] = notes
   if (is_critical !== undefined) reportSet['inr_history.$.is_critical'] = is_critical
-  if (mark_reviewed) {
+  if (mark_reviewed && existingReport.review_status !== 'reviewed') {
     changedFields.push('inr_history.review_status')
     reportSet['inr_history.$.review_status'] = 'reviewed'
     reportSet['inr_history.$.reviewed_at'] = new Date()
@@ -778,16 +1001,32 @@ export const updateReport = asyncHandler(async (req: Request<UpdateReportInput['
   }
 
   if (changedFields.length > 0) {
+    const copy = await getServerCopy()
     await notifyPatientDoctorUpdate(
       patientUser._id,
       doctor._id,
       'REPORT_UPDATED',
-      (await getServerCopy())('notification.reportUpdated.title'),
-      (await getServerCopy())('notification.reportUpdated.message'),
+      copy('notification.reportUpdated.title'),
+      copy('notification.reportUpdated.message'),
       changedFields
     )
+    await recordDoctorAudit({
+      req,
+      actor: doctor,
+      action: AuditAction.REPORT_UPDATE,
+      description: 'Doctor updated patient INR report',
+      resourceType: 'Report',
+      resourceId: String(report_id),
+      resourceHospitalId: patientProfile.hospital_id,
+      metadata: {
+        op_num: normalizeLoginId(op_num),
+        patient_id: String(patientProfile._id),
+        changed_fields: changedFields,
+      },
+    })
   }
 
+  setNoStore(res)
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Report updated successfully', { report }))
 })
 
@@ -807,6 +1046,7 @@ export const updateNextReview = asyncHandler(async (
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Patient Access')
   }
   await ensureSameHospital(doctor, patientProfile)
+  ensurePatientActive(patientProfile)
 
   const therapyStart = patientProfile.medical_config?.therapy_start_date
   if (therapyStart && parsedDate.getTime() < new Date(therapyStart).getTime()) {
@@ -836,16 +1076,32 @@ export const updateNextReview = asyncHandler(async (
     throwOwnershipChanged()
   }
 
+  const copy = await getServerCopy()
   await notifyPatientDoctorUpdate(
     patientUser._id,
     doctor._id,
     'NEXT_REVIEW_UPDATED',
-    (await getServerCopy())('notification.reviewUpdated.title'),
-    (await getServerCopy())('notification.reviewUpdated.message', { date }),
+    copy('notification.reviewUpdated.title'),
+    copy('notification.reviewUpdated.message', { date }),
     ['medical_config.next_review_date']
   )
 
-  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Next review date updated successfully', { patient }))
+  await recordDoctorAudit({
+    req,
+    actor: doctor,
+    action: AuditAction.CONFIG_UPDATE,
+    description: 'Doctor updated patient next review date',
+    resourceType: 'Patient',
+    resourceId: String(patient._id),
+    resourceHospitalId: patient.hospital_id,
+    metadata: {
+      op_num: normalizeLoginId(op_num),
+      field: 'next_review_date',
+    },
+  })
+
+  setNoStore(res)
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Next review date updated successfully', { patient: stripInternalFields(patient) }))
 })
 
 export const UpdateInstructions = asyncHandler(async (
@@ -862,6 +1118,7 @@ export const UpdateInstructions = asyncHandler(async (
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Patient Access')
   }
   await ensureSameHospital(doctor, patientProfile)
+  ensurePatientActive(patientProfile)
 
   const patient = await PatientProfile.findOneAndUpdate(
     doctorOwnedPatientFilter(patientUser.profile_id, doctor, patientProfile.hospital_id),
@@ -872,16 +1129,33 @@ export const UpdateInstructions = asyncHandler(async (
   )
   if (!patient) throwOwnershipChanged()
 
+  const copy = await getServerCopy()
   await notifyPatientDoctorUpdate(
     patientUser._id,
     doctor._id,
     'INSTRUCTIONS_UPDATED',
-    (await getServerCopy())('notification.instructionsUpdated.title'),
-    (await getServerCopy())('notification.instructionsUpdated.message'),
+    copy('notification.instructionsUpdated.title'),
+    copy('notification.instructionsUpdated.message'),
     ['medical_config.instructions']
   )
 
-  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Instructions updated successfully', { patient }))
+  await recordDoctorAudit({
+    req,
+    actor: doctor,
+    action: AuditAction.CONFIG_UPDATE,
+    description: 'Doctor updated patient care instructions',
+    resourceType: 'Patient',
+    resourceId: String(patient._id),
+    resourceHospitalId: patient.hospital_id,
+    metadata: {
+      op_num: normalizeLoginId(op_num),
+      field: 'instructions',
+      count: instructions.length,
+    },
+  })
+
+  setNoStore(res)
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Instructions updated successfully', { patient: stripInternalFields(patient) }))
 })
 
 export const getProfile = asyncHandler(async (req: Request, res: Response) => {
@@ -894,7 +1168,7 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
   let profilePictureUrl = null
 
   if (doctorProfile?.profile_picture_url) {
-    profilePictureUrl = await resolveAssetDownloadUrl({
+    profilePictureUrl = await resolveAssetDownloadUrlResilient({
       fileAssetId: doctorProfile.profile_picture_file_asset_id,
       legacyObjectKey: doctorProfile.profile_picture_url,
       hospitalId: doctorProfile.hospital_id,
@@ -902,15 +1176,26 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
       ownerUserId: doctor._id,
       purpose: FileAssetPurpose.DOCTOR_PROFILE_PICTURE,
       legacyEligible: isLegacyFileReferenceEligible(doctorProfile.createdAt),
-    })
+    }, { route: 'getProfile', resourceId: String(doctorProfile._id) })
   }
 
-  const patientsCount = await PatientProfile.countDocuments({
-    assigned_doctor_id: { $in: getDoctorOwnershipIds(doctor) },
-    ...(doctorProfile?.hospital_id ? { hospital_id: doctorProfile.hospital_id } : {}),
-  })
+  let patientsCount = 0
+  if (doctorProfile?.hospital_id) {
+    const activePatientProfiles = await PatientProfile.find({
+      assigned_doctor_id: { $in: getDoctorOwnershipIds(doctor) },
+      hospital_id: doctorProfile.hospital_id,
+      account_status: 'Active',
+    }).select('_id').lean()
+    if (activePatientProfiles.length > 0) {
+      patientsCount = await User.countDocuments({
+        profile_id: { $in: activePatientProfiles.map(p => p._id) },
+        user_type: UserType.PATIENT,
+        is_active: true,
+      })
+    }
+  }
 
-  const doctorData = doctor.toObject() as any
+  const doctorData = stripInternalFields(doctor) as any
   delete doctorData.password
   delete doctorData.salt
   delete doctorData.password_history
@@ -919,17 +1204,20 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
   delete doctorData.locked_until
   delete doctorData.last_failed_login_at
 
+  const sanitizedProfile = doctorProfile ? stripInternalFields(doctorProfile) : undefined
+
   const response = {
     doctor: {
       ...doctorData,
       profile_id: {
-        ...doctorProfile?.toObject(),
+        ...sanitizedProfile,
         profile_picture_url: profilePictureUrl
       }
     },
     patients_count: patientsCount
   }
 
+  setNoStore(res)
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', response))
 })
 
@@ -946,9 +1234,20 @@ export const UpdateProfile = asyncHandler(async (req: Request<{}, {}, UpdateProf
   if (name !== undefined) profileUpdate.name = name
   if (department !== undefined) profileUpdate.department = department
   if (contact_number !== undefined) {
-    profileUpdate.contact_number = contact_number
-    if (contact_number !== currentProfile?.contact_number) {
-      profileUpdate.phone_verification = { status: 'PENDING' }
+    const clearing = contact_number === null || contact_number === ''
+    const existingNormalized = currentProfile.contact_number
+      ? normalizeIndianPrimaryPhoneNumber(currentProfile.contact_number)
+      : ''
+    if (clearing) {
+      profileUpdate.contact_number = ''
+      if (existingNormalized !== '') {
+        profileUpdate.phone_verification = { status: 'PENDING' }
+      }
+    } else {
+      profileUpdate.contact_number = contact_number
+      if (contact_number !== existingNormalized) {
+        profileUpdate.phone_verification = { status: 'PENDING' }
+      }
     }
   }
   const updatedProfile = await DoctorProfile.findByIdAndUpdate(
@@ -959,6 +1258,20 @@ export const UpdateProfile = asyncHandler(async (req: Request<{}, {}, UpdateProf
   if (!updatedProfile) {
     throw new ApiError(StatusCodes.NOT_FOUND, 'Doctor profile not found')
   }
+
+  await recordDoctorAudit({
+    req,
+    actor: doctorUser,
+    action: AuditAction.PROFILE_UPDATE,
+    description: 'Doctor updated profile details',
+    resourceType: 'DoctorProfile',
+    resourceId: String(updatedProfile._id),
+    resourceHospitalId: updatedProfile.hospital_id,
+    metadata: {
+      updated_fields: Object.keys(profileUpdate),
+    },
+  })
+
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile updated successfully'))
 })
 
@@ -972,7 +1285,7 @@ export const getDoctors = asyncHandler(async (req: Request, res: Response) => {
   let doctors: any[]
   if (hospitalId) {
     const peerProfiles = await DoctorProfile.find({ hospital_id: hospitalId })
-      .select('_id name department contact_number hospital_id profile_picture_url')
+      .select('_id name department contact_number hospital_id')
       .lean()
     const profileIds = peerProfiles.map((profile) => profile._id)
     const users = await User.find({
@@ -982,7 +1295,9 @@ export const getDoctors = asyncHandler(async (req: Request, res: Response) => {
     })
       .select('_id login_id user_type user_type_model profile_id is_active createdAt updatedAt')
       .lean()
-    const profilesById = new Map(peerProfiles.map((profile) => [String(profile._id), profile]))
+    const profilesById = new Map(
+      peerProfiles.map((profile) => [String(profile._id), { ...profile, profile_picture_url: null }]),
+    )
     doctors = users.map((user) => ({
       ...user,
       profile_id: profilesById.get(String(user.profile_id)) ?? user.profile_id,
@@ -994,10 +1309,20 @@ export const getDoctors = asyncHandler(async (req: Request, res: Response) => {
       user_type: UserType.DOCTOR,
       is_active: true,
     })
-      .populate('profile_id')
+      .populate({
+        path: 'profile_id',
+        select: '_id name department contact_number hospital_id',
+      })
       .select('_id login_id user_type user_type_model profile_id is_active createdAt updatedAt')
       .lean()
-    doctors = self ? [self] : []
+    doctors = self
+      ? [{
+          ...self,
+          profile_id: self.profile_id && typeof self.profile_id === 'object'
+            ? { ...(self.profile_id as unknown as Record<string, unknown>), profile_picture_url: null }
+            : self.profile_id,
+        }]
+      : []
   }
 
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, "Doctors fetched successfully", { doctors }))
@@ -1017,8 +1342,7 @@ export const getReport = asyncHandler(async (req: Request, res: Response) => {
   if (!isDoctorOwnerOfPatient(patientProfile, doctor)) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Doctor to View The Patient')
   }
-  await ensureSameHospital(doctor, patientProfile)
-  const requesterHospitalId = await getRequiredDoctorHospitalId(doctor)
+  const requesterHospitalId = await ensureSameHospital(doctor, patientProfile)
 
   const report = patientProfile.inr_history.id(report_id)
   if (!report) {
@@ -1043,6 +1367,7 @@ export const getReport = asyncHandler(async (req: Request, res: Response) => {
     target_inr_min: targetInrMin,
     target_inr_max: targetInrMax,
   }
+  setNoStore(res)
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Report fetched successfully', { report: reportResponse }))
 })
 
@@ -1059,18 +1384,15 @@ export const updateProfilePicture = asyncHandler(async (req: Request, res: Respo
   if (!user.is_active) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Account is inactive')
   }
-  const hospitalId = await getDoctorHospitalId(user)
-  if (!hospitalId) {
-    throw new ApiError(StatusCodes.BAD_REQUEST, 'Doctor must be assigned to a hospital before uploading files')
-  }
 
   let uploadedFile: Awaited<ReturnType<typeof uploadTrackedFile>>['metadata']
   let fileAsset: Awaited<ReturnType<typeof uploadTrackedFile>>['asset']
   const doctorProfile = await DoctorProfile.findById(user.profile_id)
   if (!doctorProfile) throw new ApiError(StatusCodes.NOT_FOUND, 'Doctor profile not found')
-  if (!doctorProfile.hospital_id || String(doctorProfile.hospital_id) !== hospitalId) {
-    throw new ApiError(StatusCodes.CONFLICT, 'Doctor hospital membership changed; retry the upload')
+  if (!doctorProfile.hospital_id) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Doctor must be assigned to a hospital before uploading files')
   }
+  const hospitalId = String(doctorProfile.hospital_id)
   try {
     const trackedUpload = await uploadTrackedFile(`hospitals/${hospitalId}/profiles/${user._id}`, req.file, {
       hospitalId,
@@ -1082,8 +1404,15 @@ export const updateProfilePicture = asyncHandler(async (req: Request, res: Respo
     fileAsset = trackedUpload.asset
   } catch (error) {
     logger.error("Error While Uploading profile to object storage", { error: sanitizeLogText(error) })
+    if (error instanceof ApiError) throw error
     if (error instanceof FileValidationError) throw new ApiError(StatusCodes.BAD_REQUEST, error.message)
-    throw new ApiError(StatusCodes.INSUFFICIENT_STORAGE, "Error While Uploading report to cloud")
+    if (error instanceof MalwareScanError) {
+      throw new ApiError(
+        error.code === 'INFECTED' ? StatusCodes.UNPROCESSABLE_ENTITY : StatusCodes.SERVICE_UNAVAILABLE,
+        error.message,
+      )
+    }
+    throw new ApiError(StatusCodes.BAD_GATEWAY, 'Failed to upload profile picture to storage')
   }
 
   const previousAssetId = doctorProfile.profile_picture_file_asset_id
@@ -1136,6 +1465,21 @@ export const updateProfilePicture = asyncHandler(async (req: Request, res: Respo
       previousAssetId: previousAssetId ? String(previousAssetId) : undefined,
     })
   }
+
+  await recordDoctorAudit({
+    req,
+    actor: user,
+    action: AuditAction.PROFILE_UPDATE,
+    description: 'Doctor updated profile picture',
+    resourceType: 'DoctorProfile',
+    resourceId: String(doctorProfile._id),
+    resourceHospitalId: hospitalId,
+    metadata: {
+      field: 'profile_picture',
+      file_asset_id: String(fileAsset._id),
+    },
+  })
+
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, "Profile Picture successfully changed"))
 })
 
@@ -1152,17 +1496,33 @@ export const getDoctorNotifications = asyncHandler(async (
   const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 20
   const isReadFilter = query.is_read === undefined ? undefined : query.is_read === 'true'
 
-  const { notifications, pagination } = await notificationService.getUserNotifications(
-    String(doctorUser._id),
-    { is_read: isReadFilter },
-    { page, limit }
-  )
-
-  const unreadCount = await Notification.countDocuments({
+  const baseFilter: Record<string, unknown> = {
     user_id: doctorUser._id,
-    is_read: false,
     push_delivery_cancelled_at: { $exists: false },
-  })
+  }
+  const listFilter = isReadFilter === undefined ? baseFilter : { ...baseFilter, is_read: isReadFilter }
+
+  const [notifications, total, separateUnreadCount] = await Promise.all([
+    Notification.find(listFilter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Notification.countDocuments(listFilter),
+    isReadFilter === false
+      ? Promise.resolve<number | null>(null)
+      : Notification.countDocuments({ ...baseFilter, is_read: false }),
+  ])
+
+  const unreadCount = isReadFilter === false ? total : (separateUnreadCount ?? 0)
+  const pagination = {
+    total,
+    page,
+    limit,
+    pages: Math.ceil(total / limit),
+    hasNext: page * limit < total,
+    hasPrev: page > 1,
+  }
 
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Notifications fetched successfully', {
     notifications: notifications.map(mapNotificationToAppNotificationItem),
@@ -1220,6 +1580,8 @@ export const markAllDoctorNotificationsAsRead = asyncHandler(async (
 
 export const streamDoctorNotifications = asyncHandler(async (req: Request, res: Response) => {
   const doctorUser = await resolveDoctorStreamUserOrThrow(req)
+  req.setTimeout(0)
+  res.setTimeout(0)
   const result = registerUserNotificationStream(String(doctorUser._id), res, {
     ip: req.ip || req.socket.remoteAddress || 'unknown',
   })

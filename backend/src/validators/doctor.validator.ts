@@ -1,12 +1,37 @@
 import { z } from 'zod'
 import { therapy_drug } from '.'
-import { primaryPhoneNumberSchema, optionalPrimaryPhoneNumberSchema } from './phone.validator'
+import { primaryPhoneNumberSchema } from './phone.validator'
 import { calendarDateKeyInTimeZone, dateOnlyStringKey, parseStrictDateOnly } from '@alias/utils/dateOnly'
 import { config } from '@alias/config'
 
+const dailyDoseSchema = z.number().finite().nonnegative().max(100, 'Daily dose cannot exceed 100 mg').default(0)
+
 const dosageScheduleBaseSchema = z.object({
-  monday: z.number().finite().nonnegative().default(0), tuesday: z.number().finite().nonnegative().default(0), wednesday: z.number().finite().nonnegative().default(0), thursday: z.number().finite().nonnegative().default(0), friday: z.number().finite().nonnegative().default(0), saturday: z.number().finite().nonnegative().default(0), sunday: z.number().finite().nonnegative().default(0)
+  monday: dailyDoseSchema,
+  tuesday: dailyDoseSchema,
+  wednesday: dailyDoseSchema,
+  thursday: dailyDoseSchema,
+  friday: dailyDoseSchema,
+  saturday: dailyDoseSchema,
+  sunday: dailyDoseSchema,
 }).refine(value => Object.values(value).some(dose => dose > 0), 'At least one scheduled dose must be positive')
+
+const clearableOptionalPrimaryPhoneNumberSchema = z.union([
+  z.null(),
+  z.string('Phone number should be a string').transform((value, ctx) => {
+    const trimmed = value.trim()
+    if (trimmed === '') return ''
+    const parsed = primaryPhoneNumberSchema.safeParse(trimmed)
+    if (!parsed.success) {
+      ctx.addIssue({
+        code: 'custom',
+        message: parsed.error.issues[0]?.message ?? 'Phone number must be a valid Indian number with 10 digits',
+      })
+      return z.NEVER
+    }
+    return parsed.data
+  }),
+]).optional()
 
 const dosageScheduleSchema = dosageScheduleBaseSchema.optional()
 
@@ -15,6 +40,15 @@ const opNumParamsSchema = z.object({
 }).strict()
 
 export const patientOpNumParamsSchema = z.object({ params: opNumParamsSchema })
+
+export const patientReportsQuerySchema = z.object({
+  params: opNumParamsSchema,
+  query: z.object({
+    include_urls: z.enum(['true', 'false']).optional(),
+  }).strict(),
+})
+
+export type PatientReportsQueryInput = z.infer<typeof patientReportsQuerySchema>
 
 export const patientReportParamsSchema = z.object({
   params: opNumParamsSchema.extend({
@@ -46,16 +80,16 @@ export const createPatient = z.object({
     age: z.number("age should be a number").int().positive().max(120, "Age cannot exceed 120").optional(),
     gender: z.enum(["Male", "Female", "Other"], "The gender should be a valid option"),
     contact_no: primaryPhoneNumberSchema,
-    target_inr_min: z.number().finite().positive().optional(),
-    target_inr_max: z.number().finite().positive().optional(),
+    target_inr_min: z.number().finite().positive().max(20, 'Target INR minimum cannot exceed 20').optional(),
+    target_inr_max: z.number().finite().positive().max(20, 'Target INR maximum cannot exceed 20').optional(),
     therapy: z.enum(therapy_drug, "Therapy Drug Should only Take The given Drug Values").optional(),
     therapy_start_date: optionalDateOnly,
     prescription: dosageScheduleSchema,
     medical_history: z.array(medicalHistorySchema).max(50).optional(),
     kin_name: z.string("kin_name should be string").trim().max(200).optional(),
     kin_relation: z.string("Relation should be string").trim().max(100).optional(),
-    kin_contact_number: z.string("contact_number should be a string"),
-  }).strict().refine(value => value.target_inr_min === undefined || value.target_inr_max === undefined || value.target_inr_min < value.target_inr_max, 'Target INR minimum must be less than maximum')
+    kin_contact_number: z.string("kin_contact_number should be a string").trim().min(5, "kin_contact_number must be at least 5 characters").max(30, "kin_contact_number cannot exceed 30 characters"),
+  }).strict().refine(value => (value.target_inr_min ?? 2.0) < (value.target_inr_max ?? 3.0), 'Target INR minimum must be less than maximum')
 })
 
 export type CreatePatientInput = z.infer<typeof createPatient>
@@ -63,10 +97,13 @@ export type CreatePatientInput = z.infer<typeof createPatient>
 
 export const updateProfile = z.object({
   body: z.object({
-    name: z.string("Name should be a String").nonempty("Name Should Not be Empty").optional(),
-    department: z.string("Department should be a String").optional(),
-    contact_number: optionalPrimaryPhoneNumberSchema,
-  }).strict()
+    name: z.string("Name should be a String").trim().min(1, "Name Should Not be Empty").max(200).optional(),
+    department: z.string("Department should be a String").trim().min(1, "Department should not be empty").max(100).optional(),
+    contact_number: clearableOptionalPrimaryPhoneNumberSchema,
+  }).strict().refine(
+    value => value.name !== undefined || value.department !== undefined || value.contact_number !== undefined,
+    'At least one profile field must be provided',
+  )
 })
 
 export type UpdateProfileInput = z.infer<typeof updateProfile>
@@ -80,7 +117,10 @@ export const UpdateReportSchema = z.object({
     is_critical: z.boolean("Critical Must be a Boolean Value").optional(),
     mark_reviewed: z.literal(true).optional(),
     notes: z.string("Instructions To The patient Must To be a String").trim().max(4000).optional()
-  }).strict()
+  }).strict().refine(
+    value => value.is_critical !== undefined || value.mark_reviewed !== undefined || value.notes !== undefined,
+    'At least one of is_critical, mark_reviewed, or notes must be provided',
+  )
 })
 
 export type UpdateReportInput = z.infer<typeof UpdateReportSchema>
@@ -88,7 +128,7 @@ export type UpdateReportInput = z.infer<typeof UpdateReportSchema>
 export const ReassignPatientSchema = z.object({
   params: opNumParamsSchema,
   body: z.object({
-    new_doctor_id: z.string("new_doctor_id should be a String").nonempty("new_doctor_id should not be empty")
+    new_doctor_id: z.string("new_doctor_id should be a String").trim().min(1, "new_doctor_id should not be empty").max(100)
   }).strict()
 })
 

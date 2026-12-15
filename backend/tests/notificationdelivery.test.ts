@@ -208,8 +208,12 @@ describe('Notification delivery durability', () => {
     ])
 
     expect(first.created + duplicate.created).toBe(1)
-    expect(first.skipped + duplicate.skipped).toBe(1)
     expect(first.failed + duplicate.failed).toBe(0)
+    expect(await Notification.countDocuments({ type: 'DOSAGE_REMINDER' })).toBe(1)
+    expect(await NotificationDelivery.countDocuments()).toBe(1)
+
+    const repeat = await runDosageReminderPass(monday, enqueue, publish)
+    expect(repeat).toEqual({ created: 0, skipped: 1, failed: 0 })
     expect(await Notification.countDocuments({ type: 'DOSAGE_REMINDER' })).toBe(1)
     expect(await NotificationDelivery.countDocuments()).toBe(1)
 
@@ -775,7 +779,7 @@ describe('Notification delivery durability', () => {
       demographics: { name: 'Legacy Assignment Patient' },
       assigned_doctor_id: doctorProfileId,
       hospital_id: hospital._id,
-      medical_config: { taken_doses: [] },
+      medical_config: { therapy_start_date: new Date('2026-07-01T00:00:00.000Z'), taken_doses: [] },
       weekly_dosage: { saturday: 5, sunday: 5 },
       account_status: 'Active',
     })
@@ -804,7 +808,7 @@ describe('Notification delivery durability', () => {
       demographics: { name: 'Private Patient' },
       assigned_doctor_id: doctorUserId,
       hospital_id: patientHospital._id,
-      medical_config: { taken_doses: [] },
+      medical_config: { therapy_start_date: new Date('2026-07-01T00:00:00.000Z'), taken_doses: [] },
       weekly_dosage: { saturday: 5, sunday: 5 },
       account_status: 'Active',
     })
@@ -846,7 +850,7 @@ describe('Notification delivery durability', () => {
       {
         demographics: { name: 'Tenantless Patient' },
         assigned_doctor_id: tenantlessDoctorUserId,
-        medical_config: { taken_doses: [] },
+        medical_config: { therapy_start_date: new Date('2026-07-01T00:00:00.000Z'), taken_doses: [] },
         weekly_dosage: { saturday: 5, sunday: 5 },
         account_status: 'Active',
       },
@@ -854,7 +858,7 @@ describe('Notification delivery durability', () => {
         demographics: { name: 'Tenant Patient Missing Doctor Tenant' },
         assigned_doctor_id: tenantlessDoctorUserId,
         hospital_id: hospital._id,
-        medical_config: { taken_doses: [] },
+        medical_config: { therapy_start_date: new Date('2026-07-01T00:00:00.000Z'), taken_doses: [] },
         weekly_dosage: { saturday: 5, sunday: 5 },
         account_status: 'Active',
       },
@@ -1202,6 +1206,8 @@ describe('Notification delivery durability', () => {
     const registered = realtimeNotifications.registerUserNotificationStream(String(notification.user_id), response)
     expect(registered.ok).toBe(true)
     const cleanup = registered.ok ? registered.cleanup : () => undefined
+    await realtimeNotifications.ensureRealtimePubSub()
+    await new Promise(resolve => setImmediate(resolve))
     writes.length = 0
 
     const originalFindById = User.findById.bind(User)

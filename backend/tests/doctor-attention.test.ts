@@ -67,3 +67,23 @@ test('patient calendar retains older recording gaps back to therapy start with i
   expect(calendar.days.find(d => d.date === '2026-02-01')?.state).toBe('not_scheduled')
   expect(calendar.days.filter(d => d.date >= '2026-08-01')).toEqual(doctor.days)
 })
+
+test('guards against invalid date values in taken_doses, therapy_start_date, and next_review_date', () => {
+  const p: any = {
+    medical_config: {
+      therapy_start_date: 'not-a-date',
+      next_review_date: 'invalid-review',
+      taken_doses: ['bad-date', '2026-10-24'],
+      target_inr: { min: 2, max: 3 },
+    },
+    weekly_dosage: { monday: 2, tuesday: 2, wednesday: 2, thursday: 2, friday: 2, saturday: 2, sunday: 0 },
+    inr_history: [],
+  }
+  expect(doseRecordForDay(p, '2026-10-24', '2026-10-25').state).toBe('taken')
+  expect(doseRecordForDay(p, '2026-10-23', '2026-10-25').state).toBe('unknown')
+  const history = buildDoseHistory(p, now)
+  expect(history.days.find(d => d.date === '2026-10-24')?.state).toBe('taken')
+  const attention = buildDoctorAttention(p, now)
+  expect(attention.next_review_date).toBeNull()
+  expect(attention.recording_gaps).toBe(0)
+})

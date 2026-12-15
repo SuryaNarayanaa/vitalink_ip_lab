@@ -2,10 +2,10 @@ import axios, { AxiosInstance } from 'axios';
 import { GenericContainer, StartedTestContainer } from 'testcontainers';
 import mongoose from 'mongoose';
 import app from '@alias/app';
-import { User, DoctorProfile, PatientProfile, Notification, Hospital, AuditLog } from '@alias/models';
+import { User, DoctorProfile, PatientProfile, AdminProfile, Notification, Hospital, AuditLog } from '@alias/models';
 import { AuditAction } from '@alias/models/auditlog.model';
 import { NotificationType } from '@alias/models/notification.model';
-import { Server } from 'http';
+import http, { Server } from 'http';
 import { DeleteObjectCommand } from '@aws-sdk/client-s3'
 import client from '@alias/config/s3-client'
 import { config } from '@alias/config'
@@ -1418,24 +1418,122 @@ describe('Doctor Routes', () => {
             expect(fresh?.is_read).toBe(true);
         });
 
-        test('should reject notification stream with a revoked session token', async () => {
+        const probeSseStream = (path: string, headers: Record<string, string> = {}) =>
+            new Promise<{ statusCode: number; contentType: string | undefined }>((resolve, reject) => {
+                const req = http.get(`${baseURL}${path}`, { headers }, (res) => {
+                    const statusCode = res.statusCode ?? 0;
+                    const contentType = res.headers['content-type'];
+                    res.destroy();
+                    resolve({ statusCode, contentType });
+                });
+                req.on('error', reject);
+            });
+
+        test('should return unread count and mark all notifications as read', async () => {
+            await Notification.create([
+                {
+                    user_id: doctorUser._id,
+                    type: NotificationType.SYSTEM_ANNOUNCEMENT,
+                    title: 'Unread 1',
+                    message: 'First unread',
+                    is_read: false,
+                },
+                {
+                    user_id: doctorUser._id,
+                    type: NotificationType.SYSTEM_ANNOUNCEMENT,
+                    title: 'Unread 2',
+                    message: 'Second unread',
+                    is_read: false,
+                },
+            ]);
+
+            const countRes = await api.get('/api/doctors/notifications/unread-count', {
+                headers: { Authorization: `Bearer ${doctorToken}` }
+            });
+            expect(countRes.status).toBe(200);
+            expect(countRes.data.data.unread_count).toBe(2);
+
+            const markAllRes = await api.patch('/api/doctors/notifications/read-all', {}, {
+                headers: { Authorization: `Bearer ${doctorToken}` }
+            });
+            expect(markAllRes.status).toBe(200);
+            expect(markAllRes.data.data.marked_count).toBe(2);
+
+            const countAfter = await api.get('/api/doctors/notifications/unread-count', {
+                headers: { Authorization: `Bearer ${doctorToken}` }
+            });
+            expect(countAfter.status).toBe(200);
+            expect(countAfter.data.data.unread_count).toBe(0);
+        });
+
+        test('should connect SSE stream with Bearer token and single-use stream ticket, and reject ticket replay', async () => {
             const loginResponse = await api.post('/api/auth/login', {
                 login_id: 'doctor001',
                 password: 'doctor123'
             });
             const token = loginResponse.data.data.token;
 
+            // Active session connects via Authorization: Bearer
+            const bearerProbe = await probeSseStream('/api/doctors/notifications/stream', {
+                Authorization: `Bearer ${token}`,
+            });
+            expect(bearerProbe.statusCode).toBe(200);
+            expect(bearerProbe.contentType).toContain('text/event-stream');
+
+            // Mint a single-use ticket and connect via ?ticket=
+            const ticketRes = await api.post('/api/doctors/notifications/stream-ticket', {}, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(ticketRes.status).toBe(200);
+            const ticket = ticketRes.data.data.ticket;
+            expect(typeof ticket).toBe('string');
+
+            const ticketProbe = await probeSseStream(`/api/doctors/notifications/stream?ticket=${encodeURIComponent(ticket)}`);
+            expect(ticketProbe.statusCode).toBe(200);
+            expect(ticketProbe.contentType).toContain('text/event-stream');
+
+            // Replaying the consumed ticket must fail with 401
+            const replayRes = await api.get(`/api/doctors/notifications/stream?ticket=${encodeURIComponent(ticket)}`);
+            expect(replayRes.status).toBe(401);
+            expect(replayRes.data.success).toBe(false);
+        });
+
+        test('should reject notification stream with a revoked session token via Bearer and stream ticket', async () => {
+            const loginResponse = await api.post('/api/auth/login', {
+                login_id: 'doctor001',
+                password: 'doctor123'
+            });
+            const token = loginResponse.data.data.token;
+
+            // Verify active session connects before logout
+            const activeProbe = await probeSseStream('/api/doctors/notifications/stream', {
+                Authorization: `Bearer ${token}`,
+            });
+            expect(activeProbe.statusCode).toBe(200);
+
+            // Mint a ticket before revoking the session
+            const ticketRes = await api.post('/api/doctors/notifications/stream-ticket', {}, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(ticketRes.status).toBe(200);
+            const preLogoutTicket = ticketRes.data.data.ticket;
+
             await api.post('/api/auth/logout', {}, {
                 headers: { Authorization: `Bearer ${token}` }
             });
 
-            const response = await api.get(`/api/doctors/notifications/stream?token=${encodeURIComponent(token)}`);
+            const bearerResponse = await api.get('/api/doctors/notifications/stream', {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            expect(bearerResponse.status).toBe(401);
+            expect(bearerResponse.data.success).toBe(false);
 
-            expect(response.status).toBe(401);
-            expect(response.data.success).toBe(false);
+            const ticketResponse = await api.get(`/api/doctors/notifications/stream?ticket=${encodeURIComponent(preLogoutTicket)}`);
+            expect(ticketResponse.status).toBe(401);
+            expect(ticketResponse.data.success).toBe(false);
         });
 
-        test('should reject notification stream with a rotated session token', async () => {
+        test('should reject notification stream with a rotated session token via Bearer and stream ticket', async () => {
             const loginResponse = await api.post('/api/auth/login', {
                 login_id: 'doctor001',
                 password: 'doctor123'
@@ -1443,15 +1541,32 @@ describe('Doctor Routes', () => {
             const token = loginResponse.data.data.token;
             const refreshToken = loginResponse.data.data.refresh_token;
 
+            // Verify active session connects before rotation
+            const activeProbe = await probeSseStream('/api/doctors/notifications/stream', {
+                Authorization: `Bearer ${token}`,
+            });
+            expect(activeProbe.statusCode).toBe(200);
+
+            const ticketRes = await api.post('/api/doctors/notifications/stream-ticket', {}, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(ticketRes.status).toBe(200);
+            const preRefreshTicket = ticketRes.data.data.ticket;
+
             const refreshResponse = await api.post('/api/auth/refresh', {
                 refresh_token: refreshToken,
             });
             expect(refreshResponse.status).toBe(200);
 
-            const response = await api.get(`/api/doctors/notifications/stream?token=${encodeURIComponent(token)}`);
+            const bearerResponse = await api.get('/api/doctors/notifications/stream', {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            expect(bearerResponse.status).toBe(401);
+            expect(bearerResponse.data.success).toBe(false);
 
-            expect(response.status).toBe(401);
-            expect(response.data.success).toBe(false);
+            const ticketResponse = await api.get(`/api/doctors/notifications/stream?ticket=${encodeURIComponent(preRefreshTicket)}`);
+            expect(ticketResponse.status).toBe(401);
+            expect(ticketResponse.data.success).toBe(false);
         });
     });
 
@@ -1682,6 +1797,268 @@ describe('Doctor Routes', () => {
                 expect(response.status).toBe(401);
                 expect(response.data.success).toBe(false);
             });
+        });
+    });
+
+    describe('Doctor Portal clinical safety, audit, role isolation, and resilience', () => {
+        test('should reject PATIENT and ADMIN tokens on doctor routes with 403', async () => {
+            const patientLogin = await api.post('/api/auth/login', {
+                login_id: 'PAT001',
+                password: '9876543210',
+            });
+            expect(patientLogin.status).toBe(200);
+            const patientToken = patientLogin.data.data.token;
+
+            const patientRes = await api.get('/api/doctors/patients', {
+                headers: { Authorization: `Bearer ${patientToken}` },
+            });
+            expect(patientRes.status).toBe(403);
+
+            const adminProfile = await AdminProfile.create({
+                name: 'Isolation Admin',
+                email: 'isolation-admin@example.com',
+                admin_role: 'hospital_admin',
+                hospital_id: primaryHospital._id,
+            });
+            const adminUser = await User.create({
+                login_id: 'isolation-admin@example.com',
+                password: 'AdminPassword1!',
+                user_type: 'ADMIN',
+                user_type_model: 'AdminProfile',
+                profile_id: adminProfile._id,
+                is_active: true,
+            });
+            try {
+                const adminLogin = await api.post('/api/auth/login', {
+                    login_id: 'isolation-admin@example.com',
+                    password: 'AdminPassword1!',
+                });
+                if (adminLogin.status === 200 && adminLogin.data?.data?.token) {
+                    const adminRes = await api.get('/api/doctors/patients', {
+                        headers: { Authorization: `Bearer ${adminLogin.data.data.token}` },
+                    });
+                    expect(adminRes.status).toBe(403);
+                }
+            } finally {
+                await User.deleteOne({ _id: adminUser._id });
+                await AdminProfile.deleteOne({ _id: adminProfile._id });
+            }
+        });
+
+        test('should update patient instructions and persist a CONFIG_UPDATE audit log', async () => {
+            await AuditLog.deleteMany({ user_id: doctorUser._id, action: AuditAction.CONFIG_UPDATE });
+
+            const response = await api.put('/api/doctors/patients/PAT001/instructions', {
+                instructions: ['Take after dinner', 'Avoid green leafy vegetables in excess'],
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+
+            expect(response.status).toBe(200);
+            expect(response.data.success).toBe(true);
+            expect(response.data.data.patient.medical_config.instructions).toEqual([
+                'Take after dinner',
+                'Avoid green leafy vegetables in excess',
+            ]);
+            expect(response.headers['cache-control']).toBe('no-store');
+
+            const audit = await AuditLog.findOne({
+                user_id: doctorUser._id,
+                action: AuditAction.CONFIG_UPDATE,
+                'metadata.field': 'instructions',
+            }).lean();
+            expect(audit).toBeTruthy();
+            expect(String(audit?.actor_hospital_id)).toBe(String(primaryHospital._id));
+            expect(audit?.actor_role).toBe('DOCTOR');
+        });
+
+        test('should reject single-bound target_inr and excessive daily dosage', async () => {
+            const badInr = await api.post('/api/doctors/patients', {
+                name: 'Bad INR Patient',
+                op_num: 'PAT_BAD_INR',
+                age: 50,
+                gender: 'Male',
+                contact_no: '9876543219',
+                target_inr_min: 3.5,
+                kin_contact_number: '9876543218',
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(badInr.status).toBe(400);
+
+            const badDose = await api.put('/api/doctors/patients/PAT001/dosage', {
+                prescription: { monday: 101, tuesday: 0, wednesday: 0, thursday: 0, friday: 0, saturday: 0, sunday: 0 },
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(badDose.status).toBe(400);
+        });
+
+        test('should reject self-reassignment with 400 and notify receiving doctor on valid reassignment', async () => {
+            const selfRes = await api.patch('/api/doctors/patients/PAT001/reassign', {
+                new_doctor_id: 'doctor001',
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(selfRes.status).toBe(400);
+            expect(selfRes.data.message).toMatch(/already assigned/i);
+
+            await Notification.deleteMany({ user_id: secondDoctorUser._id, type: NotificationType.PATIENT_REASSIGNED });
+            await AuditLog.deleteMany({ user_id: doctorUser._id, action: AuditAction.PATIENT_REASSIGN });
+
+            const reassignRes = await api.patch('/api/doctors/patients/PAT001/reassign', {
+                new_doctor_id: 'doctor002',
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(reassignRes.status).toBe(200);
+
+            const receivingNotif = await Notification.findOne({
+                user_id: secondDoctorUser._id,
+                type: NotificationType.PATIENT_REASSIGNED,
+            }).lean();
+            expect(receivingNotif).toBeTruthy();
+
+            const audit = await AuditLog.findOne({
+                user_id: doctorUser._id,
+                action: AuditAction.PATIENT_REASSIGN,
+                success: true,
+            }).lean();
+            expect(audit).toBeTruthy();
+            expect(String(audit?.actor_hospital_id)).toBe(String(primaryHospital._id));
+            expect(audit?.actor_role).toBe('DOCTOR');
+
+            // Reassign back to doctor001 so subsequent tests see original ownership
+            const revertRes = await api.patch('/api/doctors/patients/PAT001/reassign', {
+                new_doctor_id: 'doctor001',
+            }, {
+                headers: { Authorization: `Bearer ${secondDoctorToken}` },
+            });
+            expect(revertRes.status).toBe(200);
+        });
+
+        test('should preserve original reviewed_at and reviewed_by when mark_reviewed is sent on an already-reviewed report', async () => {
+            const originalReviewedAt = new Date('2025-01-10T10:00:00.000Z');
+            const patient = await PatientProfile.findById(patientProfile._id);
+            patient.inr_history.push({
+                test_date: new Date('2025-01-09T00:00:00.000Z'),
+                inr_value: 2.5,
+                is_critical: false,
+                review_status: 'reviewed',
+                reviewed_at: originalReviewedAt,
+                reviewed_by: secondDoctorUser._id,
+            });
+            await patient.save();
+            const addedReport = patient.inr_history[patient.inr_history.length - 1];
+
+            const res = await api.put(`/api/doctors/patients/PAT001/reports/${addedReport._id}`, {
+                mark_reviewed: true,
+                notes: 'Follow-up note',
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(res.status).toBe(200);
+            expect(new Date(res.data.data.report.reviewed_at).toISOString()).toBe(originalReviewedAt.toISOString());
+            expect(String(res.data.data.report.reviewed_by)).toBe(String(secondDoctorUser._id));
+            expect(res.data.data.report.notes).toBe('Follow-up note');
+        });
+
+        test('should return accurate 409 status message when mutating a Discharged patient', async () => {
+            await PatientProfile.findByIdAndUpdate(patientProfile._id, { account_status: 'Discharged' });
+            try {
+                const res = await api.put('/api/doctors/patients/PAT001/instructions', {
+                    instructions: ['Should fail'],
+                }, {
+                    headers: { Authorization: `Bearer ${doctorToken}` },
+                });
+                expect(res.status).toBe(409);
+                expect(res.data.message).toContain('Discharged');
+            } finally {
+                await PatientProfile.findByIdAndUpdate(patientProfile._id, { account_status: 'Active' });
+            }
+        });
+
+        test('should degrade missing FileAsset 404 to null in viewPatient, getProfile, and getReports?include_urls=true', async () => {
+            const missingAssetId = new mongoose.Types.ObjectId();
+            const prevPatientPicUrl = (await PatientProfile.findById(patientProfile._id).lean())?.profile_picture_url;
+            const prevPatientAssetId = (await PatientProfile.findById(patientProfile._id).lean())?.profile_picture_file_asset_id;
+            const prevDoctorPicUrl = (await DoctorProfile.findById(doctorProfile._id).lean())?.profile_picture_url;
+            const prevDoctorAssetId = (await DoctorProfile.findById(doctorProfile._id).lean())?.profile_picture_file_asset_id;
+
+            await PatientProfile.findByIdAndUpdate(patientProfile._id, {
+                profile_picture_url: 'hospitals/missing/profile.png',
+                profile_picture_file_asset_id: missingAssetId,
+                $push: {
+                    inr_history: {
+                        test_date: new Date('2025-02-01T00:00:00.000Z'),
+                        inr_value: 2.6,
+                        file_url: 'hospitals/missing/report.pdf',
+                        file_asset_id: missingAssetId,
+                    },
+                },
+            });
+            await DoctorProfile.findByIdAndUpdate(doctorProfile._id, {
+                profile_picture_url: 'hospitals/missing/doc.png',
+                profile_picture_file_asset_id: missingAssetId,
+            });
+
+            try {
+                const viewRes = await api.get('/api/doctors/patients/PAT001', {
+                    headers: { Authorization: `Bearer ${doctorToken}` },
+                });
+                expect(viewRes.status).toBe(200);
+                expect(viewRes.data.data.patient.profile_picture_url).toBeNull();
+
+                const profileRes = await api.get('/api/doctors/profile', {
+                    headers: { Authorization: `Bearer ${doctorToken}` },
+                });
+                expect(profileRes.status).toBe(200);
+                expect(profileRes.data.data.doctor.profile_id.profile_picture_url).toBeNull();
+
+                const reportsRes = await api.get('/api/doctors/patients/PAT001/reports?include_urls=true', {
+                    headers: { Authorization: `Bearer ${doctorToken}` },
+                });
+                expect(reportsRes.status).toBe(200);
+                const degraded = reportsRes.data.data.inr_history.find((r: any) => String(r.file_asset_id) === String(missingAssetId));
+                expect(degraded).toBeTruthy();
+                expect(degraded.file_url).toBeNull();
+            } finally {
+                await PatientProfile.findByIdAndUpdate(patientProfile._id, {
+                    profile_picture_url: prevPatientPicUrl,
+                    profile_picture_file_asset_id: prevPatientAssetId,
+                    $pull: { inr_history: { file_asset_id: missingAssetId } },
+                });
+                await DoctorProfile.findByIdAndUpdate(doctorProfile._id, {
+                    profile_picture_url: prevDoctorPicUrl,
+                    profile_picture_file_asset_id: prevDoctorAssetId,
+                });
+            }
+        });
+
+        test('should not reset phone_verification when legacy 10-digit contact matches normalized +91 and should support clearing contact_number', async () => {
+            await DoctorProfile.findByIdAndUpdate(doctorProfile._id, {
+                contact_number: '9876543210',
+                phone_verification: { status: 'VERIFIED', verified_at: new Date() },
+            });
+
+            const samePhoneRes = await api.put('/api/doctors/profile', {
+                contact_number: '+919876543210',
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(samePhoneRes.status).toBe(200);
+            const afterSame = await DoctorProfile.findById(doctorProfile._id).lean();
+            expect(afterSame?.phone_verification?.status).toBe('VERIFIED');
+
+            const clearRes = await api.put('/api/doctors/profile', {
+                contact_number: '',
+            }, {
+                headers: { Authorization: `Bearer ${doctorToken}` },
+            });
+            expect(clearRes.status).toBe(200);
+            const afterClear = await DoctorProfile.findById(doctorProfile._id).lean();
+            expect(afterClear?.contact_number).toBe('');
+            expect(afterClear?.phone_verification?.status).toBe('PENDING');
         });
     });
 });

@@ -30,11 +30,11 @@ type CreateDoctorUpdateNotificationInput = {
 
 export async function createDoctorUpdateNotification(input: CreateDoctorUpdateNotificationInput) {
   try {
-    if (!await isFeatureEnabled('notifications_enabled')) return null
-    const patient = await User.findById(input.patientUserId)
-      .select('is_active user_type profile_id')
-      .lean()
-    if (!patient?.is_active || !await hasActiveClinicalHospitalAccess(patient)) return null
+    const [notificationsEnabled, patient] = await Promise.all([
+      isFeatureEnabled('notifications_enabled'),
+      User.findById(input.patientUserId).select('is_active user_type profile_id').lean(),
+    ])
+    if (!notificationsEnabled || !patient?.is_active || !await hasActiveClinicalHospitalAccess(patient)) return null
 
     // Close the feature-flag race across the eligibility reads. No in-app
     // clinical record should be created after the operational pause begins.
@@ -86,21 +86,19 @@ export async function createDoctorUpdateNotification(input: CreateDoctorUpdateNo
 
     // Close the pre-create tenant-state race before any outbox or realtime
     // disclosure. This record is request-owned and has not been published yet.
-    const stillEligible = await User.findById(input.patientUserId)
-      .select('is_active user_type profile_id')
-      .lean()
-    if (!await isFeatureEnabled('notifications_enabled') ||
-      !stillEligible?.is_active || !await hasActiveClinicalHospitalAccess(stillEligible)) {
+    const [enabledAfterCreate, stillEligible] = await Promise.all([
+      isFeatureEnabled('notifications_enabled'),
+      User.findById(input.patientUserId).select('is_active user_type profile_id').lean(),
+    ])
+    if (!enabledAfterCreate) {
+      await cancelNotificationPush(String(created._id), 'notifications_paused')
+      return null
+    }
+    if (!stillEligible?.is_active || !await hasActiveClinicalHospitalAccess(stillEligible)) {
       await cancelNotificationPush(String(created._id), 'recipient_became_ineligible')
       return null
     }
 
-    // Revalidate at the stream boundary because a tenant transition may begin
-    // after persistence. The clinical publisher fails closed for stale streams.
-    if (!await isFeatureEnabled('notifications_enabled')) {
-      await cancelNotificationPush(String(created._id), 'notifications_paused')
-      return null
-    }
     const published = await publishClinicalNotificationToUser(String(input.patientUserId), 'doctor_update', {
       id: String(created._id),
       title: created.title,
@@ -119,8 +117,12 @@ export async function createDoctorUpdateNotification(input: CreateDoctorUpdateNo
     // Await the durable outbox write. Redis publication remains best-effort in
     // enqueueNotificationPush, so this does not couple clinical writes to Redis.
     // Recheck at the independently durable outbox boundary as well. If the
-    // pause begins after realtime publication, no subsequent push work starts.
-    if (!await isFeatureEnabled('notifications_enabled')) return created
+    // pause begins after realtime publication, cancel push delivery so outbox
+    // recovery does not enqueue stale work later.
+    if (!await isFeatureEnabled('notifications_enabled')) {
+      await cancelNotificationPush(String(created._id), 'notifications_paused')
+      return created
+    }
     const outboxPersisted = await enqueueNotificationPush({
       notificationId: String(created._id),
       userId: String(input.patientUserId),
