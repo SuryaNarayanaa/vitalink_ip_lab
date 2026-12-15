@@ -32,8 +32,15 @@ async function markTicketIssuable(jti: string): Promise<void> {
   if (isRedisConfigured()) {
     const client = getRedisClient()
     if (client && (await ensureRedisConnected(client))) {
-      await client.set(`stream-ticket:${jti}`, '1', 'EX', STREAM_TICKET_TTL_SECONDS, 'NX')
-      return
+      try {
+        await client.set(`stream-ticket:${jti}`, '1', 'EX', STREAM_TICKET_TTL_SECONDS, 'NX')
+        return
+      } catch (error) {
+        logger.warn('stream_ticket.redis_issue_failed', {
+          error: error instanceof Error ? error.message : String(error),
+        })
+        // Fall through to local map for degraded mode
+      }
     }
   }
   pruneLocalTickets()
@@ -51,9 +58,18 @@ export async function consumeStreamTicketJti(jti: string): Promise<boolean> {
     if (client && (await ensureRedisConnected(client))) {
       try {
         const key = `stream-ticket:${jti}`
-        // GETDEL is ideal; fall back to GET + DEL for older Redis.
-        const result = await (client as any).getdel?.(key)
-        if (typeof result === 'string') return result === '1'
+        // GETDEL is atomic; only fall back to GET + DEL when GETDEL is unsupported.
+        if (typeof (client as any).getdel === 'function') {
+          try {
+            const result = await (client as any).getdel(key)
+            return result === '1'
+          } catch (getdelError) {
+            const msg = getdelError instanceof Error ? getdelError.message : String(getdelError)
+            if (!/unknown command|not supported|ERR unknown/i.test(msg)) {
+              throw getdelError
+            }
+          }
+        }
         const existing = await client.get(key)
         if (existing !== '1') return false
         const deleted = await client.del(key)
@@ -94,7 +110,7 @@ export async function createNotificationStreamTicket(input: {
       security_version: input.securityVersion,
     } satisfies StreamTicketPayload,
     config.jwtSecret,
-    { expiresIn: STREAM_TICKET_TTL_SECONDS },
+    { algorithm: 'HS256', expiresIn: STREAM_TICKET_TTL_SECONDS },
   )
 }
 
@@ -103,7 +119,7 @@ export function verifyNotificationStreamTicket(
   expectedType: UserType,
 ): StreamTicketPayload | null {
   try {
-    const payload = jwt.verify(ticket, config.jwtSecret) as StreamTicketPayload
+    const payload = jwt.verify(ticket, config.jwtSecret, { algorithms: ['HS256'] }) as StreamTicketPayload
     if (
       payload.purpose !== STREAM_TICKET_PURPOSE ||
       payload.user_type !== expectedType ||

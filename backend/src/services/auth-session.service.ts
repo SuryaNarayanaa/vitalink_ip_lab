@@ -8,6 +8,12 @@ import { hasActiveHospitalAccess } from './hospital-access.service'
 import { getSessionTimeoutMinutes, MAX_SESSION_TIMEOUT_MINUTES } from './config.service'
 import { config } from '@alias/config'
 import logger from '@alias/utils/logger'
+import { closeUserStreams } from './realtime-notification.service'
+import {
+  deactivateAllDeviceTokensForUser,
+  deactivateAllDeviceTokensForUsers,
+  deactivateDeviceTokensForSession,
+} from './device-token.service'
 
 const REFRESH_TOKEN_BYTES = 48
 export const SESSION_ACCESS_TOKEN_LIFETIME_SECONDS = MAX_SESSION_TIMEOUT_MINUTES * 60
@@ -15,8 +21,25 @@ export const SESSION_ACCESS_TOKEN_LIFETIME_SECONDS = MAX_SESSION_TIMEOUT_MINUTES
 const hashRefreshToken = (refreshToken: string) =>
   crypto.createHash('sha256').update(refreshToken).digest('hex')
 
+const bestEffortCleanupSessionSideEffects = async (userId: string, sessionId?: string) => {
+  closeUserStreams(userId, sessionId)
+  try {
+    if (sessionId) {
+      await deactivateDeviceTokensForSession(userId, sessionId)
+    } else {
+      await deactivateAllDeviceTokensForUser(userId)
+    }
+  } catch (error) {
+    logger.warn('auth_session.device_token_cleanup_failed', {
+      userId,
+      sessionId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
 async function revokeSessionForRefreshTokenReuse(refreshTokenHash: string) {
-  return AuthSession.findOneAndUpdate(
+  const session = await AuthSession.findOneAndUpdate(
     {
       refresh_token_history_hashes: refreshTokenHash,
       revoked_at: { $exists: false },
@@ -30,6 +53,10 @@ async function revokeSessionForRefreshTokenReuse(refreshTokenHash: string) {
     },
     { new: true },
   )
+  if (session) {
+    await bestEffortCleanupSessionSideEffects(String(session.user_id), String(session._id))
+  }
+  return session
 }
 
 export const getSessionExpiry = (timeoutMinutes: number) =>
@@ -284,6 +311,7 @@ export const revokeAuthSessionByRefreshToken = async (
   session.revoked_at = new Date()
   session.revoked_reason = reason
   await session.save()
+  await bestEffortCleanupSessionSideEffects(String(session.user_id), String(session._id))
   return session
 }
 
@@ -295,7 +323,7 @@ export const revokeAuthSessionById = async (
     return null
   }
 
-  return AuthSession.findOneAndUpdate(
+  const session = await AuthSession.findOneAndUpdate(
     {
       _id: sessionId,
       revoked_at: { $exists: false },
@@ -308,6 +336,10 @@ export const revokeAuthSessionById = async (
     },
     { new: true }
   )
+  if (session) {
+    await bestEffortCleanupSessionSideEffects(String(session.user_id), String(session._id))
+  }
+  return session
 }
 
 export const listOwnAuthSessions = async (userId: string) => {
@@ -321,7 +353,7 @@ export const listOwnAuthSessions = async (userId: string) => {
 
 export const revokeOwnAuthSession = async (userId: string, sessionId: string) => {
   if (!mongoose.Types.ObjectId.isValid(sessionId)) return null
-  return AuthSession.findOneAndUpdate({
+  const session = await AuthSession.findOneAndUpdate({
     _id: sessionId,
     user_id: userId,
     revoked_at: { $exists: false },
@@ -330,6 +362,10 @@ export const revokeOwnAuthSession = async (userId: string, sessionId: string) =>
     revoked_at: new Date(),
     revoked_reason: AuthSessionRevocationReason.USER_REVOKED,
   } }, { new: true })
+  if (session) {
+    await bestEffortCleanupSessionSideEffects(userId, sessionId)
+  }
+  return session
 }
 
 export const revokeActiveAuthSessionsForUser = async (
@@ -340,7 +376,7 @@ export const revokeActiveAuthSessionsForUser = async (
     return { modifiedCount: 0 }
   }
 
-  return AuthSession.updateMany(
+  const result = await AuthSession.updateMany(
     {
       user_id: userId,
       revoked_at: { $exists: false },
@@ -353,6 +389,8 @@ export const revokeActiveAuthSessionsForUser = async (
       },
     }
   )
+  await bestEffortCleanupSessionSideEffects(userId)
+  return result
 }
 
 /**
@@ -384,7 +422,7 @@ export const revokeActiveAuthSessionsForUsers = async (
   const validUserIds = userIds.filter(id => mongoose.Types.ObjectId.isValid(String(id)))
   if (!validUserIds.length) return { modifiedCount: 0 }
 
-  return AuthSession.updateMany(
+  const result = await AuthSession.updateMany(
     {
       user_id: { $in: validUserIds },
       revoked_at: { $exists: false },
@@ -397,4 +435,16 @@ export const revokeActiveAuthSessionsForUsers = async (
       },
     }
   )
+  for (const userId of validUserIds) {
+    closeUserStreams(String(userId))
+  }
+  try {
+    await deactivateAllDeviceTokensForUsers(validUserIds)
+  } catch (error) {
+    logger.warn('auth_session.bulk_device_token_cleanup_failed', {
+      userCount: validUserIds.length,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+  return result
 }

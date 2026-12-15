@@ -3,7 +3,7 @@ import { NotificationType, NotificationPriority } from '@alias/models/notificati
 import { UserType } from '@alias/validators'
 import { ApiError } from '@alias/utils'
 import { StatusCodes } from 'http-status-codes'
-import { publishGeneralNotificationToUser } from '@alias/services/realtime-notification.service'
+import { hasOpenNotificationStream, publishGeneralNotificationToUser } from '@alias/services/realtime-notification.service'
 import { isFeatureEnabled } from '@alias/services/config.service'
 import { enqueueNotificationPush } from '@alias/services/notification-delivery.service'
 import logger from '@alias/utils/logger'
@@ -124,16 +124,22 @@ export async function broadcastNotification(
     throw new ApiError(StatusCodes.SERVICE_UNAVAILABLE, 'Notifications are currently disabled.')
   }
 
+  const BROADCAST_ENQUEUE_CHUNK_SIZE = 25
   const created = await Notification.insertMany(notifications)
-  const pushResults = await Promise.all(created.map(notification =>
-    enqueueNotificationPush({
-      notificationId: String(notification._id),
-      userId: String(notification.user_id),
-      title: notification.title,
-      body: notification.message,
-      data: { notification_type: String(notification.type) },
-    })
-  ))
+  const pushResults: boolean[] = []
+  for (let i = 0; i < created.length; i += BROADCAST_ENQUEUE_CHUNK_SIZE) {
+    const chunk = created.slice(i, i + BROADCAST_ENQUEUE_CHUNK_SIZE)
+    const chunkResults = await Promise.all(chunk.map(notification =>
+      enqueueNotificationPush({
+        notificationId: String(notification._id),
+        userId: String(notification.user_id),
+        title: notification.title,
+        body: notification.message,
+        data: { notification_type: String(notification.type) },
+      })
+    ))
+    pushResults.push(...chunkResults)
+  }
   const pushOutboxPersisted = pushResults.filter(Boolean).length
   if (pushOutboxPersisted !== created.length) {
     logger.error('notification.broadcast_outbox_incomplete', {
@@ -144,7 +150,9 @@ export async function broadcastNotification(
   }
 
   for (const notification of created) {
-    await publishGeneralNotificationToUser(String(notification.user_id), 'notification', {
+    const recipientId = String(notification.user_id)
+    if (!hasOpenNotificationStream(recipientId)) continue
+    await publishGeneralNotificationToUser(recipientId, 'notification', {
       id: String(notification._id),
       title: notification.title,
       message: notification.message,
@@ -177,11 +185,14 @@ export async function getUserNotifications(
   const query: any = { user_id: userId, push_delivery_cancelled_at: { $exists: false } }
   if (typeof filters.is_read === 'boolean') query.is_read = filters.is_read
 
-  const notifications = await Notification.find(query)
-    .sort({ createdAt: -1 })
-    .skip((page - 1) * limit)
-    .limit(limit)
-  const total = await Notification.countDocuments(query)
+  const [notifications, total] = await Promise.all([
+    Notification.find(query)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Notification.countDocuments(query),
+  ])
 
   return {
     notifications,
@@ -197,11 +208,18 @@ export async function getUserNotifications(
 }
 
 export async function markNotificationRead(notificationId: string, userId: string) {
-  return Notification.findOneAndUpdate(
-    { _id: notificationId, user_id: userId, push_delivery_cancelled_at: { $exists: false } },
-    { is_read: true, read_at: new Date() },
+  const filter = {
+    _id: notificationId,
+    user_id: userId,
+    push_delivery_cancelled_at: { $exists: false },
+  }
+  const updated = await Notification.findOneAndUpdate(
+    { ...filter, is_read: false },
+    { $set: { is_read: true, read_at: new Date() } },
     { new: true },
   )
+  if (updated) return updated
+  return Notification.findOne(filter)
 }
 
 export async function markAllNotificationsRead(userId: string) {

@@ -64,6 +64,7 @@ interface Config {
   malwareScanUrl: string
   malwareScanAuthToken: string
   malwareScanTimeoutMs: number
+  maxStreamsPerIp: number
 }
 
 const nodeEnv = process.env.NODE_ENV || 'development'
@@ -331,5 +332,6 @@ export const config: Config = {
   malwareScanUrl: getMalwareScanUrl(),
   malwareScanAuthToken: getEnv('MALWARE_SCAN_AUTH_TOKEN'),
   malwareScanTimeoutMs: getIntEnv('MALWARE_SCAN_TIMEOUT_MS', 10_000),
+  maxStreamsPerIp: getIntEnv('MAX_STREAMS_PER_IP', 50),
 }
 

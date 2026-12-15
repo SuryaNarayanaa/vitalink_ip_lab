@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import { StatusCodes } from 'http-status-codes'
 import DeviceToken from '@alias/models/DeviceToken.model'
 import { ApiError } from '@alias/utils'
@@ -18,6 +19,7 @@ function ownershipUpdate(input: {
   fcmToken: string
   platform: DevicePlatform
   appVersion?: string | null
+  sessionId?: string | null
 }) {
   return {
     $set: {
@@ -25,6 +27,7 @@ function ownershipUpdate(input: {
       fcm_token: input.fcmToken,
       platform: input.platform,
       app_version: input.appVersion ?? null,
+      session_id: input.sessionId ?? null,
       is_active: true,
       last_refreshed_at: new Date(),
     },
@@ -64,6 +67,7 @@ export async function registerDeviceToken(input: {
   fcmToken: string
   platform: DevicePlatform
   appVersion?: string | null
+  sessionId?: string | null
 }) {
   // Atomic claim: only same-user or inactive/unowned tokens may be written.
   // Active tokens owned by another user never match the filter; upsert then
@@ -103,7 +107,7 @@ export async function registerDeviceToken(input: {
 
   // One active physical device per user+platform: deactivate siblings after ownership is settled.
   await DeviceToken.updateMany(
-    { user_id: input.userId, platform: input.platform, fcm_token: { $ne: input.fcmToken } },
+    { user_id: input.userId, platform: input.platform, is_active: true, fcm_token: { $ne: input.fcmToken } },
     { $set: { is_active: false } },
   )
   return token
@@ -114,6 +118,30 @@ export async function deactivateDeviceToken(userId: string, fcmToken: string) {
     { user_id: userId, fcm_token: fcmToken },
     { $set: { is_active: false } },
     { new: true },
+  )
+}
+
+export async function deactivateDeviceTokensForSession(userId: string, sessionId?: string) {
+  if (!userId || !sessionId) return { modifiedCount: 0 }
+  return DeviceToken.updateMany(
+    { user_id: userId, session_id: sessionId, is_active: true },
+    { $set: { is_active: false } },
+  )
+}
+
+export async function deactivateAllDeviceTokensForUser(userId: string) {
+  if (!userId) return { modifiedCount: 0 }
+  return DeviceToken.updateMany(
+    { user_id: userId, is_active: true },
+    { $set: { is_active: false } },
+  )
+}
+
+export async function deactivateAllDeviceTokensForUsers(userIds: Array<string | mongoose.Types.ObjectId>) {
+  if (!userIds.length) return { modifiedCount: 0 }
+  return DeviceToken.updateMany(
+    { user_id: { $in: userIds }, is_active: true },
+    { $set: { is_active: false } },
   )
 }
 

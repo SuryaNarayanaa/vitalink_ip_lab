@@ -1,5 +1,6 @@
 import crypto from 'crypto'
-import type { Response } from 'express'
+import type { Request, Response } from 'express'
+import { config } from '@alias/config'
 import User from '@alias/models/user.model'
 import { hasActiveClinicalHospitalAccess, hasActiveHospitalAccess } from '@alias/services/hospital-access.service'
 import { isFeatureEnabled } from '@alias/services/config.service'
@@ -17,18 +18,25 @@ type StreamEnvelope = {
   data: unknown
   /** Publishing process id — subscribers ignore their own publishes to avoid double-delivery. */
   origin?: string
+  /** Control message for cross-replica stream lifecycle coordination. */
+  control?: 'close_streams'
+  sessionId?: string
 }
 
 type StreamMeta = {
   res: Response
   ip: string
+  sessionId?: string
+  securityVersion?: number
+  expiresAt?: Date
+  cleanup: () => void
 }
 
 const userStreams = new Map<string, Set<StreamMeta>>()
 const ipConnectionCounts = new Map<string, number>()
 
 export const MAX_STREAMS_PER_USER = 3
-export const MAX_STREAMS_PER_IP = 10
+export const MAX_STREAMS_PER_IP = config.maxStreamsPerIp
 
 const CHANNEL_PREFIX = 'vitalink:notifications:'
 /** Stable for the process lifetime so Redis echoes of local publishes are dropped. */
@@ -92,20 +100,71 @@ const removeClient = (userId: string, meta: StreamMeta) => {
   else ipConnectionCounts.set(meta.ip, current - 1)
 }
 
+const closeLocalUserStreams = (userId: string, sessionId?: string) => {
+  const streams = userStreams.get(userId)
+  if (!streams || streams.size === 0) return
+
+  for (const meta of [...streams]) {
+    if (sessionId && meta.sessionId !== sessionId) continue
+    meta.cleanup()
+    if (!meta.res.writableEnded && !meta.res.destroyed) {
+      meta.res.end()
+    }
+  }
+}
+
+/**
+ * Close active SSE streams for a user (optionally scoped to a single sessionId).
+ * Broadcasts a control message over Redis pub/sub when configured so streams on
+ * sibling replicas are evicted as well.
+ */
+export function closeUserStreams(userId: string, sessionId?: string) {
+  closeLocalUserStreams(userId, sessionId)
+
+  if (!isRedisConfigured()) return
+  void (async () => {
+    const client = getRedisClient()
+    if (!client || !(await ensureRedisConnected(client))) return
+    try {
+      await client.publish(
+        `${CHANNEL_PREFIX}${userId}`,
+        JSON.stringify({
+          event: '__control__',
+          data: null,
+          control: 'close_streams',
+          sessionId,
+          origin: INSTANCE_ID,
+        } satisfies StreamEnvelope),
+      )
+    } catch (error) {
+      logger.warn('realtime.close_streams_publish_failed', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  })()
+}
+
+/** Returns true if a local SSE stream is open or Redis fan-out may reach another replica. */
+export function hasOpenNotificationStream(userId: string): boolean {
+  if (isRedisConfigured()) return true
+  const streams = userStreams.get(userId)
+  return Boolean(streams && streams.size > 0)
+}
+
 const deliverLocally = (userId: string, event: string, data: unknown) => {
   const streams = userStreams.get(userId)
   if (!streams || streams.size === 0) return
 
-  for (const meta of streams) {
+  for (const meta of [...streams]) {
     if (meta.res.writableEnded || meta.res.destroyed) {
-      removeClient(userId, meta)
+      meta.cleanup()
       continue
     }
 
     void writeSseEvent(meta.res, { event, data }).then((ok) => {
-      if (!ok) removeClient(userId, meta)
+      if (!ok) meta.cleanup()
     }).catch(() => {
-      removeClient(userId, meta)
+      meta.cleanup()
     })
   }
 }
@@ -131,10 +190,14 @@ async function ensurePubSub(): Promise<void> {
       if (!userId) return
       try {
         const parsed = JSON.parse(message) as StreamEnvelope
-        if (!parsed?.event) return
-        // Local clients were already written by publishNotificationToUser.
+        // Local clients were already handled by publishNotificationToUser / closeUserStreams.
         // Only apply messages that originated on other replicas.
         if (parsed.origin && parsed.origin === INSTANCE_ID) return
+        if (parsed.control === 'close_streams') {
+          closeLocalUserStreams(userId, parsed.sessionId)
+          return
+        }
+        if (!parsed?.event) return
         deliverLocally(userId, parsed.event, parsed.data)
       } catch {
         // Ignore malformed broker payloads
@@ -188,6 +251,14 @@ export function __isPubSubInitializedForTests() {
   return pubSubInitialized
 }
 
+export type RegisterStreamOptions = {
+  ip?: string
+  req?: Request
+  sessionId?: string
+  securityVersion?: number
+  expiresAt?: Date
+}
+
 export type RegisterStreamResult =
   | { ok: true; cleanup: () => void }
   | { ok: false; reason: 'user_limit' | 'ip_limit' }
@@ -195,18 +266,33 @@ export type RegisterStreamResult =
 export function registerUserNotificationStream(
   userId: string,
   res: Response,
-  options: { ip?: string } = {},
+  options: RegisterStreamOptions = {},
 ): RegisterStreamResult {
   const ip = options.ip || 'unknown'
+  const maxStreamsPerIp = config.maxStreamsPerIp ?? MAX_STREAMS_PER_IP
 
   const existingForUser = userStreams.get(userId)
   if (existingForUser && existingForUser.size >= MAX_STREAMS_PER_USER) {
     return { ok: false, reason: 'user_limit' }
   }
   const ipCount = ipConnectionCounts.get(ip) ?? 0
-  if (ipCount >= MAX_STREAMS_PER_IP) {
+  if (ipCount >= maxStreamsPerIp) {
     return { ok: false, reason: 'ip_limit' }
   }
+
+  const req = options.req ?? (res as Response & { req?: Request }).req
+  req?.setTimeout?.(0)
+  res.setTimeout?.(0)
+
+  const streamAuthMeta = (req as (Request & {
+    __streamAuthMeta?: { sessionId?: string; securityVersion?: number; expiresAt?: Date }
+  }) | undefined)?.__streamAuthMeta
+  const sessionId = options.sessionId ?? streamAuthMeta?.sessionId ?? req?.user?.session_id
+  const securityVersion =
+    options.securityVersion ??
+    streamAuthMeta?.securityVersion ??
+    (req?.authUser ? Number(req.authUser.security_version || 0) : undefined)
+  const expiresAt = options.expiresAt ?? streamAuthMeta?.expiresAt
 
   res.setHeader('Content-Type', 'text/event-stream')
   res.setHeader('Cache-Control', 'no-cache, no-transform')
@@ -214,42 +300,75 @@ export function registerUserNotificationStream(
   res.setHeader('X-Accel-Buffering', 'no')
   res.flushHeaders()
 
-  const meta: StreamMeta = { res, ip }
+  let cleanedUp = false
+  let heartbeat: ReturnType<typeof setInterval> | undefined
+
+  const meta: StreamMeta = {
+    res,
+    ip,
+    sessionId,
+    securityVersion,
+    expiresAt,
+    cleanup: () => {
+      if (cleanedUp) return
+      cleanedUp = true
+      if (heartbeat) clearInterval(heartbeat)
+      res.off?.('close', meta.cleanup)
+      res.off?.('error', meta.cleanup)
+      removeClient(userId, meta)
+    },
+  }
+  const cleanup = meta.cleanup
+
   const streams = existingForUser ?? new Set<StreamMeta>()
   streams.add(meta)
   userStreams.set(userId, streams)
   ipConnectionCounts.set(ip, ipCount + 1)
 
-  void ensureRealtimePubSub()
-
-  void writeSseEvent(res, {
-    event: 'connected',
-    data: { connected: true, timestamp: new Date().toISOString() },
-  }).then((ok) => {
-    if (!ok) removeClient(userId, meta)
-  })
-
-  const heartbeat = setInterval(() => {
+  heartbeat = setInterval(() => {
     if (res.writableEnded || res.destroyed) {
-      clearInterval(heartbeat)
-      removeClient(userId, meta)
+      cleanup()
+      return
+    }
+    if (meta.expiresAt && meta.expiresAt.getTime() <= Date.now()) {
+      cleanup()
+      if (!res.writableEnded && !res.destroyed) {
+        res.end()
+      }
       return
     }
     void writeSseComment(res, 'ping').then((ok) => {
-      if (!ok) {
-        clearInterval(heartbeat)
-        removeClient(userId, meta)
-      }
+      if (!ok) cleanup()
+    }).catch(() => {
+      cleanup()
     })
   }, 25000)
-
-  const cleanup = () => {
-    clearInterval(heartbeat)
-    removeClient(userId, meta)
-  }
+  heartbeat.unref?.()
 
   res.on('close', cleanup)
   res.on('error', cleanup)
+
+  const sendConnected = async () => {
+    try {
+      if (cleanedUp || res.writableEnded || res.destroyed) {
+        cleanup()
+        return
+      }
+      const ok = await writeSseEvent(res, {
+        event: 'connected',
+        data: { connected: true, timestamp: new Date().toISOString() },
+      })
+      if (!ok) cleanup()
+    } catch {
+      cleanup()
+    }
+  }
+
+  if (isRedisConfigured() && !pubSubInitialized) {
+    void ensureRealtimePubSub().then(() => sendConnected(), () => cleanup())
+  } else {
+    void sendConnected()
+  }
 
   return { ok: true, cleanup }
 }

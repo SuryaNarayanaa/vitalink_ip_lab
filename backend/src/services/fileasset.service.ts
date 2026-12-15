@@ -165,6 +165,8 @@ type ResolveAssetInput = {
   patientProfileId?: unknown
   purpose: FileAssetPurpose
   legacyEligible?: boolean
+  /** When true, missing/retired FileAssets degrade to null with a warning log instead of 404. Cross-tenant mismatches still fail closed with 403. */
+  allowMissing?: boolean
 }
 
 export async function resolveAssetDownloadUrl(input: ResolveAssetInput) {
@@ -173,7 +175,13 @@ export async function resolveAssetDownloadUrl(input: ResolveAssetInput) {
   }
   if (!input.fileAssetId) {
     if (!input.legacyObjectKey) return null
-    if (!input.legacyEligible) throw new ApiError(StatusCodes.NOT_FOUND, 'File asset metadata is required')
+    if (!input.legacyEligible) {
+      if (input.allowMissing) {
+        logger.warn('file_asset.legacy_metadata_missing_degraded', { purpose: input.purpose })
+        return null
+      }
+      throw new ApiError(StatusCodes.NOT_FOUND, 'File asset metadata is required')
+    }
     // Cutoff-gated migration fallback: the key came from an authorized owning record created before rollout.
     return getDownloadUrl(input.legacyObjectKey)
   }
@@ -189,18 +197,27 @@ export async function resolveAssetDownloadUrl(input: ResolveAssetInput) {
   if (input.patientProfileId) query.patient_profile_id = input.patientProfileId
 
   const asset = await FileAsset.findOne(query).lean()
-  if (!asset) throw new ApiError(StatusCodes.NOT_FOUND, 'File asset not found')
+  if (!asset) {
+    if (input.allowMissing) {
+      logger.warn('file_asset.missing_degraded', {
+        fileAssetId: String(input.fileAssetId),
+        purpose: input.purpose,
+      })
+      return null
+    }
+    throw new ApiError(StatusCodes.NOT_FOUND, 'File asset not found')
+  }
   return getDownloadUrl(asset.object_key, checkedBucket(asset))
 }
 
 /**
  * Resolve many download URLs with a single FileAsset query + parallel signing.
  * Items without fileAssetId use the same legacy key rules as resolveAssetDownloadUrl.
- * Missing assets throw NOT_FOUND (same fail-closed behavior as the single path).
+ * Missing assets throw NOT_FOUND unless allowMissing is enabled (cross-tenant mismatches always fail closed with 403).
  */
 export async function resolveAssetDownloadUrls(
   items: ResolveAssetInput[],
-  options?: { concurrency?: number },
+  options?: { concurrency?: number; allowMissing?: boolean },
 ): Promise<(string | null)[]> {
   if (items.length === 0) return []
 
@@ -245,12 +262,18 @@ export async function resolveAssetDownloadUrls(
       const index = nextIndex++
       if (index >= items.length) return
       const input = items[index]
+      const allowMissing = input.allowMissing ?? options?.allowMissing ?? false
       if (!input.fileAssetId) {
         if (!input.legacyObjectKey) {
           results[index] = null
           continue
         }
         if (!input.legacyEligible) {
+          if (allowMissing) {
+            logger.warn('file_asset.legacy_metadata_missing_degraded', { purpose: input.purpose })
+            results[index] = null
+            continue
+          }
           throw new ApiError(StatusCodes.NOT_FOUND, 'File asset metadata is required')
         }
         results[index] = await getDownloadUrl(input.legacyObjectKey)
@@ -265,6 +288,14 @@ export async function resolveAssetDownloadUrls(
         asset.purpose !== input.purpose ||
         (input.patientProfileId && String(asset.patient_profile_id || '') !== String(input.patientProfileId))
       ) {
+        if (allowMissing) {
+          logger.warn('file_asset.missing_degraded', {
+            fileAssetId: String(input.fileAssetId),
+            purpose: input.purpose,
+          })
+          results[index] = null
+          continue
+        }
         throw new ApiError(StatusCodes.NOT_FOUND, 'File asset not found')
       }
       results[index] = await getDownloadUrl(asset.object_key, checkedBucket(asset))

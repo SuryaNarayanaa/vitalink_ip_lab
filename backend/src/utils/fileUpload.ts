@@ -103,16 +103,61 @@ export async function getUploadUrl(folder: string, file: Express.Multer.File) {
   }
 }
 
-export async function getDownloadUrl(key: string, bucket = config.bucketName) {
+const DOWNLOAD_URL_TTL_SECONDS = 900
+
+const EXTENSION_CONTENT_TYPES: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+}
+
+function inferSafeContentType(key: string): string | undefined {
+  const lower = key.toLowerCase()
+  const dot = lower.lastIndexOf('.')
+  if (dot < 0) return undefined
+  return EXTENSION_CONTENT_TYPES[lower.slice(dot)]
+}
+
+function sanitizeDownloadFilename(filename: string): string {
+  return filename
+    .replace(/[\r\n\0"\\\/]+/g, '_')
+    .replace(/[^\x20-\x7E]/g, '_')
+    .trim()
+    .slice(0, 120)
+}
+
+export async function getDownloadUrl(
+  key: string,
+  bucket = config.bucketName,
+  options?: { contentType?: string; filename?: string; disposition?: 'inline' | 'attachment' },
+) {
   if (!bucket) throw new Error('S3_BUCKET_NAME is not configured')
+  const safeContentType = options?.contentType || inferSafeContentType(key)
+  const dispositionType = options?.disposition ?? 'inline'
+  const safeFilename = options?.filename ? sanitizeDownloadFilename(options.filename) : ''
+  const responseDisposition = safeFilename
+    ? `${dispositionType}; filename="${safeFilename}"`
+    : dispositionType
+
   if (bucket === config.gcsBucket) {
     const [url] = await gcsFile(key).getSignedUrl({
-      version: 'v4', action: 'read', expires: Date.now() + 3600000,
+      version: 'v4',
+      action: 'read',
+      expires: Date.now() + DOWNLOAD_URL_TTL_SECONDS * 1000,
+      responseDisposition,
+      ...(safeContentType ? { responseType: safeContentType } : {}),
     })
     return url
   }
-  const command = new GetObjectCommand({ Bucket: bucket, Key: key })
-  return getSignedUrl(client, command, { expiresIn: 3600 })
+  const command = new GetObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    ResponseContentDisposition: responseDisposition,
+    ...(safeContentType ? { ResponseContentType: safeContentType } : {}),
+  })
+  return getSignedUrl(client, command, { expiresIn: DOWNLOAD_URL_TTL_SECONDS })
 }
 
 export function isLegacyFileReferenceEligible(referenceCreatedAt: Date | string | undefined | null) {

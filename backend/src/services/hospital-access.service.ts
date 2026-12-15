@@ -9,8 +9,8 @@ export async function hasActiveHospitalAccess(user: {
   user_type?: UserType | string
 }): Promise<boolean> {
   // A deleted/missing profile must fail closed. Tenantless clinical profiles
-  // remain login-compatible for legacy migrations, while every tenant-scoped
-  // clinical controller independently requires a hospital before data access.
+  // are rejected; only global APP_ADMIN and AUDITOR admin profiles may operate
+  // without a hospital_id.
   if (!user.profile_id) return false
 
   const profile = user.user_type === UserType.DOCTOR

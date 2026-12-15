@@ -57,6 +57,11 @@ import {
 import logger from '@alias/utils/logger'
 import crypto from 'crypto'
 import { snapshotUserAuditScope } from '@alias/services/audit-scope.service'
+import { closeUserStreams } from '@alias/services/realtime-notification.service'
+import {
+  deactivateAllDeviceTokensForUser,
+  deactivateDeviceTokensForSession,
+} from '@alias/services/device-token.service'
 
 const getRequestIp = (req: Request) => req.ip || req.socket?.remoteAddress
 
@@ -311,6 +316,15 @@ const ensurePendingLoginChallengeForRegisteredPhone = async (challengeId: string
 
   if (!user || !OTP_ELIGIBLE_USER_TYPES.has(user.user_type as UserType)) {
     throw new ApiError(StatusCodes.NOT_FOUND, 'OTP challenge not found')
+  }
+
+  const lockedUntil = user.locked_until ? new Date(user.locked_until) : null
+  if (lockedUntil && lockedUntil.getTime() > Date.now()) {
+    throw new ApiError(StatusCodes.LOCKED, 'Account is temporarily locked due to repeated failed attempts')
+  }
+
+  if (!await hasActiveHospitalAccess(user)) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Hospital is suspended or inactive. Please contact support.')
   }
 
   const { phoneNumber, storedPhoneNumber, isVerified } = await getRegisteredPhoneState(user)
@@ -639,9 +653,14 @@ export const verifyLoginOtpController = asyncHandler(
     }
 
     if (!result.verified) {
-      // Only count genuine wrong codes against the account budget. LOCKED is a
-      // terminal challenge state (already budget-exhausted) and must not double-count.
-      if (result.result === OtpVerificationResult.INVALID) {
+      // Count genuine wrong codes against the account budget, including the final
+      // wrong attempt that transitions PENDING -> LOCKED. Pre-existing LOCKED
+      // challenges have attemptConsumed !== true and are not double-counted.
+      const attemptConsumed = 'attemptConsumed' in result && result.attemptConsumed === true
+      if (
+        result.result === OtpVerificationResult.INVALID ||
+        (result.result === OtpVerificationResult.LOCKED && attemptConsumed)
+      ) {
         await recordFailedLoginAttempt(user._id)
       }
       const statusByResult: Partial<Record<OtpVerificationResult, StatusCodes>> = {
@@ -657,20 +676,37 @@ export const verifyLoginOtpController = asyncHandler(
       throw new ApiError(statusByResult[result.result] || StatusCodes.BAD_REQUEST, 'OTP verification failed')
     }
 
+    // Revalidate account/hospital eligibility before committing phone verification
+    // and clearing lockout counters.
+    const freshUser = await User.findOne({
+      _id: user._id,
+      user_type: user.user_type,
+      is_active: true,
+      security_version: Number(user.security_version || 0),
+    })
+    const freshLockedUntil = freshUser?.locked_until ? new Date(freshUser.locked_until) : null
+    if (
+      !freshUser ||
+      (freshLockedUntil && freshLockedUntil.getTime() > Date.now()) ||
+      !await hasActiveHospitalAccess(freshUser)
+    ) {
+      throw new ApiError(StatusCodes.FORBIDDEN, 'Account or hospital is not eligible to complete login')
+    }
+
     const verifiedAt = (result.update as { verified_at?: Date }).verified_at || new Date()
-    const phoneVerified = await markRegisteredPhoneVerified(user, storedPhoneNumber, verifiedAt)
+    const phoneVerified = await markRegisteredPhoneVerified(freshUser, storedPhoneNumber, verifiedAt)
     if (!phoneVerified) {
       throw new ApiError(StatusCodes.CONFLICT, 'Registered phone number changed during OTP verification')
     }
 
-    user.last_login_at = new Date()
-    user.failed_login_attempts = 0
-    user.locked_until = undefined
-    await user.save()
+    freshUser.last_login_at = new Date()
+    freshUser.failed_login_attempts = 0
+    freshUser.locked_until = undefined
+    await freshUser.save()
 
     const sessionPayload = await getAuditedSessionPayload(
       req,
-      user,
+      freshUser,
       'User logged in successfully after phone OTP verification',
     )
     res.status(StatusCodes.OK).json(new ApiResponse(
@@ -796,6 +832,18 @@ export const logoutController = asyncHandler(async (req: Request, res: Response)
     }
     throw error
   }
+  if (req.user?.user_id) {
+    closeUserStreams(req.user.user_id, req.user.session_id)
+    try {
+      await deactivateDeviceTokensForSession(req.user.user_id, req.user.session_id)
+    } catch (error) {
+      logger.warn('logout device token cleanup failed', {
+        event: 'auth.logout_device_token_cleanup_failed',
+        user_id: String(req.user.user_id),
+        error: error instanceof Error ? error.message : 'unknown_error',
+      })
+    }
+  }
   if (user) {
     try {
       await createAuthAuditLog(req, user, AuditAction.LOGOUT, true, 'User logged out successfully')
@@ -840,6 +888,16 @@ export const changePasswordController = asyncHandler(
       throw new ApiError(StatusCodes.FORBIDDEN, 'Account is inactive. Please contact support.')
     }
 
+    const lockedUntil = user.locked_until ? new Date(user.locked_until) : null
+    if (lockedUntil && lockedUntil.getTime() > Date.now()) {
+      try {
+        await createAuthAuditLog(req, user, AuditAction.PASSWORD_CHANGE, false, 'Password change blocked because account is temporarily locked', 'account_locked')
+      } catch {
+        logger.error('password change lock audit persistence failed', { user_id: String(user._id) })
+      }
+      throw new ApiError(StatusCodes.LOCKED, 'Account is temporarily locked due to repeated failed attempts')
+    }
+
     const { current_password, new_password } = req.body
 
     const isCurrentPasswordValid = await comparePasswords({
@@ -849,6 +907,7 @@ export const changePasswordController = asyncHandler(
     })
 
     if (!isCurrentPasswordValid) {
+      await recordFailedLoginAttempt(user._id)
       try {
         await createAuthAuditLog(req, user, AuditAction.PASSWORD_CHANGE, false, 'Password change rejected', 'current_password_invalid')
       } catch {
@@ -871,6 +930,16 @@ export const changePasswordController = asyncHandler(
       user._id.toString(),
       AuthSessionRevocationReason.PASSWORD_CHANGED
     )
+    closeUserStreams(user._id.toString())
+    try {
+      await deactivateAllDeviceTokensForUser(user._id.toString())
+    } catch (error) {
+      logger.warn('password change device token cleanup failed', {
+        event: 'auth.password_change_device_token_cleanup_failed',
+        user_id: String(user._id),
+        error: error instanceof Error ? error.message : 'unknown_error',
+      })
+    }
     let auditRecorded = true
     try {
       await createAuthAuditLog(req, user, AuditAction.PASSWORD_CHANGE, true, 'Password changed successfully', undefined, {
@@ -1223,6 +1292,7 @@ export const listSessionsController = asyncHandler(async (req: Request, res: Res
 export const revokeSessionController = asyncHandler(async (req: Request, res: Response) => {
   const session = await revokeOwnAuthSession(req.user!.user_id, req.params.id)
   if (!session) throw new ApiError(StatusCodes.NOT_FOUND, 'Active session not found')
+  closeUserStreams(req.user!.user_id, String(session._id))
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Session revoked', {
     revoked_session_id: String(session._id),
     current: String(session._id) === req.user!.session_id,

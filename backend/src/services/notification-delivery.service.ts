@@ -401,13 +401,32 @@ export async function createPushDeliveryOutbox(input: EnqueuePushInput, session?
   }
 }
 
+const RECONCILE_FAILURE_COOLDOWN_MS = 5 * 60_000
+const reconcileFailureCooldown = new Map<string, number>()
+
+/** Test-only: clear in-memory head-of-line reconcile failure cooldowns. */
+export function __resetReconcileCooldownForTests() {
+  reconcileFailureCooldown.clear()
+}
+
 /** Repair notifications committed before their corresponding durable outbox row. */
 export async function reconcileMissingPushOutboxes(limit = 50): Promise<number> {
   if (!await isFeatureEnabled('notifications_enabled')) return 0
+  const now = Date.now()
+  const excludedIds: string[] = []
+  for (const [id, retryAt] of reconcileFailureCooldown.entries()) {
+    if (retryAt <= now) {
+      reconcileFailureCooldown.delete(id)
+    } else {
+      excludedIds.push(id)
+    }
+  }
+
   const notifications = await Notification.find({
     push_delivery_required: true,
     push_delivery_enqueued_at: { $exists: false },
     push_delivery_cancelled_at: { $exists: false },
+    ...(excludedIds.length ? { _id: { $nin: excludedIds } } : {}),
   })
     .sort({ createdAt: 1 })
     .limit(limit)
@@ -416,15 +435,21 @@ export async function reconcileMissingPushOutboxes(limit = 50): Promise<number> 
 
   let repaired = 0
   for (const notification of notifications) {
+    const notificationId = String(notification._id)
     const persisted = await enqueueNotificationPush({
-      notificationId: String(notification._id),
+      notificationId,
       userId: String(notification.user_id),
       title: notification.title,
       body: notification.message,
       data: { notification_type: String(notification.type) },
       deliveryValidUntil: notification.delivery_valid_until,
     })
-    if (persisted) repaired += 1
+    if (persisted) {
+      reconcileFailureCooldown.delete(notificationId)
+      repaired += 1
+    } else {
+      reconcileFailureCooldown.set(notificationId, Date.now() + RECONCILE_FAILURE_COOLDOWN_MS)
+    }
   }
   return repaired
 }

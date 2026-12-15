@@ -30,7 +30,18 @@ export async function resolveStreamUserOrThrow(
 ) {
   const headerToken = extractTokenFromHeader(req.headers.authorization)
   if (headerToken) {
-    const { user } = await validateAuthToken(headerToken, expectedType)
+    const { payload, user } = await validateAuthToken(headerToken, expectedType)
+    if (!await hasHospitalAccess(user)) {
+      throw new ApiError(StatusCodes.FORBIDDEN, 'Hospital is suspended or inactive. Please contact support.')
+    }
+    const payloadExp = (payload as unknown as { exp?: number }).exp
+    ;(req as Request & {
+      __streamAuthMeta?: { sessionId?: string; securityVersion?: number; expiresAt?: Date }
+    }).__streamAuthMeta = {
+      sessionId: payload.session_id,
+      securityVersion: Number(user.security_version || 0),
+      expiresAt: typeof payloadExp === 'number' ? new Date(payloadExp * 1000) : undefined,
+    }
     return user
   }
 
@@ -72,6 +83,13 @@ export async function resolveStreamUserOrThrow(
   const passwordState = getPasswordPolicyState(user)
   if (passwordState.must_change_password) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Password change is required before continuing.')
+  }
+  ;(req as Request & {
+    __streamAuthMeta?: { sessionId?: string; securityVersion?: number; expiresAt?: Date }
+  }).__streamAuthMeta = {
+    sessionId: payload.session_id,
+    securityVersion: Number(user.security_version || 0),
+    expiresAt: session.access_expires_at ?? session.expires_at,
   }
   return user
 }

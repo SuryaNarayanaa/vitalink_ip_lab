@@ -662,6 +662,7 @@ export async function verifyOtpChallenge(
   return {
     verified: false,
     result: isLocked ? OtpVerificationResult.LOCKED : OtpVerificationResult.INVALID,
+    attemptConsumed: true,
     update: {
       attempt_count: reservedChallenge.attempt_count,
       status: update.status,

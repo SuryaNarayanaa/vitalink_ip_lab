@@ -5,6 +5,7 @@ export interface IDeviceToken extends Document {
   fcm_token:         string
   platform:          'android' | 'ios' | 'web'
   app_version?:      string
+  session_id?:       string
   is_active:         boolean
   last_refreshed_at: Date
 }
@@ -28,6 +29,9 @@ const DeviceTokenSchema = new Schema<IDeviceToken>(
     app_version: {
       type: String,
     },
+    session_id: {
+      type: String,
+    },
     is_active: {
       type:    Boolean,
       default: true,
@@ -45,6 +49,7 @@ const DeviceTokenSchema = new Schema<IDeviceToken>(
 // A physical FCM token has exactly one current owner. Re-registration transfers this document.
 DeviceTokenSchema.index({ fcm_token: 1 }, { unique: true })
 DeviceTokenSchema.index({ user_id: 1, is_active: 1 })
+DeviceTokenSchema.index({ user_id: 1, session_id: 1, is_active: 1 })
 
 const DeviceToken = mongoose.model<IDeviceToken>('DeviceToken', DeviceTokenSchema)
 export default DeviceToken

@@ -165,6 +165,8 @@ if (config.apiDocsEnabled) {
 
 app.use(`/api/${config.apiVersion}/auth/login`, apiVersionHeaders(config.apiVersion), authLimiter);
 app.use('/api/auth/login', legacyApiHeaders, authLimiter);
+app.use(`/api/${config.apiVersion}/auth/change-password`, apiVersionHeaders(config.apiVersion), authLimiter);
+app.use('/api/auth/change-password', legacyApiHeaders, authLimiter);
 
 app.use(`/api/${config.apiVersion}`, apiLimiter, enforceSystemFeatureFlags, apiVersionHeaders(config.apiVersion), router);
 app.use("/api", apiLimiter, enforceSystemFeatureFlags, legacyApiHeaders, router);

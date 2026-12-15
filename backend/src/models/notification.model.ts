@@ -83,6 +83,8 @@ const NotificationSchema = new mongoose.Schema({
 
 // TTL index for auto-expiry
 NotificationSchema.index({ expires_at: 1 }, { expireAfterSeconds: 0 })
+NotificationSchema.index({ user_id: 1, createdAt: -1 })
+NotificationSchema.index({ user_id: 1, type: 1, createdAt: -1 })
 NotificationSchema.index({ user_id: 1, is_read: 1, createdAt: -1 })
 NotificationSchema.index({ reminder_key: 1 }, { unique: true, sparse: true })
 NotificationSchema.index({ push_delivery_required: 1, push_delivery_enqueued_at: 1, createdAt: 1 })

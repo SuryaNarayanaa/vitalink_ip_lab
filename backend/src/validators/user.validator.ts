@@ -104,6 +104,7 @@ export type ActivateAdminTotpInput = z.infer<typeof activateAdminTotpSchema>
 const strongPasswordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
+  .max(1024, 'Password is too long')
   .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
   .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
   .regex(/[0-9]/, 'Password must contain at least one digit')
@@ -112,9 +113,10 @@ const strongPasswordSchema = z
 export const changePasswordSchema = z.object({
   body: z
     .object({
-      current_password: z.string().min(1, 'Current password is required'),
+      current_password: z.string().min(1, 'Current password is required').max(1024, 'Password is too long'),
       new_password: strongPasswordSchema,
     })
+    .strict()
     .refine((data) => data.current_password !== data.new_password, {
       message: 'New password must be different from current password',
       path: ['new_password'],

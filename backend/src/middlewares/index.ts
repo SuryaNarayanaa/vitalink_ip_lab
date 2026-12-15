@@ -12,6 +12,11 @@ export const AllowDoctor = asyncHandler(async (req: Request, res: Response, next
     throw new ApiError(StatusCodes.FORBIDDEN,"Doctor access only")
   }
 
+  if (req.authUser && String(req.authUser._id) === String(user_id)) {
+    next()
+    return
+  }
+
   const user = await User.findById(user_id)
   if(!user){
     throw new ApiError(StatusCodes.NOT_FOUND, "User not found")
@@ -23,6 +28,11 @@ export const AllowPatient = asyncHandler(async (req: Request, res: Response, nex
   const { user_id, user_type } = req.user;
   if (user_type != UserType.PATIENT) {
     throw new ApiError(StatusCodes.FORBIDDEN,"Patient access only")
+  }
+
+  if (req.authUser && String(req.authUser._id) === String(user_id)) {
+    next()
+    return
   }
 
   const user = await User.findById(user_id)

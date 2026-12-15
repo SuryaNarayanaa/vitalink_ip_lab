@@ -150,23 +150,6 @@ export async function sendPushToUser(
 
   const fcmTokens = tokens.map((t) => t.fcm_token)
 
-  // These checks must remain after every awaited recipient/tenant lookup. This
-  // is the final provider disclosure boundary: an operator can pause delivery,
-  // or a clinical deadline can pass, while eligibility is being resolved.
-  if (!await isFeatureEnabled('notifications_enabled')) {
-    return {
-      success: true, skipped: true, skipReason: 'notifications_paused',
-      successCount: 0, failureCount: 0, providerMessageIds: [],
-      successfulDeviceTokenIds: [], permanentFailures: 0, hasTransientFailure: false,
-    }
-  }
-  if (deliveryValidUntil && deliveryValidUntil <= new Date()) {
-    return {
-      success: true, skipped: true, skipReason: 'expired_notification',
-      successCount: 0, failureCount: 0, providerMessageIds: [],
-      successfulDeviceTokenIds: [], permanentFailures: 0, hasTransientFailure: false,
-    }
-  }
   // Repeat pause/deadline after all eligibility reads. The lease-bound durable
   // handoff below must be the final awaited operation before the provider call.
   if (!await isFeatureEnabled('notifications_enabled')) {
