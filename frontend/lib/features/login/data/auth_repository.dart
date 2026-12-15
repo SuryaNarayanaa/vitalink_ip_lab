@@ -169,6 +169,12 @@ class AuthRepository {
     final refreshToken = await _secureStorage.readRefreshToken();
 
     try {
+      await _pushNotifications?.unregisterToken();
+    } catch (_) {
+      // Best-effort device deregistration must never block logout.
+    }
+
+    try {
       await _apiClient.post(AppStrings.logoutPath);
     } catch (_) {
       // Local session cleanup must still happen if the server session is

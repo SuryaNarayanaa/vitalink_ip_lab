@@ -6,9 +6,17 @@ import 'package:frontend/core/config/app_properties.dart';
 
 /// Calendar-month windows; plots individual results without averaging them.
 class InrHistoryTrend extends StatefulWidget {
-  const InrHistoryTrend({super.key, required this.history, this.today});
+  const InrHistoryTrend({
+    super.key,
+    required this.history,
+    this.today,
+    this.targetMin,
+    this.targetMax,
+  });
   final List<Map<String, dynamic>> history;
   final DateTime? today;
+  final double? targetMin;
+  final double? targetMax;
   @override
   State<InrHistoryTrend> createState() => _InrHistoryTrendState();
 }
@@ -116,6 +124,20 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
               final interval = math
                   .max(1, (span / (constraints.maxWidth < 500 ? 3 : 5)).ceil())
                   .toDouble();
+              final hasValidTarget =
+                  widget.targetMin != null &&
+                  widget.targetMax != null &&
+                  widget.targetMin!.isFinite &&
+                  widget.targetMax!.isFinite &&
+                  widget.targetMin! > 0 &&
+                  widget.targetMin! < widget.targetMax!;
+              final maxPointY = points.map((p) => p.value).reduce(math.max);
+              final maxTargetY = hasValidTarget ? widget.targetMax! : 0.0;
+              final maxY = math
+                  .max(5, (math.max(maxPointY, maxTargetY) + 1).ceil())
+                  .toDouble();
+              final yInterval = math.max(1, (maxY / 5).ceil()).toDouble();
+
               return SizedBox(
                 height: 240,
                 child: LineChart(
@@ -123,15 +145,44 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                     minX: 0,
                     maxX: span,
                     minY: 0,
-                    maxY: math
-                        .max(
-                          5,
-                          (points.map((p) => p.value).reduce(math.max) + 1)
-                              .ceil(),
-                        )
-                        .toDouble(),
+                    maxY: maxY,
                     gridData: FlGridData(show: true, drawVerticalLine: false),
                     borderData: FlBorderData(show: false),
+                    rangeAnnotations: hasValidTarget
+                        ? RangeAnnotations(
+                            horizontalRangeAnnotations: [
+                              HorizontalRangeAnnotation(
+                                y1: widget.targetMin!,
+                                y2: widget.targetMax!,
+                                color: const Color(
+                                  0xFF10B981,
+                                ).withValues(alpha: 0.14),
+                              ),
+                            ],
+                          )
+                        : const RangeAnnotations(),
+                    extraLinesData: hasValidTarget
+                        ? ExtraLinesData(
+                            horizontalLines: [
+                              HorizontalLine(
+                                y: widget.targetMin!,
+                                color: const Color(
+                                  0xFF059669,
+                                ).withValues(alpha: 0.65),
+                                strokeWidth: 1,
+                                dashArray: [4, 4],
+                              ),
+                              HorizontalLine(
+                                y: widget.targetMax!,
+                                color: const Color(
+                                  0xFF059669,
+                                ).withValues(alpha: 0.65),
+                                strokeWidth: 1,
+                                dashArray: [4, 4],
+                              ),
+                            ],
+                          )
+                        : const ExtraLinesData(),
                     titlesData: FlTitlesData(
                       topTitles: const AxisTitles(
                         sideTitles: SideTitles(showTitles: false),
@@ -143,7 +194,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                         sideTitles: SideTitles(
                           showTitles: true,
                           reservedSize: 34,
-                          interval: 1,
+                          interval: yInterval,
                           getTitlesWidget: (value, meta) => Text(
                             value.toStringAsFixed(1),
                             style: const TextStyle(fontSize: 10),
@@ -155,18 +206,25 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                           showTitles: true,
                           interval: interval,
                           reservedSize: 44,
-                          getTitlesWidget: (value, meta) => Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              DateFormat(
-                                _months == 1 ? 'd MMM' : 'd MMM\nyy',
-                              ).format(
-                                start.add(Duration(days: value.round())),
+                          getTitlesWidget: (value, meta) {
+                            // Suppress colliding edge label right next to maxX.
+                            if (value != meta.max &&
+                                (meta.max - value).abs() < interval * 0.5) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                DateFormat(
+                                  _months == 1 ? 'd MMM' : 'd MMM\nyy',
+                                ).format(
+                                  start.add(Duration(days: value.round())),
+                                ),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 10),
                               ),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 10),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -175,7 +233,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                         getTooltipItems: (touched) => touched
                             .map(
                               (spot) => LineTooltipItem(
-                                '${DateFormat('d MMM yyyy').format(points[spot.spotIndex].date)}\nINR ${spot.y}',
+                                '${DateFormat('d MMM yyyy').format(points[spot.spotIndex].date)}\nINR ${spot.y.toStringAsFixed(1)}',
                                 const TextStyle(color: Colors.white),
                               ),
                             )

@@ -30,7 +30,11 @@ class PushNotificationService {
   final ApiClient _apiClient;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
+  StreamSubscription<RemoteMessage>? _onMessageSubscription;
+  StreamSubscription<RemoteMessage>? _onMessageOpenedAppSubscription;
   StreamSubscription<String>? _tokenRefreshSubscription;
+  String? _registeredFcmToken;
+  String? _registeredTokenId;
   bool _initialized = false;
 
   bool get _isAndroid =>
@@ -47,7 +51,11 @@ class PushNotificationService {
     await _localNotifications.initialize(
       settings,
       onDidReceiveNotificationResponse: (response) {
-        if (response.payload == 'dosage') _openDosageScreen();
+        if (response.payload == 'dosage') {
+          _openDosageScreen();
+        } else if (response.payload == 'inr') {
+          _openInrScreen();
+        }
       },
     );
     await _localNotifications
@@ -56,8 +64,11 @@ class PushNotificationService {
         >()
         ?.createNotificationChannel(_androidChannel);
 
-    FirebaseMessaging.onMessage.listen(_showForegroundNotification);
-    FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteMessage);
+    _onMessageSubscription = FirebaseMessaging.onMessage.listen(
+      _showForegroundNotification,
+    );
+    _onMessageOpenedAppSubscription = FirebaseMessaging.onMessageOpenedApp
+        .listen(_handleRemoteMessage);
     final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
     if (initialMessage != null) _handleRemoteMessage(initialMessage);
     _tokenRefreshSubscription = FirebaseMessaging.instance.onTokenRefresh
@@ -93,14 +104,46 @@ class PushNotificationService {
   }
 
   Future<void> _registerToken(String token) async {
+    _registeredFcmToken = token;
     try {
-      await _apiClient.post(
+      final response = await _apiClient.post(
         AppStrings.deviceRegisterPath,
         data: {'fcm_token': token, 'platform': 'android'},
       );
+      final tokenId = response['token_id']?.toString();
+      if (tokenId != null && tokenId.isNotEmpty) {
+        _registeredTokenId = tokenId;
+      }
     } catch (error) {
       // Login retries this after an offline or pre-auth token refresh.
       debugPrint('FCM token registration failed: $error');
+    }
+  }
+
+  /// Best-effort deregistration called before clearing local credentials on logout.
+  Future<void> unregisterToken() async {
+    final tokenId = _registeredTokenId;
+    String? fcmToken = _registeredFcmToken;
+    _registeredTokenId = null;
+    _registeredFcmToken = null;
+    try {
+      if (tokenId != null && tokenId.isNotEmpty) {
+        await _apiClient.delete('${AppStrings.apiPathPrefix}/devices/$tokenId');
+        return;
+      }
+      if ((fcmToken == null || fcmToken.isEmpty) &&
+          _isAndroid &&
+          _initialized) {
+        fcmToken = await FirebaseMessaging.instance.getToken();
+      }
+      if (fcmToken != null && fcmToken.isNotEmpty) {
+        await _apiClient.delete(
+          '${AppStrings.apiPathPrefix}/devices',
+          data: {'fcm_token': fcmToken},
+        );
+      }
+    } catch (error) {
+      debugPrint('FCM token unregister failed: $error');
     }
   }
 
@@ -122,8 +165,14 @@ class PushNotificationService {
           priority: Priority.high,
         ),
       ),
-      payload: _isDosageReminder(message) ? 'dosage' : null,
+      payload: _payloadForMessage(message),
     );
+  }
+
+  String? _payloadForMessage(RemoteMessage message) {
+    if (_isDosageReminder(message)) return 'dosage';
+    if (message.data['route'] == 'patient-update-inr') return 'inr';
+    return null;
   }
 
   void _handleRemoteMessage(RemoteMessage message) {
@@ -140,19 +189,25 @@ class PushNotificationService {
 
   void _openDosageScreen() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppRouter.navigatorKey.currentState?.pushNamed(
+      AppRouter.navigatorKey.currentState?.pushNamedAndRemoveUntil(
         AppRoutes.patientTakeDosage,
+        (route) => false,
       );
     });
   }
 
   void _openInrScreen() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppRouter.navigatorKey.currentState?.pushNamed(
+      AppRouter.navigatorKey.currentState?.pushNamedAndRemoveUntil(
         AppRoutes.patientUpdateINR,
+        (route) => false,
       );
     });
   }
 
-  void dispose() => _tokenRefreshSubscription?.cancel();
+  void dispose() {
+    _onMessageSubscription?.cancel();
+    _onMessageOpenedAppSubscription?.cancel();
+    _tokenRefreshSubscription?.cancel();
+  }
 }

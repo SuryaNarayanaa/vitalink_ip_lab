@@ -19,72 +19,49 @@ class DosageDateCard extends StatelessWidget {
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 110;
 
-        return GestureDetector(
-          onTap: isClickable ? onTap : null,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: isCompact ? 10 : PortalLayout.cardPadding,
-              vertical: PortalLayout.itemGap,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.white,
+        return Semantics(
+          button: true,
+          enabled: isClickable,
+          label: 'Mark missed dose for $date as taken',
+          child: Material(
+            color: isClickable ? Colors.white : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(AppSpacing.xs),
+            child: InkWell(
+              onTap: isClickable ? onTap : null,
               borderRadius: BorderRadius.circular(AppSpacing.xs),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            alignment: Alignment.center,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                date,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 10 : PortalLayout.cardPadding,
+                  vertical: PortalLayout.itemGap,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppSpacing.xs),
+                  border: Border.all(
+                    color: isClickable
+                        ? Colors.grey.shade300
+                        : Colors.grey.shade200,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    date,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isClickable
+                          ? Colors.black87
+                          : Colors.grey.shade500,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         );
       },
-    );
-  }
-}
-
-class RemainingDoseCard extends StatelessWidget {
-  final String date;
-
-  const RemainingDoseCard({
-    super.key,
-    required this.date,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(PortalLayout.itemGap),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSpacing.xs),
-        border: Border.all(color: Colors.red.shade300, width: 2),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, color: Colors.red.shade400, size: 20),
-          PortalLayout.inlineSpacer,
-          Expanded(
-            child: Text(
-              date,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey.shade800,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

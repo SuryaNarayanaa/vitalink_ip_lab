@@ -8,7 +8,7 @@ void main() {
       AppRoutes.patientDosageCalendar,
       AppRoutes.patientUpdateINR,
       AppRoutes.patientTakeDosage,
-      AppRoutes.patientRecords,
+      AppRoutes.patientProfile,
     ]) {
       expect(resolveSessionLandingRoute('PATIENT', route), route);
     }

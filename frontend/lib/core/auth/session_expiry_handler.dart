@@ -7,7 +7,7 @@ import 'package:frontend/core/storage/secure_storage.dart';
 class SessionExpiryHandler {
   SessionExpiryHandler._();
 
-  static final SecureStorage _storage = SecureStorage();
+  static SecureStorage get _storage => AppDependencies.secureStorage;
   static Future<void>? _pendingReset;
 
   static Future<void> clearSessionAndRedirectToLogin() {

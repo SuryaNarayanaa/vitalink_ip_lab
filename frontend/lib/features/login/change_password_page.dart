@@ -33,7 +33,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   final TextEditingController _newController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
   final AuthRepository _authRepository = AppDependencies.authRepository;
-  final SecureStorage _storage = SecureStorage();
+  final SecureStorage _storage = AppDependencies.secureStorage;
 
   bool _obscureCurrent = true;
   bool _obscureNew = true;
@@ -435,6 +435,7 @@ class _PasswordField extends StatelessWidget {
         ),
         suffixIcon: IconButton(
           onPressed: onToggle,
+          tooltip: obscure ? 'Show password' : 'Hide password',
           icon: Icon(
             obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             color: Colors.grey[600],

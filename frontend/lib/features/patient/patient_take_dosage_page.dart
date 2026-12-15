@@ -33,6 +33,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
     return UseQuery<Map<String, dynamic>>(
       options: QueryOptions<Map<String, dynamic>>(
         queryKey: PatientQueryKeys.missedDoses(),
+        refetchOnWindowFocus: false,
         queryFn: () async {
           return await (widget.repository ?? AppDependencies.patientRepository)
               .getMissedDoses();
@@ -49,6 +50,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                 (widget.repository ?? AppDependencies.patientRepository)
                     .markDoseAsTaken(date: variables['date']),
             onSuccess: (data, variables) {
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
@@ -64,6 +66,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
               query.refetch();
             },
             onError: (error, variables) {
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(error.toString()),
@@ -128,10 +131,13 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.of(
+                              onPressed: () async {
+                                final targetTab = await Navigator.of(
                                   context,
                                 ).pushNamed(AppRoutes.patientDosageCalendar);
+                                if (targetTab is int && mounted) {
+                                  _handleNav(targetTab);
+                                }
                               },
                               icon: const Icon(
                                 Icons.calendar_month_rounded,
@@ -170,8 +176,11 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                                 widget.repository ??
                                 AppDependencies.patientRepository,
                             recording: mutation.isLoading,
-                            onRecord: (date) =>
-                                _showMarkAsTakenDialog(date, mutation),
+                            onRecord: (date, dose) => _showMarkAsTakenDialog(
+                              date,
+                              mutation,
+                              dose: dose,
+                            ),
                           ),
                           PortalLayout.sectionSpacerTight,
                           DosageSection(
@@ -197,24 +206,35 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                                   ),
                                 )
                               else
-                                Wrap(
-                                  spacing: PortalLayout.itemGap,
-                                  runSpacing: PortalLayout.itemGap,
-                                  children: [
-                                    for (final value in recentDoses)
-                                      SizedBox(
-                                        width: 180,
-                                        height: 64,
-                                        child: DosageDateCard(
-                                          date: value as String,
-                                          isClickable: !mutation.isLoading,
-                                          onTap: () => _showMarkAsTakenDialog(
-                                            value,
-                                            mutation,
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final cardWidth = constraints.maxWidth < 380
+                                        ? ((constraints.maxWidth -
+                                                      PortalLayout.itemGap) /
+                                                  2)
+                                              .clamp(120.0, 180.0)
+                                        : 180.0;
+                                    return Wrap(
+                                      spacing: PortalLayout.itemGap,
+                                      runSpacing: PortalLayout.itemGap,
+                                      children: [
+                                        for (final value in recentDoses)
+                                          SizedBox(
+                                            width: cardWidth,
+                                            height: 64,
+                                            child: DosageDateCard(
+                                              date: value.toString(),
+                                              isClickable: !mutation.isLoading,
+                                              onTap: () =>
+                                                  _showMarkAsTakenDialog(
+                                                    value.toString(),
+                                                    mutation,
+                                                  ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                  ],
+                                      ],
+                                    );
+                                  },
                                 ),
                             ],
                           ),
@@ -255,12 +275,14 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
 
   void _showMarkAsTakenDialog(
     String date,
-    MutationResult<void, Map<String, dynamic>> mutation,
-  ) {
+    MutationResult<void, Map<String, dynamic>> mutation, {
+    double? dose,
+  }) {
+    final doseLabel = dose != null ? _formatDoseMg(dose) : null;
     showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         contentPadding: const EdgeInsets.all(24),
         title: Row(
@@ -281,7 +303,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
             Expanded(
               child: Text(
                 AppCopy.text('text.mark_dose_as_taken_e1d250c0'),
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF1A1A1A),
@@ -299,7 +321,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
               AppCopy.text(
                 'text.are_you_sure_you_want_to_mark_this_dose_as_taken_567c56a5',
               ),
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 15,
                 color: Color(0xFF666666),
                 height: 1.5,
@@ -325,12 +347,14 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                     color: Colors.green.shade700,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    date,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.green.shade900,
+                  Expanded(
+                    child: Text(
+                      doseLabel != null ? '$date • $doseLabel' : date,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.green.shade900,
+                      ),
                     ),
                   ),
                 ],
@@ -343,7 +367,7 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.pop(dialogContext),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     side: BorderSide(color: Colors.grey.shade300, width: 1.5),
@@ -364,12 +388,10 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: mutation.isLoading
-                      ? null
-                      : () {
-                          Navigator.pop(context);
-                          mutation.mutate({'date': date});
-                        },
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                    mutation.mutate({'date': date});
+                  },
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     backgroundColor: Colors.green.shade600,
@@ -379,22 +401,13 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: mutation.isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(
-                          AppCopy.text('text.confirm_a183c9ef'),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                  child: Text(
+                    AppCopy.text('text.confirm_a183c9ef'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -432,6 +445,18 @@ class _PatientTakeDosagePageState extends State<PatientTakeDosagePage> {
   }
 }
 
+String _formatDoseMg(num amount) {
+  final formatted = amount == amount.roundToDouble()
+      ? amount.toInt().toString()
+      : amount.toString();
+  return '$formatted mg';
+}
+
+String _copyOrFallback(String key, String fallback) {
+  final value = AppCopy.text(key);
+  return value == key ? fallback : value;
+}
+
 /// Uses the server's clinical date and recording state, never the device clock.
 class _TodayDoseSection extends StatelessWidget {
   const _TodayDoseSection({
@@ -441,13 +466,13 @@ class _TodayDoseSection extends StatelessWidget {
   });
   final PatientRepository repository;
   final bool recording;
-  final ValueChanged<String> onRecord;
+  final void Function(String date, double? dose) onRecord;
 
   @override
   Widget build(BuildContext context) => UseQuery<Map<String, dynamic>>(
     options: QueryOptions<Map<String, dynamic>>(
       queryKey: PatientQueryKeys.dosageCalendar(3),
-      staleTime: Duration.zero,
+      refetchOnWindowFocus: false,
       queryFn: () => repository.getDosageCalendar(),
     ),
     builder: (context, query) {
@@ -471,24 +496,58 @@ class _TodayDoseSection extends StatelessWidget {
         final day = matches.isEmpty ? null : matches.first;
         final state = day?['state'];
         final amount = day?['amount'];
-        final canRecord =
-            today != null &&
-            state == 'pending' &&
-            amount is num &&
-            amount.isFinite &&
-            amount > 0;
+        final hasAmount = amount is num && amount.isFinite && amount > 0;
+        final canRecord = today != null && state == 'pending' && hasAmount;
         final message = switch (state) {
-          'taken' => "Today's dose is recorded as taken.",
-          'not_scheduled' => 'No dose is scheduled for today.',
-          'pending' when canRecord =>
+          'taken' => _copyOrFallback(
+            'text.todays_dose_taken',
+            "Today's dose is recorded as taken.",
+          ),
+          'not_scheduled' => _copyOrFallback(
+            'text.todays_dose_not_scheduled',
+            'No dose is scheduled for today.',
+          ),
+          'pending' when canRecord => _copyOrFallback(
+            'text.todays_dose_pending',
             "Record today's scheduled dose after taking it.",
-          _ =>
+          ),
+          _ => _copyOrFallback(
+            'text.todays_dose_unavailable',
             "Today's schedule is unavailable. Refresh or contact your doctor.",
+          ),
         };
         content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (today != null) Text(DateFormat('dd-MM-yyyy').format(today)),
+            if (today != null)
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(DateFormat('dd-MM-yyyy').format(today)),
+                  if (hasAmount)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF2FF),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: const Color(0xFFC7D2FE)),
+                      ),
+                      child: Text(
+                        _formatDoseMg(amount),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF4338CA),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             const SizedBox(height: 8),
             Text(message),
             if (canRecord)
@@ -498,12 +557,21 @@ class _TodayDoseSection extends StatelessWidget {
                   key: const ValueKey('record-todays-dose'),
                   onPressed: recording
                       ? null
-                      : () => onRecord(DateFormat('dd-MM-yyyy').format(today)),
+                      : () => onRecord(
+                          DateFormat('dd-MM-yyyy').format(today),
+                          amount.toDouble(),
+                        ),
                   icon: const Icon(Icons.check),
                   label: Text(
                     recording
-                        ? 'Recording dose...'
-                        : "Mark today's dose as taken",
+                        ? _copyOrFallback(
+                            'text.recording_dose',
+                            'Recording dose...',
+                          )
+                        : _copyOrFallback(
+                            'text.mark_todays_dose_as_taken',
+                            "Mark today's dose as taken",
+                          ),
                   ),
                 ),
               ),
@@ -513,9 +581,9 @@ class _TodayDoseSection extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Today's dose",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          Text(
+            _copyOrFallback('text.todays_dose_title', "Today's dose"),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           content,

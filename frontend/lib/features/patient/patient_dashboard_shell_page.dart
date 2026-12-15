@@ -82,16 +82,15 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
   final DoctorUpdateRealtimeService _realtimeService =
       DoctorUpdateRealtimeService();
 
+  static const Duration _unreadFallbackInterval = Duration(minutes: 2);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _currentNavIndex = widget.initialTabIndex.clamp(0, _tabCount - 1);
     _activateTab(_currentNavIndex);
-    _unreadRefreshTimer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => _refreshUnreadUpdates(),
-    );
+    _startUnreadRefreshTimer();
     unawaited(
       _realtimeService.start(
         onDoctorUpdate: _handleRealtimeDoctorUpdate,
@@ -100,10 +99,23 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
     );
   }
 
+  void _startUnreadRefreshTimer() {
+    _unreadRefreshTimer?.cancel();
+    _unreadRefreshTimer = Timer.periodic(
+      _unreadFallbackInterval,
+      (_) => _refreshUnreadUpdates(),
+    );
+  }
+
+  void _stopUnreadRefreshTimer() {
+    _unreadRefreshTimer?.cancel();
+    _unreadRefreshTimer = null;
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _unreadRefreshTimer?.cancel();
+    _stopUnreadRefreshTimer();
     unawaited(_realtimeService.stop());
     super.dispose();
   }
@@ -111,8 +123,11 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _startUnreadRefreshTimer();
       _refreshUnreadUpdates();
       _refreshNotificationsUnread();
+    } else {
+      _stopUnreadRefreshTimer();
     }
   }
 
@@ -192,10 +207,14 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
         },
       ),
       builder: (context, updatesQuery) {
+        final fetchedUnread = updatesQuery.data;
         final unreadDoctorUpdates =
-            updatesQuery.data ?? _lastObservedUnreadCount ?? 0;
-        if (updatesQuery.data != null) {
-          _maybeShowUnreadPopup(updatesQuery.data!);
+            fetchedUnread ?? _lastObservedUnreadCount ?? 0;
+        if (fetchedUnread != null && fetchedUnread != _lastObservedUnreadCount) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _maybeShowUnreadPopup(fetchedUnread);
+          });
         }
 
         return UseQuery<int>(
@@ -253,6 +272,9 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
   }
 
   void _maybeShowUnreadPopup(int unreadCount) {
+    if (unreadCount == _lastObservedUnreadCount) {
+      return;
+    }
     if (unreadCount <= 0) {
       _lastObservedUnreadCount = unreadCount;
       _lastPromptedUnreadCount = null;
@@ -275,53 +297,49 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
 
     _popupScheduled = true;
     _lastPromptedUnreadCount = unreadCount;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-
-      showDialog<void>(
-        context: context,
-        builder: (dialogContext) {
-          return AlertDialog(
-            title: Text(AppCopy.text('text.new_doctor_updates_9bf78676')),
-            content: Text(
-              unreadCount == 1
-                  ? AppCopy.text(
-                      'text.you_have_1_unread_doctor_update_9c99f3be',
-                    )
-                  : AppCopy.text(
-                      'text.you_have_value1_unread_doctor_updates_dc0fdf58',
-                      arguments: {'value1': (unreadCount).toString()},
-                    ),
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(AppCopy.text('text.new_doctor_updates_9bf78676')),
+          content: Text(
+            unreadCount == 1
+                ? AppCopy.text(
+                    'text.you_have_1_unread_doctor_update_9c99f3be',
+                  )
+                : AppCopy.text(
+                    'text.you_have_value1_unread_doctor_updates_dc0fdf58',
+                    arguments: {'value1': (unreadCount).toString()},
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _popupScheduled = false;
+              },
+              child: Text(AppCopy.text('text.later_f7f62b49')),
             ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  _popupScheduled = false;
-                },
-                child: Text(AppCopy.text('text.later_f7f62b49')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  _popupScheduled = false;
-                  unawaited(
-                    Navigator.of(
-                      context,
-                    ).pushNamed(AppRoutes.patientNotifications).then((_) {
-                      _refreshUnreadUpdates();
-                      _refreshNotificationsUnread();
-                    }),
-                  );
-                },
-                child: Text(AppCopy.text('text.view_updates_c103f88e')),
-              ),
-            ],
-          );
-        },
-      ).whenComplete(() {
-        _popupScheduled = false;
-      });
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _popupScheduled = false;
+                unawaited(
+                  Navigator.of(
+                    context,
+                  ).pushNamed(AppRoutes.patientNotifications).then((_) {
+                    _refreshUnreadUpdates();
+                    _refreshNotificationsUnread();
+                  }),
+                );
+              },
+              child: Text(AppCopy.text('text.view_updates_c103f88e')),
+            ),
+          ],
+        );
+      },
+    ).whenComplete(() {
+      _popupScheduled = false;
     });
   }
 
@@ -343,6 +361,10 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
     final queryClient = QueryClientProvider.of(context);
     queryClient.invalidateQueries(PatientQueryKeys.doctorUpdatesUnread());
     queryClient.invalidateQueries(PatientQueryKeys.profileFull());
+    queryClient.invalidateQueries(PatientQueryKeys.homeData());
+    queryClient.invalidateQueries(PatientQueryKeys.dosageCalendar(3));
+    queryClient.invalidateQueries(PatientQueryKeys.missedDoses());
+    queryClient.invalidateQueries(PatientQueryKeys.recordsFull());
     _refreshNotificationsUnread();
   }
 

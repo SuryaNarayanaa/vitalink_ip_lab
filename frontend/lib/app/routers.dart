@@ -6,7 +6,6 @@ import 'package:frontend/core/widgets/admin/admin_access_session.dart';
 import 'package:frontend/features/login/change_password_page.dart';
 import 'package:frontend/features/login/login_page.dart';
 import 'package:frontend/features/patient/patient_dashboard_shell_page.dart';
-import 'package:frontend/features/patient/patient_records_page.dart';
 import 'package:frontend/features/patient/patient_dosage_calendar_page.dart';
 import 'package:frontend/features/doctor/doctor_dashboard_page.dart';
 import 'package:frontend/features/doctor/add_patient_page.dart';
@@ -20,7 +19,6 @@ class AppRoutes {
   static const String changePassword = '/change-password';
   static const String onboarding = '/onboarding';
   static const String patient = '/patient';
-  static const String patientRecords = '/patient-records';
   static const String patientProfile = '/patient-profile';
   static const String patientUpdateINR = '/patient-update-inr';
   static const String patientTakeDosage = '/patient-take-dosage';
@@ -74,10 +72,6 @@ class AppRouter {
     AppRoutes.patientHealthReports: (_) => const SessionRouteGuard(
       access: RouteAccess.patient,
       child: PatientDashboardShellPage(initialTabIndex: 3),
-    ),
-    AppRoutes.patientRecords: (_) => const SessionRouteGuard(
-      access: RouteAccess.patient,
-      child: PatientRecordsPage(),
     ),
     AppRoutes.patientProfile: (_) => const SessionRouteGuard(
       access: RouteAccess.patient,

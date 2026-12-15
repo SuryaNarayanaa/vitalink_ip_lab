@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/index.dart';
@@ -8,18 +10,24 @@ import 'package:frontend/core/widgets/common/file_preview_modal.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:intl/intl.dart';
 import 'package:frontend/features/patient/data/patient_repository.dart';
+import 'package:frontend/features/patient/utils/file_bytes_reader.dart';
 import 'package:file_picker/file_picker.dart';
+
+/// Client-side attachment limit matching the backend 10 MB upload cap.
+const int maxInrAttachmentBytes = 10 * 1024 * 1024;
 
 class PatientUpdateINRPage extends StatefulWidget {
   final PatientRepository? repository;
   final bool embedInShell;
   final ValueChanged<int>? onTabChanged;
+  final Future<PlatformFile?> Function()? filePicker;
 
   const PatientUpdateINRPage({
     super.key,
     this.embedInShell = false,
     this.repository,
     this.onTabChanged,
+    this.filePicker,
   });
 
   @override
@@ -34,6 +42,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
   final TextEditingController _testDateController = TextEditingController();
 
   PlatformFile? _selectedFile;
+  Uint8List? _selectedFileBytes;
   DateTime _selectedDate = DateTime.now();
 
   @override
@@ -49,18 +58,97 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     super.dispose();
   }
 
-  Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
-      withData: true,
-    );
+  void _showErrorSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red),
+      );
+  }
 
-    if (result != null) {
+  Future<void> _pickFile() async {
+    try {
+      PlatformFile? file;
+      if (widget.filePicker != null) {
+        file = await widget.filePicker!();
+      } else {
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+          withData: true,
+        );
+        file = result?.files.first;
+      }
+
+      if (file == null) return;
+
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null && file.path!.isNotEmpty) {
+        bytes = await readFileBytesFromPath(file.path);
+      }
+
+      final fileSize = bytes?.length ?? file.size;
+      if (fileSize > maxInrAttachmentBytes) {
+        _showErrorSnackBar(
+          'File is too large. Maximum allowed size is 10 MB.',
+        );
+        return;
+      }
+
+      if (!mounted) return;
       setState(() {
-        _selectedFile = result.files.first;
+        _selectedFile = file;
+        _selectedFileBytes = bytes;
       });
+    } catch (e) {
+      _showErrorSnackBar('Could not select file: $e');
     }
+  }
+
+  Future<void> _submitReport(
+    MutationResult<void, Map<String, dynamic>> mutation,
+  ) async {
+    if (!_formKey.currentState!.validate()) return;
+
+    List<int>? fileBytes;
+    String? fileName;
+
+    if (_selectedFile != null) {
+      Uint8List? bytes = _selectedFileBytes ?? _selectedFile!.bytes;
+      if (bytes == null &&
+          _selectedFile!.path != null &&
+          _selectedFile!.path!.isNotEmpty) {
+        try {
+          bytes = await readFileBytesFromPath(_selectedFile!.path);
+        } catch (_) {
+          bytes = null;
+        }
+      }
+
+      if (bytes == null || bytes.isEmpty) {
+        _showErrorSnackBar(
+          'Unable to read the selected file. Please choose another file or remove the attachment.',
+        );
+        return;
+      }
+      if (bytes.length > maxInrAttachmentBytes) {
+        _showErrorSnackBar(
+          'File is too large. Maximum allowed size is 10 MB.',
+        );
+        return;
+      }
+
+      fileBytes = bytes;
+      fileName = _selectedFile!.name;
+    }
+
+    mutation.mutate({
+      'inr_value': _inrValueController.text.trim(),
+      'test_date': _testDateController.text,
+      'file_bytes': fileBytes,
+      'file_name': fileName,
+    });
   }
 
   Future<void> _showDatePicker(BuildContext context) async {
@@ -106,6 +194,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                   fileName: variables['file_name'],
                 ),
         onSuccess: (data, variables) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -124,6 +213,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
           setState(() {
             _inrValueController.clear();
             _selectedFile = null;
+            _selectedFileBytes = null;
             _selectedDate = DateTime.now();
             _testDateController.text = DateFormat(
               'dd-MM-yyyy',
@@ -131,6 +221,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
           });
         },
         onError: (error, variables) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(error.toString()),
@@ -148,12 +239,19 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
               colors: [Color(0xFFC8B5E1), Color(0xFFF8C7D7)],
             ),
           ),
-          body: SingleChildScrollView(
-            padding: PortalLayout.pagePadding(
-              embedInShell: widget.embedInShell,
-              top: PortalLayout.pageTopComfortable,
-              horizontal: PortalLayout.pageGutter + AppSpacing.xs,
-            ),
+          body: RefreshIndicator(
+            onRefresh: () async {
+              QueryClientProvider.of(
+                context,
+              ).invalidateQueries(PatientQueryKeys.inrHistory());
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: PortalLayout.pagePadding(
+                embedInShell: widget.embedInShell,
+                top: PortalLayout.pageTopComfortable,
+                horizontal: PortalLayout.pageGutter + AppSpacing.xs,
+              ),
             child: Column(
               children: [
                 Form(
@@ -203,18 +301,17 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                           controller: _testDateController,
                           readOnly: true,
                           onTap: () => _showDatePicker(context),
-                          decoration: _inputDecoration('dd-mm-yyyy --:--')
-                              .copyWith(
-                                suffixIcon: const Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: PortalLayout.itemGap,
-                                  ),
-                                  child: Icon(
-                                    Icons.calendar_month,
-                                    color: Colors.black54,
-                                  ),
-                                ),
+                          decoration: _inputDecoration('dd-mm-yyyy').copyWith(
+                            suffixIcon: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: PortalLayout.itemGap,
                               ),
+                              child: Icon(
+                                Icons.calendar_month,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ),
                         ),
                         PortalLayout.sectionSpacer,
                         Text(
@@ -226,45 +323,78 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                           ),
                         ),
                         PortalLayout.fieldSpacer,
-                        GestureDetector(
-                          onTap: _pickFile,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: PortalLayout.cardPadding,
-                              vertical: PortalLayout.cardPadding,
+                        Semantics(
+                          button: true,
+                          label: _selectedFile != null
+                              ? 'Selected file ${_selectedFile!.name}. Tap to change.'
+                              : AppCopy.text('text.select_a_file_60669be0'),
+                          child: Material(
+                            color: const Color(
+                              0xFFF0E5F5,
+                            ).withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(
+                              PortalLayout.controlRadius,
                             ),
-                            decoration: BoxDecoration(
-                              color: const Color(
-                                0xFFF0E5F5,
-                              ).withValues(alpha: 0.5),
+                            child: InkWell(
+                              onTap: _pickFile,
                               borderRadius: BorderRadius.circular(
                                 PortalLayout.controlRadius,
                               ),
-                              border: Border.all(color: Colors.black12),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.attach_file,
-                                  color: Colors.black54,
-                                  size: 20,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: PortalLayout.cardPadding,
+                                  vertical: PortalLayout.itemGap,
                                 ),
-                                PortalLayout.columnSpacer,
-                                Expanded(
-                                  child: Text(
-                                    _selectedFile?.name ??
-                                        AppCopy.text(
-                                          'text.select_a_file_60669be0',
-                                        ),
-                                    style: TextStyle(
-                                      color: _selectedFile != null
-                                          ? Colors.black87
-                                          : Colors.black54,
-                                      fontSize: 15,
-                                    ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(
+                                    PortalLayout.controlRadius,
                                   ),
+                                  border: Border.all(color: Colors.black12),
                                 ),
-                              ],
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.attach_file,
+                                      color: Colors.black54,
+                                      size: 20,
+                                    ),
+                                    PortalLayout.columnSpacer,
+                                    Expanded(
+                                      child: Text(
+                                        _selectedFile?.name ??
+                                            AppCopy.text(
+                                              'text.select_a_file_60669be0',
+                                            ),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: _selectedFile != null
+                                              ? Colors.black87
+                                              : Colors.black54,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_selectedFile != null)
+                                      IconButton(
+                                        key: const ValueKey(
+                                          'clear-selected-file',
+                                        ),
+                                        tooltip: 'Remove file',
+                                        icon: const Icon(
+                                          Icons.close,
+                                          size: 20,
+                                          color: Colors.black54,
+                                        ),
+                                        onPressed: () {
+                                          setState(() {
+                                            _selectedFile = null;
+                                            _selectedFileBytes = null;
+                                          });
+                                        },
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -275,17 +405,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                           child: ElevatedButton(
                             onPressed: mutation.isLoading
                                 ? null
-                                : () {
-                                    if (_formKey.currentState!.validate()) {
-                                      mutation.mutate({
-                                        'inr_value': _inrValueController.text
-                                            .trim(),
-                                        'test_date': _testDateController.text,
-                                        'file_bytes': _selectedFile?.bytes,
-                                        'file_name': _selectedFile?.name,
-                                      });
-                                    }
-                                  },
+                                : () => _submitReport(mutation),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0084FF),
                               foregroundColor: Colors.white,
@@ -317,6 +437,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                 _buildReportsHistory(),
               ],
             ),
+          ),
           ),
         );
       },
@@ -370,6 +491,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     return UseQuery<List<Map<String, dynamic>>>(
       options: QueryOptions(
         queryKey: PatientQueryKeys.inrHistory(),
+        refetchOnWindowFocus: false,
         queryFn: () => (widget.repository ?? AppDependencies.patientRepository)
             .getINRHistory(includeUrls: true),
       ),
@@ -475,6 +597,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     final inrRaw = report['inr'];
     final inr = (inrRaw is num) ? inrRaw.toDouble() : 0.0;
     final isCritical = report['isCritical'] == true;
+    final status = (report['status'] as String?)?.trim() ?? '';
     final notes = (report['notes'] as String?) ?? '';
     final hasNotes = notes.isNotEmpty;
     final fileUrl = (report['fileUrl'] as String?) ?? '';
@@ -527,6 +650,10 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                     ),
                   ),
                 ),
+                if (status.isNotEmpty && !isCritical) ...[
+                  const SizedBox(width: 8),
+                  _buildStatusChip(status),
+                ],
                 if (isCritical) ...[
                   const SizedBox(width: 8),
                   Container(
@@ -537,21 +664,22 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF2F2),
                       borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFECACA)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.priority_high,
-                          color: Color(0xFF9CA3AF),
+                          color: Color(0xFFB91C1C),
                           size: 15,
                         ),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
                           AppCopy.text('text.needs_attention_65496a3c'),
-                          style: TextStyle(
-                            color: Color(0xFF6B7280),
-                            fontWeight: FontWeight.w600,
+                          style: const TextStyle(
+                            color: Color(0xFFB91C1C),
+                            fontWeight: FontWeight.w700,
                             fontSize: 12,
                           ),
                         ),
@@ -654,6 +782,37 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildStatusChip(String status) {
+    final normalized = status.toLowerCase();
+    final Color bgColor;
+    final Color fgColor;
+    if (normalized == 'normal') {
+      bgColor = const Color(0xFFDCFCE7);
+      fgColor = const Color(0xFF166534);
+    } else if (normalized == 'low' || normalized == 'high') {
+      bgColor = const Color(0xFFFEF3C7);
+      fgColor = const Color(0xFF92400E);
+    } else {
+      bgColor = const Color(0xFFF3F4F6);
+      fgColor = const Color(0xFF374151);
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: fgColor,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
       ),
     );
   }

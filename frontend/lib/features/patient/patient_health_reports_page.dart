@@ -5,15 +5,18 @@ import 'package:frontend/app/routers.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
 import 'package:frontend/core/query/patient_query_keys.dart';
+import 'package:frontend/features/patient/data/patient_repository.dart';
 
 class PatientHealthReportsPage extends StatefulWidget {
   final bool embedInShell;
   final ValueChanged<int>? onTabChanged;
+  final PatientRepository? repository;
 
   const PatientHealthReportsPage({
     super.key,
     this.embedInShell = false,
     this.onTabChanged,
+    this.repository,
   });
 
   @override
@@ -25,8 +28,11 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
   final int _currentNavIndex = 3;
   int _selectedTabIndex = 0;
 
-  // Controllers for text inputs
-  final TextEditingController _descriptionController = TextEditingController();
+  // Separate controllers per category tab so clinical notes never bleed across tabs.
+  final TextEditingController _sideEffectsController = TextEditingController();
+  final TextEditingController _illnessController = TextEditingController();
+  final TextEditingController _lifestyleController = TextEditingController();
+  final TextEditingController _otherMedsController = TextEditingController();
 
   // Side effects checkboxes
   final Map<String, bool> _sideEffects = {
@@ -44,7 +50,10 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
 
   @override
   void dispose() {
-    _descriptionController.dispose();
+    _sideEffectsController.dispose();
+    _illnessController.dispose();
+    _lifestyleController.dispose();
+    _otherMedsController.dispose();
     super.dispose();
   }
 
@@ -61,26 +70,26 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
       ),
       body: SingleChildScrollView(
         padding: PortalLayout.pagePadding(embedInShell: widget.embedInShell),
-        child: Container(
-          padding: PortalLayout.cardInsetsComfortable,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.95),
-            borderRadius: BorderRadius.circular(PortalLayout.cardRadius),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildTabBar(),
-              PortalLayout.sectionSpacer,
-              if (_selectedTabIndex == 0)
-                _buildSideEffectsTab()
-              else if (_selectedTabIndex == 1)
-                _buildIllnessTab()
-              else if (_selectedTabIndex == 2)
-                _buildLifestyleTab()
-              else
-                _buildOtherMedsTab(),
-            ],
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(PortalLayout.cardRadius),
+          child: Padding(
+            padding: PortalLayout.cardInsetsComfortable,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildTabBar(),
+                PortalLayout.sectionSpacer,
+                if (_selectedTabIndex == 0)
+                  _buildSideEffectsTab()
+                else if (_selectedTabIndex == 1)
+                  _buildIllnessTab()
+                else if (_selectedTabIndex == 2)
+                  _buildLifestyleTab()
+                else
+                  _buildOtherMedsTab(),
+              ],
+            ),
           ),
         ),
       ),
@@ -106,23 +115,36 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
 
   Widget _buildTabItem(int index, String label) {
     final isSelected = _selectedTabIndex == index;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedTabIndex = index),
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 112),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          border: isSelected
-              ? Border(bottom: BorderSide(color: Colors.pink[400]!, width: 3))
-              : null,
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.pink[400] : Colors.grey[600],
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _selectedTabIndex = index),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 112),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              border: isSelected
+                  ? const Border(
+                      bottom: BorderSide(color: Color(0xFFBE185D), width: 3),
+                    )
+                  : null,
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                color: isSelected
+                    ? const Color(0xFFBE185D)
+                    : const Color(0xFF475569),
+              ),
+            ),
           ),
         ),
       ),
@@ -152,9 +174,11 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
 
   Widget _buildSideEffectsTab() {
     return UseMutation<void, Map<String, dynamic>>(
+      key: const ValueKey('health-report-mutation-SIDE_EFFECT'),
       options: MutationOptions<void, Map<String, dynamic>>(
         mutationFn: (variables) => _submitHealthLog(variables),
         onSuccess: (data, variables) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -165,7 +189,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
               backgroundColor: Colors.green,
             ),
           );
-          _resetForm();
+          _resetFormForType('SIDE_EFFECT');
           // Invalidate queries to refetch updated data
           final queryClient = QueryClientProvider.of(context);
           queryClient.invalidateQueries(PatientQueryKeys.profileFull());
@@ -173,6 +197,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
           queryClient.invalidateQueries(PatientQueryKeys.homeData());
         },
         onError: (error, variables) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(error.toString()),
@@ -224,13 +249,13 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _descriptionController,
+              controller: _sideEffectsController,
               maxLines: 5,
               decoration: InputDecoration(
                 hintText: AppCopy.text(
                   'text.enter_additional_details_6a556176',
                 ),
-                hintStyle: TextStyle(color: Colors.grey.shade400),
+                hintStyle: const TextStyle(color: Color(0xFF64748B)),
                 filled: true,
                 fillColor: Colors.grey.shade50,
                 border: OutlineInputBorder(
@@ -287,6 +312,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
   Widget _buildIllnessTab() {
     return _buildTextInputTab(
       'ILLNESS',
+      _illnessController,
       'Report any illness or health condition',
       'Describe your illness, symptoms, and when they started...',
     );
@@ -295,6 +321,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
   Widget _buildLifestyleTab() {
     return _buildTextInputTab(
       'LIFESTYLE',
+      _lifestyleController,
       'Report lifestyle changes',
       'Describe any changes in diet, exercise, sleep patterns, stress levels, etc...',
     );
@@ -303,16 +330,24 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
   Widget _buildOtherMedsTab() {
     return _buildTextInputTab(
       'OTHER_MEDS',
+      _otherMedsController,
       'Report other medications',
       'List any new medications, supplements, or over-the-counter drugs you are taking...',
     );
   }
 
-  Widget _buildTextInputTab(String type, String title, String hint) {
+  Widget _buildTextInputTab(
+    String type,
+    TextEditingController controller,
+    String title,
+    String hint,
+  ) {
     return UseMutation<void, Map<String, dynamic>>(
+      key: ValueKey('health-report-mutation-$type'),
       options: MutationOptions<void, Map<String, dynamic>>(
         mutationFn: (variables) => _submitHealthLog(variables),
         onSuccess: (data, variables) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -321,7 +356,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
               backgroundColor: Colors.green,
             ),
           );
-          _resetForm();
+          _resetFormForType(type);
           // Invalidate queries to refetch updated data
           final queryClient = QueryClientProvider.of(context);
           queryClient.invalidateQueries(PatientQueryKeys.profileFull());
@@ -329,6 +364,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
           queryClient.invalidateQueries(PatientQueryKeys.homeData());
         },
         onError: (error, variables) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(error.toString()),
@@ -351,11 +387,11 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
             ),
             const SizedBox(height: 16),
             TextField(
-              controller: _descriptionController,
+              controller: controller,
               maxLines: 8,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: TextStyle(color: Colors.grey.shade400),
+                hintStyle: const TextStyle(color: Color(0xFF64748B)),
                 filled: true,
                 fillColor: Colors.grey.shade50,
                 border: OutlineInputBorder(
@@ -384,7 +420,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
                 onPressed: mutation.isLoading
                     ? null
                     : () {
-                        if (_descriptionController.text.trim().isEmpty) {
+                        if (controller.text.trim().isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -399,7 +435,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
                         }
                         mutation.mutate({
                           'type': type,
-                          'description': _descriptionController.text.trim(),
+                          'description': controller.text.trim(),
                         });
                       },
                 style: ElevatedButton.styleFrom(
@@ -437,12 +473,12 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
     if (selectedEffects.isNotEmpty) {
       description = selectedEffects.join(', ');
     }
-    if (_descriptionController.text.trim().isNotEmpty) {
+    if (_sideEffectsController.text.trim().isNotEmpty) {
       if (description.isNotEmpty) {
         description +=
-            '\n\nAdditional details: ${_descriptionController.text.trim()}';
+            '\n\nAdditional details: ${_sideEffectsController.text.trim()}';
       } else {
-        description = _descriptionController.text.trim();
+        description = _sideEffectsController.text.trim();
       }
     }
 
@@ -464,16 +500,30 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
   }
 
   Future<void> _submitHealthLog(Map<String, dynamic> variables) async {
-    await AppDependencies.patientRepository.submitHealthLog(
-      type: variables['type'] as String,
-      description: variables['description'] as String,
-    );
+    await (widget.repository ?? AppDependencies.patientRepository)
+        .submitHealthLog(
+          type: variables['type'] as String,
+          description: variables['description'] as String,
+        );
   }
 
-  void _resetForm() {
+  void _resetFormForType(String type) {
     setState(() {
-      _descriptionController.clear();
-      _sideEffects.updateAll((key, value) => false);
+      switch (type) {
+        case 'SIDE_EFFECT':
+          _sideEffectsController.clear();
+          _sideEffects.updateAll((key, value) => false);
+          break;
+        case 'ILLNESS':
+          _illnessController.clear();
+          break;
+        case 'LIFESTYLE':
+          _lifestyleController.clear();
+          break;
+        case 'OTHER_MEDS':
+          _otherMedsController.clear();
+          break;
+      }
     });
   }
 

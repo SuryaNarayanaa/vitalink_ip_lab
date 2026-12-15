@@ -13,7 +13,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.authRepository});
+
+  final AuthRepository? authRepository;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -30,7 +32,8 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
-  final AuthRepository _authRepository = AppDependencies.authRepository;
+  late final AuthRepository _authRepository =
+      widget.authRepository ?? AppDependencies.authRepository;
   bool _obscurePassword = true;
   LoginOtpChallenge? _otpChallenge;
   LoginTotpChallenge? _totpChallenge;
@@ -182,7 +185,7 @@ class _LoginPageState extends State<LoginPage> {
 
     final request = LoginRequest(
       loginId: _emailController.text.trim(),
-      password: _passwordController.text.trim(),
+      password: _passwordController.text,
     );
 
     mutation.mutate(request);
@@ -230,6 +233,17 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _verifyTotp() async {
     final challenge = _totpChallenge;
     if (challenge == null || !_otpFormKey.currentState!.validate()) return;
+    if (!challenge.canVerifyNow) {
+      _handleError(
+        ApiException(
+          challenge.isExpired
+              ? 'This verification step expired. Return to login and try again.'
+              : 'No verification attempts remaining.',
+          kind: ApiErrorKind.badRequest,
+        ),
+      );
+      return;
+    }
 
     setState(() {
       _isVerifyingOtp = true;
@@ -638,99 +652,124 @@ class _LoginPageState extends State<LoginPage> {
     bool obscureText = false,
     Widget? suffixIcon,
     TextInputType? keyboardType,
+    TextInputAction? textInputAction,
+    Iterable<String>? autofillHints,
+    ValueChanged<String>? onFieldSubmitted,
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F5),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: TextFormField(
-        controller: controller,
-        obscureText: obscureText,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
-        validator: validator,
-        style: GoogleFonts.poppins(fontSize: 15),
-        decoration: InputDecoration(
-          labelText: hintText,
-          hintText: hintText,
-          hintStyle: GoogleFonts.poppins(color: Colors.grey[500], fontSize: 15),
-          prefixIcon: Padding(
-            padding: const EdgeInsets.only(left: 16, right: 12),
-            child: Icon(icon, color: Colors.grey[500], size: 22),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 0,
-            minHeight: 0,
-          ),
-          suffixIcon: suffixIcon,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 16,
-          ),
-          errorStyle: GoogleFonts.poppins(fontSize: 12),
+    final pillBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(30),
+      borderSide: BorderSide.none,
+    );
+    return TextFormField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      autofillHints: autofillHints,
+      onFieldSubmitted: onFieldSubmitted,
+      inputFormatters: inputFormatters,
+      validator: validator,
+      style: GoogleFonts.poppins(fontSize: 15),
+      decoration: InputDecoration(
+        labelText: hintText,
+        hintText: hintText,
+        hintStyle: GoogleFonts.poppins(color: Colors.grey[500], fontSize: 15),
+        filled: true,
+        fillColor: const Color(0xFFF5F5F5),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 16, right: 12),
+          child: Icon(icon, color: Colors.grey[500], size: 22),
         ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+        suffixIcon: suffixIcon,
+        border: pillBorder,
+        enabledBorder: pillBorder,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: BorderSide(color: _primaryPurple, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: const BorderSide(color: Color(0xFFB3261E), width: 1.2),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: const BorderSide(color: Color(0xFFB3261E), width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
+        errorStyle: GoogleFonts.poppins(fontSize: 12),
       ),
     );
   }
 
   Widget _buildLoginForm(MutationResult<LoginResult, LoginRequest> mutation) {
-    return Form(
-      key: _formKey,
-      child: Column(
-        children: [
-          _buildTextField(
-            controller: _emailController,
-            hintText: AppCopy.text('text.username_1c08d4d9'),
-            icon: Icons.person_outline,
-            validator: (value) {
-              final v = value?.trim() ?? '';
-              if (v.isEmpty) {
-                return AppCopy.text('text.username_is_required_6d2b33f8');
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          _buildTextField(
-            controller: _passwordController,
-            hintText: AppCopy.text('text.password_2cc30838'),
-            icon: Icons.lock_outline,
-            obscureText: _obscurePassword,
-            suffixIcon: IconButton(
-              onPressed: _togglePasswordVisibility,
-              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                color: Colors.grey[500],
-                size: 22,
-              ),
+    return AutofillGroup(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            _buildTextField(
+              controller: _emailController,
+              hintText: AppCopy.text('text.username_1c08d4d9'),
+              icon: Icons.person_outline,
+              autofillHints: const [AutofillHints.username],
+              textInputAction: TextInputAction.next,
+              validator: (value) {
+                final v = value?.trim() ?? '';
+                if (v.isEmpty) {
+                  return AppCopy.text('text.username_is_required_6d2b33f8');
+                }
+                return null;
+              },
             ),
-            validator: (value) {
-              final v = value ?? '';
-              if (v.isEmpty) {
-                return AppCopy.text('text.password_is_required_dd9a7069');
-              }
-              if (v.length < 6) {
-                return AppCopy.text(
-                  'text.must_be_at_least_6_characters_47e98c07',
-                );
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 28),
-          _buildPrimaryButton(
-            label: AppCopy.text('text.login_acd20e52'),
-            isLoading: mutation.isLoading,
-            onPressed: mutation.isLoading ? null : () => _submit(mutation),
-          ),
-        ],
+            const SizedBox(height: 16),
+            _buildTextField(
+              controller: _passwordController,
+              hintText: AppCopy.text('text.password_2cc30838'),
+              icon: Icons.lock_outline,
+              obscureText: _obscurePassword,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) {
+                if (!mutation.isLoading) _submit(mutation);
+              },
+              suffixIcon: IconButton(
+                onPressed: _togglePasswordVisibility,
+                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: Colors.grey[500],
+                  size: 22,
+                ),
+              ),
+              validator: (value) {
+                final v = value ?? '';
+                if (v.isEmpty) {
+                  return AppCopy.text('text.password_is_required_dd9a7069');
+                }
+                if (v.length < 6) {
+                  return AppCopy.text(
+                    'text.must_be_at_least_6_characters_47e98c07',
+                  );
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 28),
+            _buildPrimaryButton(
+              label: AppCopy.text('text.login_acd20e52'),
+              isLoading: mutation.isLoading,
+              onPressed: mutation.isLoading ? null : () => _submit(mutation),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -762,9 +801,10 @@ class _LoginPageState extends State<LoginPage> {
         ? 'Resend in ${cooldownSeconds}s'
         : 'Resend OTP';
 
-    return Form(
-      key: _otpFormKey,
-      child: Column(
+    return AutofillGroup(
+      child: Form(
+        key: _otpFormKey,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
@@ -838,6 +878,11 @@ class _LoginPageState extends State<LoginPage> {
             hintText: AppCopy.text('text.otp_code_e5c04063'),
             icon: Icons.pin_outlined,
             keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            onFieldSubmitted: (_) {
+              if (canVerify) _verifyOtp();
+            },
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             validator: (value) {
               final v = value?.trim() ?? '';
@@ -906,112 +951,138 @@ class _LoginPageState extends State<LoginPage> {
             ),
         ],
       ),
+      ),
     );
   }
 
   Widget _buildTotpForm(LoginTotpChallenge challenge) {
     final attempts = challenge.attemptsRemaining;
+    final canVerify = !_isVerifyingOtp && challenge.canVerifyNow;
+    final statusMessage = challenge.isExpired
+        ? 'This verification step expired. Return to login and try again.'
+        : !challenge.hasAttemptsRemaining
+        ? 'No verification attempts remaining.'
+        : null;
 
-    return Form(
-      key: _otpFormKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: _lightPurple.withAlpha(22),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.admin_panel_settings_outlined,
-                  color: _primaryPurple,
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppCopy.text(
-                          'text.authenticator_verification_873e6003',
+    return AutofillGroup(
+      child: Form(
+        key: _otpFormKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: _lightPurple.withAlpha(22),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.admin_panel_settings_outlined,
+                    color: _primaryPurple,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppCopy.text(
+                            'text.authenticator_verification_873e6003',
+                          ),
+                          style: GoogleFonts.poppins(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF2D3142),
+                          ),
                         ),
-                        style: GoogleFonts.poppins(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF2D3142),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        AppCopy.text(
-                          'text.enter_the_6_digit_code_from_your_authenticator_a_7feb1b8c',
-                        ),
-                        style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          height: 1.45,
-                          color: const Color(0xFF4B5164),
-                        ),
-                      ),
-                      if (attempts != null) ...[
                         const SizedBox(height: 6),
                         Text(
                           AppCopy.text(
-                            'text.value1_attempts_remaining_500126b5',
-                            arguments: {'value1': (attempts).toString()},
+                            'text.enter_the_6_digit_code_from_your_authenticator_a_7feb1b8c',
                           ),
                           style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            color: const Color(0xFF5D6475),
+                            fontSize: 13,
+                            height: 1.45,
+                            color: const Color(0xFF4B5164),
                           ),
                         ),
+                        if (attempts != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            AppCopy.text(
+                              'text.value1_attempts_remaining_500126b5',
+                              arguments: {'value1': (attempts).toString()},
+                            ),
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              color: const Color(0xFF5D6475),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            _buildTextField(
+              controller: _otpController,
+              hintText: AppCopy.text('text.authenticator_code_fcb600fd'),
+              icon: Icons.pin_outlined,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              onFieldSubmitted: (_) {
+                if (canVerify) _verifyTotp();
+              },
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              validator: (value) {
+                final v = value?.trim() ?? '';
+                if (v.isEmpty) {
+                  return AppCopy.text(
+                    'text.authenticator_code_is_required_452a11c',
+                  );
+                }
+                if (v.length != 6) {
+                  return AppCopy.text('text.enter_the_6_digit_code_fdf4a3a5');
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            _buildPrimaryButton(
+              label: AppCopy.text('text.verify_831765a4'),
+              isLoading: _isVerifyingOtp,
+              onPressed: canVerify ? _verifyTotp : null,
+            ),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: _isVerifyingOtp ? null : _returnToLogin,
+              icon: const Icon(Icons.arrow_back_outlined, size: 18),
+              label: Text(AppCopy.text('text.back_c2954bc2')),
+            ),
+            if (statusMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  statusMessage,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: const Color(0xFF5D6475),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          _buildTextField(
-            controller: _otpController,
-            hintText: AppCopy.text('text.authenticator_code_fcb600fd'),
-            icon: Icons.pin_outlined,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            validator: (value) {
-              final v = value?.trim() ?? '';
-              if (v.isEmpty) {
-                return AppCopy.text(
-                  'text.authenticator_code_is_required_452a11c',
-                );
-              }
-              if (v.length != 6) {
-                return AppCopy.text('text.enter_the_6_digit_code_fdf4a3a5');
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          _buildPrimaryButton(
-            label: AppCopy.text('text.verify_831765a4'),
-            isLoading: _isVerifyingOtp,
-            onPressed: _isVerifyingOtp ? null : _verifyTotp,
-          ),
-          const SizedBox(height: 10),
-          TextButton.icon(
-            onPressed: _isVerifyingOtp ? null : _returnToLogin,
-            icon: const Icon(Icons.arrow_back_outlined, size: 18),
-            label: Text(AppCopy.text('text.back_c2954bc2')),
-          ),
-        ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1177,6 +1248,11 @@ class _LoginPageState extends State<LoginPage> {
               hintText: AppCopy.text('text.authenticator_code_fcb600fd'),
               icon: Icons.pin_outlined,
               keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              onFieldSubmitted: (_) {
+                if (canActivate) _activateEnrollment();
+              },
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),

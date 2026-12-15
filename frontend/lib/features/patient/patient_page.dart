@@ -11,8 +11,14 @@ import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 class PatientPage extends StatefulWidget {
   final bool embedInShell;
   final ValueChanged<int>? onTabChanged;
+  final PatientRepository? repository;
 
-  const PatientPage({super.key, this.embedInShell = false, this.onTabChanged});
+  const PatientPage({
+    super.key,
+    this.embedInShell = false,
+    this.onTabChanged,
+    this.repository,
+  });
 
   @override
   State<PatientPage> createState() => _PatientPageState();
@@ -30,7 +36,7 @@ class _PatientPageState extends State<PatientPage> {
         // Package default staleTime is already 5m; only cut focus-driven refetches.
         refetchOnWindowFocus: false,
         queryFn: () async {
-          final repo = AppDependencies.patientRepository;
+          final repo = widget.repository ?? AppDependencies.patientRepository;
           // Profile + report bundle only — missed doses / prescriptions are not
           // rendered on home (dosage tab + weekly grid cover those).
           final results = await Future.wait([
@@ -226,21 +232,26 @@ class _PatientPageState extends State<PatientPage> {
                                         ),
                                         PortalLayout.labelSpacer,
                                         Text(
-                                          latestINR.toStringAsFixed(1),
-                                          style: const TextStyle(
+                                          latestInrHasData
+                                              ? latestINR.toStringAsFixed(1)
+                                              : '—',
+                                          style: TextStyle(
                                             fontSize: 24,
                                             fontWeight: FontWeight.w900,
-                                            color: Color(0xFF6366F1),
+                                            color: latestInrHasData
+                                                ? const Color(0xFF6366F1)
+                                                : const Color(0xFF64748B),
                                           ),
                                         ),
-                                        Text(
-                                          latestINRDate,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.grey,
+                                        if (latestInrHasData)
+                                          Text(
+                                            latestINRDate,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF64748B),
+                                            ),
                                           ),
-                                        ),
                                       ],
                                     )
                                   : Row(
@@ -263,21 +274,26 @@ class _PatientPageState extends State<PatientPage> {
                                               CrossAxisAlignment.end,
                                           children: [
                                             Text(
-                                              latestINR.toStringAsFixed(1),
-                                              style: const TextStyle(
+                                              latestInrHasData
+                                                  ? latestINR.toStringAsFixed(1)
+                                                  : '—',
+                                              style: TextStyle(
                                                 fontSize: 24,
                                                 fontWeight: FontWeight.w900,
-                                                color: Color(0xFF6366F1),
+                                                color: latestInrHasData
+                                                    ? const Color(0xFF6366F1)
+                                                    : const Color(0xFF64748B),
                                               ),
                                             ),
-                                            Text(
-                                              latestINRDate,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.grey,
+                                            if (latestInrHasData)
+                                              Text(
+                                                latestINRDate,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF64748B),
+                                                ),
                                               ),
-                                            ),
                                           ],
                                         ),
                                       ],
@@ -303,28 +319,15 @@ class _PatientPageState extends State<PatientPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        AppCopy.text(
-                                          'text.instruction_6effe3ff',
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                      Text(
-                                        profile['therapyStartDate'] ?? '',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ],
+                                  Text(
+                                    AppCopy.text(
+                                      'text.instruction_6effe3ff',
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF64748B),
+                                    ),
                                   ),
                                   PortalLayout.labelSpacer,
                                   Text(
@@ -369,14 +372,13 @@ class _PatientPageState extends State<PatientPage> {
                           'label': 'Assigned Doctor',
                           'value': profile['doctorName'] ?? 'Unassigned',
                         },
-                        {'label': 'Relief Doctor', 'value': 'N/A'},
                         {
                           'label': 'Primary Caregiver',
                           'value': profile['caregiver'] ?? 'N/A',
                         },
                         {
                           'label': 'Assigned Therapy',
-                          'value': profile['therapyDrug'] ?? 'Heparin',
+                          'value': _displayTherapyDrug(profile['therapyDrug']),
                         },
                       ]),
                     ),
@@ -385,6 +387,10 @@ class _PatientPageState extends State<PatientPage> {
                     _buildSectionCard(
                       child: InrHistoryTrend(
                         history: history.cast<Map<String, dynamic>>(),
+                        targetMin: (profile['targetINRMin'] as num?)
+                            ?.toDouble(),
+                        targetMax: (profile['targetINRMax'] as num?)
+                            ?.toDouble(),
                       ),
                     ),
                     PortalLayout.sectionSpacer,
@@ -858,6 +864,12 @@ class _PatientPageState extends State<PatientPage> {
     );
   }
 
+  String _displayTherapyDrug(dynamic raw) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isEmpty || text.toUpperCase() == 'N/A') return 'Not recorded';
+    return text;
+  }
+
   /// Prefer flattened profile fields; fall back to raw healthLogs by type.
   String _monitoringValue(
     Map<String, dynamic> profile, {
@@ -894,7 +906,7 @@ class _PatientPageState extends State<PatientPage> {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF94A3B8),
+                        color: Color(0xFF64748B),
                         letterSpacing: 1.0,
                       ),
                     ),
@@ -919,7 +931,7 @@ class _PatientPageState extends State<PatientPage> {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF94A3B8),
+                          color: Color(0xFF64748B),
                           letterSpacing: 1.0,
                         ),
                       ),
@@ -982,6 +994,7 @@ class PatientInrContext extends StatelessWidget {
     final hasReading = reading != null && reading!.isFinite && reading! > 0;
     final within =
         hasReading && validTarget && reading! >= min! && reading! <= max!;
+    final outOfRange = hasReading && validTarget && !within;
     final label = !hasReading
         ? 'No INR recorded'
         : !validTarget
@@ -991,21 +1004,34 @@ class PatientInrContext extends StatelessWidget {
         : reading! > max!
         ? 'Latest INR: Above target'
         : 'Latest INR: Within target';
+    final bgColor = within
+        ? const Color(0xFFDCFCE7)
+        : outOfRange
+        ? const Color(0xFFFEF3C7)
+        : const Color(0xFFF3F4F6);
+    final fgColor = within
+        ? const Color(0xFF166534)
+        : outOfRange
+        ? const Color(0xFF92400E)
+        : const Color(0xFF374151);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: PortalLayout.itemGap,
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: within ? const Color(0xFFDCFCE7) : const Color(0xFFF3F4F6),
+        color: bgColor,
         borderRadius: BorderRadius.circular(PortalLayout.pillRadius),
+        border: outOfRange
+            ? Border.all(color: const Color(0xFFF59E0B), width: 1)
+            : null,
       ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: within ? const Color(0xFF166534) : const Color(0xFF374151),
+          color: fgColor,
         ),
       ),
     );

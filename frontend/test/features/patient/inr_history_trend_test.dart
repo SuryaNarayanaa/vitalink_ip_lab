@@ -146,4 +146,34 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('draws therapeutic target range annotations and dynamic Y interval', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InrHistoryTrend(
+            history: const [
+              {'date': '01-11-2026', 'inr': 2.4},
+              {'date': '12-11-2026', 'inr': 11.2},
+            ],
+            today: DateTime(2026, 11, 13),
+            targetMin: 2.0,
+            targetMax: 3.0,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(data.rangeAnnotations.horizontalRangeAnnotations, hasLength(1));
+    expect(data.rangeAnnotations.horizontalRangeAnnotations.single.y1, 2.0);
+    expect(data.rangeAnnotations.horizontalRangeAnnotations.single.y2, 3.0);
+    expect(data.extraLinesData.horizontalLines, hasLength(2));
+    // maxY = ceil(11.2 + 1) = 13.0 -> interval = ceil(13 / 5) = 3.0
+    expect(data.titlesData.leftTitles.sideTitles.interval, 3.0);
+    expect(tester.takeException(), isNull);
+  });
 }

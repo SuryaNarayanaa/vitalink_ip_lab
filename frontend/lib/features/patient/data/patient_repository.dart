@@ -152,9 +152,11 @@ class PatientRepository {
     final missed = response['missed_doses'];
     return {
       'recent_missed_doses': recent is List
-          ? recent.cast<String>()
+          ? recent.map((e) => e.toString()).toList()
           : <String>[],
-      'missed_doses': missed is List ? missed.cast<String>() : <String>[],
+      'missed_doses': missed is List
+          ? missed.map((e) => e.toString()).toList()
+          : <String>[],
     };
   }
 
@@ -164,7 +166,15 @@ class PatientRepository {
     List<int>? fileBytes,
     String? fileName,
   }) async {
-    if (fileBytes == null || fileName == null) {
+    final hasFileName = fileName != null && fileName.trim().isNotEmpty;
+    if (hasFileName && (fileBytes == null || fileBytes.isEmpty)) {
+      throw ApiException(
+        'Selected file could not be read. Please choose another file or remove the attachment.',
+        kind: ApiErrorKind.badRequest,
+      );
+    }
+
+    if (fileBytes == null || !hasFileName) {
       await _apiClient.post(
         '$_patientBasePath/reports',
         data: {'inr_value': inrValue, 'test_date': testDate},
@@ -364,19 +374,21 @@ class PatientRepository {
     final inrHistory = report['inr_history'];
     if (inrHistory is! List) return [];
 
-    return inrHistory.map((item) {
-      final entry = item as Map<String, dynamic>;
+    final parsed = <Map<String, dynamic>>[];
+    for (final item in inrHistory) {
+      final entry = _asStringKeyMap(item);
+      if (entry == null) continue;
       final isCritical = entry['is_critical'] == true;
       // Prefer server-resolved per-entry bounds; fall back to parent range.
       final resolved = _resolveHistoryEntryRange(entry, parentRange);
 
-      return {
+      parsed.add({
         'id': entry['_id'],
         'date': formatDate(entry['test_date']),
-        'inr': (entry['inr_value'] as num).toDouble(),
-        'notes': entry['notes'] ?? '',
+        'inr': _toDouble(entry['inr_value']),
+        'notes': entry['notes']?.toString() ?? '',
         'isCritical': isCritical,
-        'fileUrl': entry['file_url'] ?? '',
+        'fileUrl': entry['file_url']?.toString() ?? '',
         'uploadedAt': formatDate(entry['uploaded_at']),
         // Keep raw report field names so shared cards can resolve the range.
         'inr_value': entry['inr_value'],
@@ -386,8 +398,9 @@ class PatientRepository {
         'status': isCritical
             ? 'Critical'
             : _getINRStatus(entry['inr_value'], resolved.min, resolved.max),
-      };
-    }).toList();
+      });
+    }
+    return parsed;
   }
 
   /// Prefer finite ordered entry bounds from the server; otherwise parent range.
@@ -421,9 +434,8 @@ class PatientRepository {
     if (report == null) return [];
 
     final prescriptions = <Map<String, dynamic>>[];
-    final medicalConfig =
-        report['medical_config'] as Map<String, dynamic>? ?? {};
-    final weeklyDosage = report['weekly_dosage'] as Map<String, dynamic>? ?? {};
+    final medicalConfig = _asStringKeyMap(report['medical_config']) ?? {};
+    final weeklyDosage = _asStringKeyMap(report['weekly_dosage']) ?? {};
 
     final therapyDrug = medicalConfig['therapy_drug'];
     if (therapyDrug != null) {
@@ -463,14 +475,18 @@ class PatientRepository {
 
     Map<String, dynamic>? latestEntry;
     DateTime? latestDate;
+    DateTime? latestUploadedAt;
 
-    for (final item in inrHistory) {
-      if (item is! Map<String, dynamic>) continue;
+    for (final rawItem in inrHistory) {
+      final item = _asStringKeyMap(rawItem);
+      if (item == null) continue;
       final entryDate = _parseDate(item['test_date']);
+      final entryUploadedAt = _parseDate(item['uploaded_at']);
 
       if (latestEntry == null) {
         latestEntry = item;
         latestDate = entryDate;
+        latestUploadedAt = entryUploadedAt;
         continue;
       }
 
@@ -478,6 +494,15 @@ class PatientRepository {
           (latestDate == null || entryDate.isAfter(latestDate))) {
         latestEntry = item;
         latestDate = entryDate;
+        latestUploadedAt = entryUploadedAt;
+      } else if (entryDate != null &&
+          latestDate != null &&
+          entryDate.isAtSameMomentAs(latestDate) &&
+          entryUploadedAt != null &&
+          (latestUploadedAt == null ||
+              entryUploadedAt.isAfter(latestUploadedAt))) {
+        latestEntry = item;
+        latestUploadedAt = entryUploadedAt;
       }
     }
 
@@ -508,17 +533,20 @@ class PatientRepository {
     );
 
     final updates = response['updates'] as List? ?? const [];
-    return updates.map((event) {
-      final item = Map<String, dynamic>.from(event as Map);
-      return {
+    final parsed = <Map<String, dynamic>>[];
+    for (final event in updates) {
+      final item = _asStringKeyMap(event);
+      if (item == null) continue;
+      parsed.add({
         'id': item['_id']?.toString() ?? '',
         'title': item['title']?.toString() ?? 'Doctor update',
         'message': item['message']?.toString() ?? '',
         'changeType': item['change_type']?.toString() ?? '',
         'createdAt': formatDate(item['created_at']),
         'isRead': item['is_read'] == true,
-      };
-    }).toList();
+      });
+    }
+    return parsed;
   }
 
   Future<Map<String, dynamic>> getDoctorUpdatesSummary() async {
@@ -545,28 +573,27 @@ class PatientRepository {
       },
     );
 
-    final data = raw['data'] is Map<String, dynamic>
-        ? raw['data'] as Map<String, dynamic>
-        : <String, dynamic>{};
-    final notifications = (data['notifications'] as List? ?? const []).map((
-      item,
-    ) {
-      final row = item as Map<String, dynamic>;
-      return {
+    final data = _asStringKeyMap(raw['data']) ?? <String, dynamic>{};
+    final rawNotifications = data['notifications'] as List? ?? const [];
+    final notifications = <Map<String, dynamic>>[];
+    for (final item in rawNotifications) {
+      final row = _asStringKeyMap(item);
+      if (row == null) continue;
+      notifications.add({
         'id': row['_id']?.toString() ?? '',
         'title': row['title']?.toString() ?? 'Notification',
         'message': row['message']?.toString() ?? '',
         'type': row['type']?.toString() ?? 'GENERAL',
         'priority': row['priority']?.toString() ?? 'MEDIUM',
         'isRead': row['is_read'] == true,
-        'createdAt': formatDate(row['created_at']),
-      };
-    }).toList();
+        'createdAt': row['created_at']?.toString() ?? '',
+      });
+    }
 
     return {
       'notifications': notifications,
       'unreadCount': (data['unread_count'] as num?)?.toInt() ?? 0,
-      'pagination': data['pagination'] ?? <String, dynamic>{},
+      'pagination': _asStringKeyMap(data['pagination']) ?? <String, dynamic>{},
     };
   }
 
@@ -598,19 +625,29 @@ class PatientRepository {
   String formatDate(dynamic date) {
     if (date == null) return 'N/A';
     if (date is String) {
+      final trimmed = date.trim();
+      if (trimmed.isEmpty) return 'N/A';
       try {
-        final dt = DateTime.parse(date);
+        final parsed = DateTime.parse(trimmed);
+        final dt = trimmed.contains('T') ? parsed.toLocal() : parsed;
         return '${dt.day.toString().padLeft(2, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.year}';
       } catch (_) {
         return date;
       }
+    }
+    if (date is DateTime) {
+      final dt = date.isUtc ? date.toLocal() : date;
+      return '${dt.day.toString().padLeft(2, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.year}';
     }
     return date.toString();
   }
 
   String _getINRStatus(dynamic value, double min, double max) {
     if (value == null) return 'Unknown';
-    final inr = (value as num).toDouble();
+    final double? inr = value is num
+        ? value.toDouble()
+        : (value is String ? double.tryParse(value) : null);
+    if (inr == null || !inr.isFinite) return 'Unknown';
     if (inr >= min && inr <= max) {
       return 'Normal';
     }

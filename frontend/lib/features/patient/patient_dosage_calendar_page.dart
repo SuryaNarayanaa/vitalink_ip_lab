@@ -34,7 +34,7 @@ class PatientDosageCalendarPage extends StatelessWidget {
       builder: (context, notifications) => UseQuery<Map<String, dynamic>>(
         options: QueryOptions<Map<String, dynamic>>(
           queryKey: PatientQueryKeys.dosageCalendar(3),
-          staleTime: Duration.zero,
+          refetchOnWindowFocus: false,
           queryFn: () => (repository ?? AppDependencies.patientRepository)
               .getDosageCalendar(),
         ),
@@ -58,6 +58,11 @@ class PatientDosageCalendarPage extends StatelessWidget {
               _returnToDosage(context);
               return;
             }
+            final navigator = Navigator.of(context);
+            if (navigator.canPop()) {
+              navigator.pop(index);
+              return;
+            }
             final routes = [
               AppRoutes.patient,
               AppRoutes.patientUpdateINR,
@@ -65,7 +70,7 @@ class PatientDosageCalendarPage extends StatelessWidget {
               AppRoutes.patientHealthReports,
               AppRoutes.patientProfile,
             ];
-            Navigator.of(context).pushReplacementNamed(routes[index]);
+            navigator.pushNamedAndRemoveUntil(routes[index], (_) => false);
           },
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

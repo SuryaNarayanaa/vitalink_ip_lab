@@ -2,9 +2,12 @@ import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
+import 'package:frontend/core/network/api_client.dart';
+import 'package:frontend/core/query/patient_query_keys.dart';
 import 'package:frontend/app/routers.dart';
 import 'package:frontend/core/utils/phone_utils.dart';
 import 'package:frontend/core/widgets/index.dart';
+import 'package:frontend/features/patient/data/patient_repository.dart';
 
 class PatientProfileContent extends StatelessWidget {
   final Map<String, dynamic> profile;
@@ -66,9 +69,7 @@ class PatientProfileContent extends StatelessWidget {
                   ),
                   PortalLayout.itemSpacer,
                   PatientInfoSmallCard(
-                    icon: profile['gender'] == 'Female'
-                        ? Icons.female
-                        : Icons.male,
+                    icon: _genderIcon(profile['gender']),
                     label: AppCopy.text('text.gender_a72c0ba0'),
                     value: profile['gender'] ?? 'N/A',
                     color: const Color(0xFF10B981),
@@ -89,9 +90,7 @@ class PatientProfileContent extends StatelessWidget {
                   PortalLayout.columnSpacer,
                   Expanded(
                     child: PatientInfoSmallCard(
-                      icon: profile['gender'] == 'Female'
-                          ? Icons.female
-                          : Icons.male,
+                      icon: _genderIcon(profile['gender']),
                       label: AppCopy.text('text.gender_a72c0ba0'),
                       value: profile['gender'] ?? 'N/A',
                       color: const Color(0xFF10B981),
@@ -104,7 +103,7 @@ class PatientProfileContent extends StatelessWidget {
             PatientInfoCard(
               icon: Icons.medical_services,
               label: AppCopy.text('text.therapy_drug_5d5334d0'),
-              value: profile['therapyDrug'] ?? 'Warfarin',
+              value: _displayTherapyDrug(profile['therapyDrug']),
               color: const Color(0xFF8B5CF6),
             ),
             PortalLayout.itemSpacer,
@@ -132,6 +131,18 @@ class PatientProfileContent extends StatelessWidget {
         );
       },
     );
+  }
+
+  static IconData _genderIcon(dynamic gender) {
+    if (gender == 'Female') return Icons.female;
+    if (gender == 'Male') return Icons.male;
+    return Icons.person_outline;
+  }
+
+  static String _displayTherapyDrug(dynamic raw) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isEmpty || text.toUpperCase() == 'N/A') return 'Not recorded';
+    return text;
   }
 
   Widget _buildAvatar({double diameter = 100}) {
@@ -622,8 +633,16 @@ class PatientActionButtons extends StatelessWidget {
   }
 
   Future<void> _performLogout(BuildContext context) async {
-    await AppDependencies.authRepository.logout();
-    await QueryCache.instance.clear();
+    try {
+      await AppDependencies.authRepository.logout();
+    } catch (_) {
+      // Best-effort server logout; always clear local caches and return to login.
+    }
+    try {
+      await QueryCache.instance.clear();
+    } catch (_) {
+      // Cache cleanup must not block navigation to login.
+    }
     if (context.mounted) {
       Navigator.of(
         context,
@@ -635,11 +654,13 @@ class PatientActionButtons extends StatelessWidget {
 class PatientEditProfileModal extends StatefulWidget {
   final Map<String, dynamic> profile;
   final VoidCallback onSuccess;
+  final PatientRepository? repository;
 
   const PatientEditProfileModal({
     super.key,
     required this.profile,
     required this.onSuccess,
+    this.repository,
   });
 
   @override
@@ -649,6 +670,7 @@ class PatientEditProfileModal extends StatefulWidget {
 
 class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
   final _formKey = GlobalKey<FormState>();
+  final ScrollController _scrollController = ScrollController();
 
   late final TextEditingController _nameController;
   late final TextEditingController _ageController;
@@ -701,6 +723,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _nameController.dispose();
     _ageController.dispose();
     _phoneController.dispose();
@@ -750,39 +773,47 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
 
       final nextOfKin = <String, dynamic>{};
       final kinName = _kinNameController.text.trim();
-      if (kinName.isNotEmpty && kinName.toUpperCase() != 'N/A') {
-        nextOfKin['name'] = kinName;
-      }
+      nextOfKin['name'] = kinName.toUpperCase() == 'N/A' ? '' : kinName;
       final kinPhone = PhoneUtils.formatForApi(_kinPhoneController.text);
-      if (kinPhone != null) {
-        nextOfKin['phone'] = kinPhone;
-      }
-      final caregiver = _caregiverController.text.trim();
-      if (caregiver.isNotEmpty && caregiver.toUpperCase() != 'N/A') {
-        nextOfKin['relation'] = caregiver;
-      }
-      if (nextOfKin.isNotEmpty) {
-        demographics['next_of_kin'] = nextOfKin;
-      }
+      nextOfKin['phone'] = kinPhone ?? '';
+      final caregiverRelation = _caregiverController.text.trim();
+      nextOfKin['relation'] = caregiverRelation.toUpperCase() == 'N/A'
+          ? ''
+          : caregiverRelation;
+      demographics['next_of_kin'] = nextOfKin;
 
-      await AppDependencies.patientRepository.updateProfile(
-        demographics: demographics,
-      );
+      await (widget.repository ?? AppDependencies.patientRepository)
+          .updateProfile(demographics: demographics);
 
       if (mounted) {
+        try {
+          final queryClient = QueryClientProvider.of(context);
+          queryClient.invalidateQueries(PatientQueryKeys.profileFull());
+          queryClient.invalidateQueries(PatientQueryKeys.homeData());
+        } catch (_) {
+          // Ignore if modal is mounted outside QueryClientProvider in tests.
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               AppCopy.text('text.profile_updated_successfully_d53e34c6'),
             ),
-            backgroundColor: Color(0xFF10B981),
+            backgroundColor: const Color(0xFF10B981),
           ),
         );
         widget.onSuccess();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString());
+        final message = e is ApiException ? e.message : e.toString();
+        setState(() => _error = message);
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+          );
+        }
       }
     } finally {
       if (mounted) {
@@ -824,6 +855,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
 
           Expanded(
             child: SingleChildScrollView(
+              controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
               child: Form(
                 key: _formKey,
@@ -869,7 +901,8 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
                       controller: _nameController,
                       label: AppCopy.text('text.name_fe07306'),
                       icon: Icons.person_outline,
-                      validator: (v) => v!.isEmpty ? 'Required' : null,
+                      validator: (v) =>
+                          (v?.trim().isEmpty ?? true) ? 'Required' : null,
                     ),
                     const SizedBox(height: 16),
                     LayoutBuilder(
@@ -941,7 +974,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
                     _buildSectionTitle('Caregiver & Kin'),
                     _buildTextField(
                       controller: _caregiverController,
-                      label: AppCopy.text('text.caregiver_name_e148e694'),
+                      label: 'Next of Kin / Caregiver Relation',
                       icon: Icons.handshake_outlined,
                     ),
                     const SizedBox(height: 16),

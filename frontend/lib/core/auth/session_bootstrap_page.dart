@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/app/routers.dart';
+import 'package:frontend/core/di/app_dependencies.dart';
 import 'package:frontend/core/storage/secure_storage.dart';
 import 'package:frontend/features/login/models/login_models.dart';
 
@@ -15,7 +16,7 @@ class SessionBootstrapPage extends StatefulWidget {
 }
 
 class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
-  final SecureStorage _storage = SecureStorage();
+  final SecureStorage _storage = AppDependencies.secureStorage;
 
   @override
   void initState() {
@@ -107,7 +108,6 @@ String resolveSessionLandingRoute(String role, String? requestedRoute) {
   final routes = switch (role) {
     'PATIENT' => [
       AppRoutes.patient,
-      AppRoutes.patientRecords,
       AppRoutes.patientProfile,
       AppRoutes.patientUpdateINR,
       AppRoutes.patientTakeDosage,
