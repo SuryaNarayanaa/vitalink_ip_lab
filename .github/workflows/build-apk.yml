@@ -33,7 +33,9 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Keep in sync with frontend-ci.yml and Android Gradle wrapper (8.14 / AGP 8.11.1 / Java 17).
           channel: stable
+          flutter-version: "3.44.8"
           cache: true
 
       - name: Restore Firebase Android configuration

@@ -25,8 +25,8 @@ flowchart TD
 | Backend CI | Backend push/PR | Reject tracked uploads, OpenAPI lint, production and full-tree dependency audits at high/critical severity, TypeScript build, Jest coverage |
 | Backend CD | Main backend/deploy changes or manual | Repeats build/tests, SSH deploy, readiness check, automatic rollback attempt |
 | Frontend CI | Frontend push/PR/manual | Flutter 3.44.8 dependency restore, analyze, tests |
-| Build APK | Every push/manual | Firebase config + release signing from secrets, release APK with hosted API defines, artifact upload |
-| Web/Docs Pages | Main/manual | Flutter web build plus validated MkDocs build, one combined Pages artifact (GitHub Pages `build_type: workflow`) |
+| Build APK | Every push/manual | Flutter 3.44.8, Firebase config + release signing from secrets, release APK with hosted API defines, artifact upload |
+| Web/Docs Pages | Main/manual | Flutter 3.44.8 web build plus validated MkDocs build, one combined Pages artifact (GitHub Pages `build_type: workflow`) |
 | Documentation CI | Docs and source-of-truth changes | Contract parity, links, OpenAPI, Mermaid (Puppeteer no-sandbox config), Structurizr, strict MkDocs build |
 
 ## Required CI secrets
