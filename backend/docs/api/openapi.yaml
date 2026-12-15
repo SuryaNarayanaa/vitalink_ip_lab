@@ -618,6 +618,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/LoginRateLimited"
 
   /patient/profile:
     get:
@@ -654,13 +658,19 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /patient/reports:
     get:
       tags: [Patient]
       summary: Get patient reports and care data
+      parameters:
+        - $ref: "#/components/parameters/IncludeUrlsQuery"
       responses:
         "200":
           description: Patient report payload
@@ -668,14 +678,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PatientReportsResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
       tags: [Patient]
       summary: Submit INR report
-      description: Submit INR value, test date, and optional report attachment.
+      description: Submit INR value (finite positive number or decimal string up to 20), test date, and optional report attachment (`application/pdf`, `image/png`, `image/jpeg`, or `image/jpg` up to 10 MB).
       requestBody:
         required: true
         content:
@@ -693,8 +707,18 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
         "507":
           $ref: "#/components/responses/InsufficientStorage"
 
@@ -763,7 +787,8 @@ paths:
   /patient/health-logs:
     post:
       tags: [Patient]
-      summary: Create or replace health log by type
+      summary: Append patient health log entry
+      description: Appends a new timestamped health log entry to `health_logs`, preserving prior history and doctor feedback.
       requestBody:
         required: true
         content:
@@ -783,6 +808,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /patient/profile-pic:
     post:
@@ -805,6 +832,16 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
         "507":
           $ref: "#/components/responses/InsufficientStorage"
 
@@ -965,7 +1002,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageOnlyResponse"
+                $ref: "#/components/schemas/UnreadNotificationCountResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -1060,6 +1097,14 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
         "507":
           $ref: "#/components/responses/InsufficientStorage"
 
@@ -1084,7 +1129,18 @@ paths:
       description: >
         Returns patients assigned to the authenticated doctor in the same
         hospital whose account_status is Active. Discharged and deceased
-        patients are omitted even if the assignment is retained.
+        patients are omitted even if the assignment is retained. Supports
+        optional pagination (`page`, `limit`) and case-insensitive `search`
+        by patient name or OP number (`login_id`).
+      parameters:
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/LimitQuery"
+        - in: query
+          name: search
+          required: false
+          schema:
+            type: string
+          description: Optional case-insensitive filter matched against patient name or OP number (login_id)
       responses:
         "200":
           description: Patients retrieved
@@ -1094,6 +1150,8 @@ paths:
                 $ref: "#/components/schemas/DoctorPatientListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags: [Doctor]
       summary: Create patient under current doctor
@@ -1114,6 +1172,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
 
@@ -1164,6 +1224,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /doctors/patients/{op_num}/dosage:
     put:
@@ -1192,6 +1254,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /doctors/patients/{op_num}/reports:
     get:
@@ -1199,6 +1263,7 @@ paths:
       summary: List patient INR reports
       parameters:
         - $ref: "#/components/parameters/OpNumPath"
+        - $ref: "#/components/parameters/IncludeUrlsQuery"
       responses:
         "200":
           description: Reports retrieved
@@ -1206,6 +1271,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DoctorReportListResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1262,6 +1329,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /doctors/patients/{op_num}/config:
     put:
@@ -1290,6 +1359,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /doctors/patients/{op_num}/instructions:
     put:
@@ -1318,6 +1389,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /doctors/notifications:
     get:
@@ -1408,7 +1481,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageOnlyResponse"
+                $ref: "#/components/schemas/UnreadNotificationCountResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -3075,6 +3148,33 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /devices:
+    delete:
+      tags: [Devices]
+      summary: Deregister an FCM device token by token value
+      description: |
+        Deactivates the caller's active device token document matching the provided `fcm_token`.
+        Ownership is enforced by matching both `fcm_token` and the authenticated user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceDeregisterByTokenRequest"
+      responses:
+        "200":
+          description: Device token deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageOnlyResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /devices/register:
     post:
       tags: [Devices]
@@ -3252,6 +3352,14 @@ components:
         type: string
         pattern: "^[0-9]{2}-[0-9]{2}-[0-9]{4}$"
       description: Date in DD-MM-YYYY format
+    IncludeUrlsQuery:
+      in: query
+      name: include_urls
+      required: false
+      schema:
+        type: string
+        enum: ["true", "false"]
+      description: When set to "true", resolves short-lived (15-minute) presigned download URLs for attached report files. Defaults to omitting presigned URLs and returning `has_file` indicators.
 
   responses:
     BadRequest:
@@ -3316,6 +3424,24 @@ components:
             $ref: "#/components/schemas/RateLimitResponse"
     InsufficientStorage:
       description: File storage provider failure
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UnprocessableEntity:
+      description: Unprocessable entity (for example, file rejected by malware scanner)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    BadGateway:
+      description: Upstream storage or provider failure
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ServiceUnavailable:
+      description: Dependent security or storage service temporarily unavailable
       content:
         application/json:
           schema:
@@ -3407,13 +3533,40 @@ components:
       properties:
         fcm_token:
           type: string
-          minLength: 1
+          minLength: 20
+          maxLength: 4096
           description: Physical FCM registration token for this device
         platform:
           $ref: "#/components/schemas/DevicePlatform"
         app_version:
           type: string
+          minLength: 1
+          maxLength: 100
           description: Optional client application version string
+
+    DeviceDeregisterByTokenRequest:
+      type: object
+      required: [fcm_token]
+      properties:
+        fcm_token:
+          type: string
+          minLength: 20
+          maxLength: 4096
+          description: Physical FCM registration token to deactivate for the authenticated user
+
+    UnreadNotificationCountResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [unread_count]
+              properties:
+                unread_count:
+                  type: integer
+                  minimum: 0
+                  description: Number of unread, non-cancelled notifications for the authenticated user
 
     DeviceRegisterResponse:
       allOf:
@@ -3597,10 +3750,13 @@ components:
       properties:
         current_password:
           type: string
+          minLength: 1
+          maxLength: 1024
           format: password
         new_password:
           type: string
           minLength: 8
+          maxLength: 1024
           format: password
           pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$"
 
@@ -3930,14 +4086,15 @@ components:
 
     DosageSchedule:
       type: object
+      description: Weekly medication dosage schedule in mg/day (each daily dose is bounded at 0 to 100 mg/day).
       properties:
-        monday: { type: number, default: 0 }
-        tuesday: { type: number, default: 0 }
-        wednesday: { type: number, default: 0 }
-        thursday: { type: number, default: 0 }
-        friday: { type: number, default: 0 }
-        saturday: { type: number, default: 0 }
-        sunday: { type: number, default: 0 }
+        monday: { type: number, minimum: 0, maximum: 100, default: 0 }
+        tuesday: { type: number, minimum: 0, maximum: 100, default: 0 }
+        wednesday: { type: number, minimum: 0, maximum: 100, default: 0 }
+        thursday: { type: number, minimum: 0, maximum: 100, default: 0 }
+        friday: { type: number, minimum: 0, maximum: 100, default: 0 }
+        saturday: { type: number, minimum: 0, maximum: 100, default: 0 }
+        sunday: { type: number, minimum: 0, maximum: 100, default: 0 }
 
     MedicalHistoryItem:
       type: object
@@ -4332,7 +4489,13 @@ components:
       required: [inr_value, test_date]
       properties:
         inr_value:
-          type: string
+          description: Finite positive INR value (> 0 and <= 20), accepted as a number or positive decimal string.
+          oneOf:
+            - type: number
+              exclusiveMinimum: 0
+              maximum: 20
+            - type: string
+              pattern: "^\\d+(?:\\.\\d+)?$"
           example: "2.7"
         test_date:
           type: string
@@ -4341,7 +4504,7 @@ components:
         file:
           type: string
           format: binary
-          description: Optional PDF or image up to 10 MB
+          description: Optional PDF, PNG, JPEG, or JPG (`image/jpg`) attachment up to 10 MB
 
     PatientReportSubmitResponse:
       allOf:
@@ -4518,6 +4681,16 @@ components:
                   type: array
                   items:
                     $ref: "#/components/schemas/DoctorPatientSummary"
+                pagination:
+                  type: object
+                  description: Returned when optional `page` or `limit` query parameters are supplied.
+                  properties:
+                    page: { type: integer, minimum: 1 }
+                    limit: { type: integer, minimum: 1, maximum: 100 }
+                    total: { type: integer, minimum: 0 }
+                    pages: { type: integer, minimum: 0 }
+                    hasNext: { type: boolean }
+                    hasPrev: { type: boolean }
 
     DoctorPatientDetailResponse:
       allOf:
@@ -4532,6 +4705,9 @@ components:
 
     DoctorCreatePatientRequest:
       type: object
+      description: |
+        Creates a patient profile and login under the authenticated doctor.
+        Cross-bound validation requires `target_inr_min < target_inr_max` (defaulting to `2.0` and `3.0` when omitted).
       required:
         - name
         - op_num
@@ -4541,11 +4717,14 @@ components:
       properties:
         name:
           type: string
+          maxLength: 200
         op_num:
           type: string
+          maxLength: 100
         age:
-          type: number
-          maximum: 100
+          type: integer
+          minimum: 1
+          maximum: 120
         gender:
           type: string
           enum: [Male, Female, Other]
@@ -4553,10 +4732,17 @@ components:
           $ref: "#/components/schemas/PrimaryPhoneNumber"
         target_inr_min:
           type: number
+          exclusiveMinimum: 0
+          maximum: 20
+          description: Lower target INR bound (> 0, <= 20); must be strictly less than `target_inr_max` (defaults to 2.0 when omitted).
         target_inr_max:
           type: number
+          exclusiveMinimum: 0
+          maximum: 20
+          description: Upper target INR bound (> 0, <= 20); must be strictly greater than `target_inr_min` (defaults to 3.0 when omitted).
         therapy:
           type: string
+          enum: [Warfarin, Heparin, Dabigatran, Rivaroxaban, Acitrom]
         therapy_start_date:
           type: string
           example: 05-07-2026
@@ -4564,14 +4750,19 @@ components:
           $ref: "#/components/schemas/DosageSchedule"
         medical_history:
           type: array
+          maxItems: 50
           items:
             $ref: "#/components/schemas/MedicalHistoryItem"
         kin_name:
           type: string
+          maxLength: 200
         kin_relation:
           type: string
+          maxLength: 100
         kin_contact_number:
           type: string
+          minLength: 5
+          maxLength: 30
 
     DoctorPatientCreateResponse:
       allOf:

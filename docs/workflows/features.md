@@ -44,7 +44,7 @@ When login returns `TOTP_ENROLLMENT_REQUIRED`, the Flutter login page loads pass
 
 ## Patient INR report upload
 
-The Update INR form rejects empty, non-decimal, zero, and values above 20 before `POST /patient/reports`, matching `reportSchema`.
+The Update INR form rejects empty, non-decimal, zero, and values above 20 before `POST /patient/reports`, matching `reportSchema` (which accepts a finite positive number or positive decimal string up to 20, plus optional PDF, PNG, JPEG, or JPG `image/jpg` attachments up to 10 MB). `POST /patient/health-logs` appends a new timestamped entry (`$push`) rather than overwriting prior entries, preserving longitudinal patient history and doctor feedback.
 
 ```mermaid
 flowchart TD
@@ -84,6 +84,8 @@ stateDiagram-v2
     Missed --> Escalated: threshold within configured window reached
     Escalated --> NotificationCreated
 ```
+
+Scheduled passes in `dosage.scheduler.ts` and `clinical-reminder.scheduler.ts` coordinate across replicas with a best-effort distributed Redis lock (falling back to local execution when Redis is unconfigured or unavailable) and set a 90-day `expires_at` TTL on created reminder notifications. `dosage.scheduler.ts` skips patients who have already recorded today's dose, and `clinical-reminder.scheduler.ts` skips missed-dose escalation when `therapy_start_date` is absent, aligning with the doctor attention overview.
 
 ## Doctor review and care-plan update
 
@@ -241,7 +243,9 @@ When saving a patient's next review date, Update immediately changes to an Updat
 
 The doctor landing page defaults to responsive patient cards, with a Cards/Table toggle, Needs attention and All patients filters, search, and refresh. Cards form one to four columns as screen width permits. Touching a card selects the patient; its View details action opens the record. Switching views preserves selection, search and attention filters. The table fills the available width on larger screens. Columns are Name, OP number, Action, and Attention. Action opens the patient record with View; it is not a clinical status. Missing or blank OP numbers show OP number missing and cannot be selected or opened. Touching a row highlights one selected patient and enables the bottom Reports icon. Reports opens the existing report page with that patient selected, without an intervening patient-detail screen. Selecting another row changes report context; returning Home preserves the selection. Successful roster refresh clears selection if the patient is no longer present. Search and attention filtering do not clear an otherwise valid selection. Both cards and table rows enable the same selected-patient Reports workflow.
 
-The roster is scoped to Active patient profiles assigned to the doctor in the same hospital, with active login accounts. Summaries omit full clinical arrays. Workflow ordering is pending reports first, due/overdue reviews second, other follow-up reasons third, and no outstanding work last. Waiting upload time and stable ID break ties. Individual INR targets are shown inside patient records and report review, and do not assign clinical urgency. New INR submissions no longer use global thresholds to set critical status or send urgent/critical INR copy. Legacy/manual critical fields are retained for compatibility and not used by this overview or the shared report cards. Attention labels use a padded vertical list; each row grows to contain every label. Narrow screens scroll horizontally.
+The roster is scoped to Active patient profiles assigned to the doctor in the same hospital, with active login accounts. `GET /api/v1/doctors/patients` supports optional `page`, `limit`, and `search` (name or OP number) query parameters while remaining backwards-compatible when omitted; `GET /api/v1/doctors/patients/{op_num}/reports` and `GET /api/v1/patient/reports` omit presigned file URLs by default and resolve 15-minute presigned URLs on demand when `include_urls=true` is supplied. Summaries omit full clinical arrays. Workflow ordering is pending reports first, due/overdue reviews second, other follow-up reasons third, and no outstanding work last. Waiting upload time and stable ID break ties. Individual INR targets are shown inside patient records and report review, and do not assign clinical urgency. New INR submissions no longer use global thresholds to set critical status or send urgent/critical INR copy. Legacy/manual critical fields are retained for compatibility and not used by this overview or the shared report cards. Attention labels use a padded vertical list; each row grows to contain every label. Narrow screens scroll horizontally.
+
+Dead legacy navigation surfaces—including the unreachable `/patient-records` route (`PatientRecordsPage`) and superseded legacy doctor report screens/widgets (`doctor_patient_reports_page.dart` and legacy report cards/modals)—have been removed in favor of the active shell and shared report workflows.
 
 Reports persist pending/reviewed status. Doctors select a row and open Reports, or open a patient record and select Review patient reports, then read the report, optionally add notes, and explicitly enable Record report review before saving. The existing update route accepts `mark_reviewed: true`; the server supplies reviewer and time. Notes alone and notification reads do not complete review. Older entries without metadata show Review status unknown and remain discoverable through attention labels and the Needs attention view. There is no automatic historical backfill. Report review invalidates roster, detail, and report caches; patient navigation also refreshes roster data.
 

@@ -7,17 +7,17 @@ Every actor has a `User` identity and one role-specific profile. `user_type` is 
 ## Password authentication
 
 - Passwords are salted and hashed in a Mongoose pre-validation hook using the backend password utilities.
-- Current input policy requires at least eight characters with uppercase, lowercase, digit, and special character.
+- Current input policy requires at least eight characters with uppercase, lowercase, digit, and special character; `POST /auth/change-password` additionally caps password inputs at 1024 characters.
 - Recent salted hashes are retained in hidden password history; the configured default history count is five.
 - Password expiry defaults to 90 days; forced/expired password state limits allowed routes to identity and password/MFA recovery surfaces.
-- Failed credentials update per-account lockout state. Defaults are five failures and a 15-minute lock window.
-- Login endpoints also use IP rate limiting outside development/test.
+- Failed credentials update per-account lockout state. Defaults are five failures and a 15-minute lock window. `POST /auth/change-password` also checks account lockout (`423 Locked`) and records failed current-password attempts toward the lockout budget.
+- Login endpoints and `POST /auth/change-password` use IP rate limiting (`authLimiter`, `429 Too Many Requests`) outside development/test.
 
 ## Multi-factor paths
 
 ### Doctor and patient phone OTP
 
-When the primary phone's verification status is `PENDING`, password acceptance creates a challenge bound to the user, role, profile, phone hash, and current security generation. Twilio Verify sends/checks the SMS code. Attempts, resend limits, cooldown, expiry, provider reservation, and terminal retention are persisted.
+When the primary phone's verification status is `PENDING`, password acceptance creates a challenge bound to the user, role, profile, phone hash, and current security generation. Twilio Verify sends/checks the SMS code. Attempts, resend limits, cooldown, expiry, provider reservation, and terminal retention are persisted. Challenge issuance and verification enforce per-account lockout (`423 Locked`) and active hospital access (`403 Forbidden`), count genuine wrong OTP codes (including the final wrong attempt that transitions `PENDING -> LOCKED`, without double-counting already-locked challenges) toward account lockout, and revalidate account and hospital eligibility before marking the phone verified and issuing a session.
 
 Changing a primary phone resets verification to `PENDING`; a new OTP is required. The source does not implement an OTP bypass for test accounts.
 
@@ -36,13 +36,13 @@ Sensitive administrator writes require action-local step-up verification. Creati
 3. The refresh token is a 48-byte opaque random value. Only its SHA-256 hash is stored.
 4. Every protected request verifies the JWT and then checks the current user, exact active session, security generation, access/absolute expiry, role, account state, hospital state, and password policy.
 5. Refresh rotates both the access token ID and refresh hash atomically. Reuse of a previous hash revokes the current family.
-6. Logout, credential change/reset, MFA reset, account disablement, and security-version changes revoke or invalidate sessions.
+6. Logout, credential change/reset, MFA reset, account disablement, session revocation, refresh-token reuse revocation, and security-version changes revoke or invalidate sessions, immediately evict matching SSE notification streams (locally and across replicas via Redis pub/sub), and deactivate session-bound (or all user) `DeviceToken` push tokens. Clients can also explicitly deregister a physical token via `DELETE /api/devices` with `{ fcm_token }`.
 
 The administrator sidebar includes Personal Security for every administrator role, independently of platform and tenant management capabilities. Administrators, including App Admins, can open **Personal Security > Change password** to reach the authenticated `/change-password` screen. Enter the current password, new password, and confirmation. The existing `POST /auth/change-password` endpoint enforces password policy and invalidates existing sessions; after saving, sign in again with the new password. The password control remains available even if MFA status fails to load.
 
 `GET /auth/sessions` returns up to 100 active sessions owned by the caller, with the current session identified. `DELETE /auth/sessions/{id}` revokes only an active session owned by the caller. The Personal Security screen shows device, last use, and IP details and can revoke a selected session. Revoking the current session clears local authentication state and returns to sign-in.
 
-The code does not explicitly pin a JWT algorithm in `jwt.sign`/`jwt.verify`; that is recorded as a recommended hardening item rather than described as an implemented pin.
+Notification stream tickets explicitly pin `HS256` in `jwt.sign`/`jwt.verify` (`notification-stream-ticket.service.ts`). Access-token helpers in `jwt.utils.ts` do not yet explicitly pin a JWT algorithm; pinning access-token verification remains a recommended hardening item.
 
 ## Role and relationship authorization
 
@@ -52,7 +52,7 @@ The code does not explicitly pin a JWT algorithm in `jwt.sign`/`jwt.verify`; tha
 - Doctor services enforce assignment and same-hospital eligibility for patient data.
 - Administrator routes resolve persisted V2 capabilities and scope, then require global/tenant and mutation policy.
 - Files are authorized through the owning domain record plus `FileAsset` owner, tenant, purpose, status, and patient context.
-- SSE accepts either a bearer header or a 30-second single-use ticket bound to user, role, session, access token ID, and security generation.
+- SSE accepts either a bearer header (which also enforces active hospital access via `hasHospitalAccess`) or a 30-second single-use `HS256`-pinned ticket bound to user, role, session, access token ID, and security generation. Active SSE connections track session ID, security version, and expiry (evicting expired streams on heartbeat and immediately closing streams on logout, session revocation, or password change, propagated across replicas over Redis pub/sub). Per-IP SSE concurrency is bounded by `MAX_STREAMS_PER_IP` (default `50`).
 
 ## Client token handling
 

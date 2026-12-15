@@ -206,6 +206,8 @@ def extract_implemented_routes() -> set[str]:
 def normalize_express_route(route: str) -> str:
     method, path = route.split(" ", 1)
     path = re.sub(r":([^/]+)", r"{\1}", path)
+    if path != "/":
+        path = path.rstrip("/")
     return f"{method} {path}"
 
 

@@ -22,9 +22,9 @@ Doctor name, department, primary contact, phone verification state, profile-imag
 <!-- model: PatientProfile -->
 ### `PatientProfile` / `patientprofiles`
 
-Primary clinical document. It embeds demographics and next of kin, medical configuration, medical history, seven-day dosage schedule, INR history, health logs, account/assignment-conflict state, profile-image metadata, file-operation leases, and purge progress. References include `hospital_id`, assigned doctor `User._id`, and file assets. `login_id`/OP number remains on `User`, not this profile.
+Primary clinical document. It embeds demographics and next of kin (with `next_of_kin` `maxlength` constraints: `name` 200, `relation` 100, `phone` 30), medical configuration (`target_inr.min` and `target_inr.max` bounded to `> 0` and `<= 20` with `min < max` enforced by validator and `pre('validate')` hook), medical history, seven-day dosage schedule (`DosageScheduleSchema`, each daily dose bounded to `0..100` mg/day), INR history, health logs, account/assignment-conflict state, profile-image metadata, file-operation leases, and purge progress. References include `hospital_id`, assigned doctor `User._id`, and file assets. `login_id`/OP number remains on `User`, not this profile. Compound indexes `{ assigned_doctor_id: 1, hospital_id: 1, account_status: 1 }` and `{ account_status: 1, hospital_id: 1 }` support tenant-scoped roster and status queries.
 
-INR history entries now optionally persist `review_status` (`pending` or `reviewed`), `reviewed_at`, and `reviewed_by` referencing the doctor User. New uploads explicitly set pending. Historical entries without a status remain unknown; notes and notification reads are not proof of review. No default or retrospective migration labels older reports reviewed. No collection or index is added.
+INR history entries now optionally persist `review_status` (`pending` or `reviewed`), `reviewed_at`, and `reviewed_by` referencing the doctor User. New uploads explicitly set pending. Historical entries without a status remain unknown; notes and notification reads are not proof of review. No default or retrospective migration labels older reports reviewed.
 
 ## Authentication and delivery factors
 
@@ -48,7 +48,7 @@ Administrator authenticator challenge bound to factor and user security generati
 <!-- model: DeviceToken -->
 ### `DeviceToken` / `devicetokens`
 
-Current ownership of an FCM token, platform (`android`, `ios`, `web`), optional app version, active state, and refresh time. `fcm_token` is globally unique; registration transfers the physical token to its current user.
+Current ownership of an FCM token, platform (`android`, `ios`, `web`), optional app version, optional `session_id` (binding the token to the `AuthSession` that registered it for session-scoped cleanup on logout/revocation), active state, and refresh time. `fcm_token` is globally unique; registration transfers the physical token to its current user. Indexes cover `{ fcm_token: 1 }` (unique), `{ user_id: 1, is_active: 1 }`, and `{ user_id: 1, session_id: 1, is_active: 1 }`.
 
 ## Tenancy, files, and billing
 
@@ -72,7 +72,7 @@ Hospital billing document with unique invoice number, `YYYY-MM` billing period, 
 <!-- model: Notification -->
 ### `Notification` / `notifications`
 
-In-app user notification with type, priority, title/message/data, read state, action URL, optional idempotent `reminder_key`, push intent/cancellation markers, clinical delivery validity, and optional expiry. TTL, user inbox, reminder uniqueness, and outbox-repair indexes are defined.
+In-app user notification with type, priority, title/message/data, read state, action URL, optional idempotent `reminder_key`, push intent/cancellation markers, clinical delivery validity, and optional expiry (`expires_at`, set to 90 days by scheduled `DOSAGE_REMINDER` and clinical reminder jobs). TTL (`{ expires_at: 1 }`), user inbox (`{ user_id: 1, createdAt: -1 }`, `{ user_id: 1, type: 1, createdAt: -1 }`, `{ user_id: 1, is_read: 1, createdAt: -1 }`), reminder uniqueness, and outbox-repair indexes are defined.
 
 <!-- model: NotificationDelivery -->
 ### `NotificationDelivery` / `notificationdeliveries`
@@ -116,10 +116,10 @@ One active runtime configuration with INR critical thresholds, session timeout, 
 
 | Structure | Important fields |
 | --- | --- |
-| Demographics | name, bounded integer age, gender, phone verification, next of kin |
-| Medical configuration | diagnosis, therapy drug/start, target INR min/max, next review, instructions, taken-dose dates |
+| Demographics | name, bounded integer age (1..120), gender, phone verification, next of kin (bounded lengths: name 200, relation 100, phone 30) |
+| Medical configuration | diagnosis, therapy drug/start, target INR min/max (0 < min < max <= 20), next review, instructions, taken-dose dates |
 | Medical history | diagnosis and duration value/unit |
-| Weekly dosage | Monday through Sunday non-negative finite numbers |
+| Weekly dosage | Monday through Sunday finite numbers bounded to 0..100 mg/day |
 | INR history | test/upload dates, INR value, critical flag, storage key/FileAsset, notes |
 | Health logs | date, enumerated type, description, feedback |
 | Assignment conflict | detected time, attempted/previous doctor and bounded reason |
