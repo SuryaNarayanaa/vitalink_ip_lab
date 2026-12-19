@@ -170,6 +170,7 @@ describe('Workstream A hardening', () => {
 
     test('resolveStreamUserOrThrow enforces hasHospitalAccess on Bearer token path', async () => {
       jest.spyOn(authProvider, 'validateAuthToken').mockResolvedValueOnce({
+        hospitalId: 'h1',
         payload: { user_id: 'u1', user_type: UserType.PATIENT, session_id: 's1' } as any,
         user: { _id: 'u1', is_active: true, user_type: UserType.PATIENT, security_version: 1 } as any,
       })

@@ -1,4 +1,50 @@
 # Documentation validation report
+## Role-specific animated vector onboarding redesign, 2026-12-20
+
+Redesigned first-run onboarding (`frontend/lib/features/onboarding/onboarding_page.dart`, `models/onboarding_models.dart`, `widgets/onboarding_controls.dart`, `widgets/patient_onboarding_scenes.dart`, `widgets/doctor_onboarding_scenes.dart`, and seven hand-authored `viewBox`-only clinical SVGs in `frontend/assets/onboarding/*.svg`) with distinct interactive three-step experiences for patients and doctors on the shared `ProfilePalette` slate/indigo surface, removing runtime `GoogleFonts` network fetches and replacing flat raster artwork with bounded staggered vector stroke draw-on and motion-along-path previews using synthetic local data.
+
+- Localized all 15 onboarding strings across all 6 ARB catalogs (`en`, `ta`, `hi`, `kn`, `ml`, `te`), synchronized `app_properties.json`, `property_defaults.dart`, `app-properties.defaults.json`, `property-inventory.json`, and `property_lookup.dart` (`python scripts/properties/sync.py`, `python scripts/properties/locales.py --check`, `flutter gen-l10n`).
+- Static analysis (`flutter analyze --no-pub lib/features/onboarding/ test/features/onboarding/ test/features/login/login_and_onboarding_fixes_test.dart`) passed with zero issues.
+- Widget test suites (`test/features/login/login_and_onboarding_fixes_test.dart` and `test/features/onboarding/onboarding_redesign_test.dart`, 12/12 tests) passed, covering patient and doctor interactive scenes, route-argument and persisted-session role hydration, double-tap completion guarding, reduced-motion (`disableAnimations: true`) without `AnimatedSize` layout mutation, compact landscape (`640x360`), narrow portrait (`320x568`) at `1.3x` text scale, and live Tamil (`ta`) locale switching.
+- Rendered local PNG frames across mid-draw and settled states for all patient and doctor slides to verify stroke draw-on fidelity, contrast, and zero clipping; physical-device gesture/haptic acceptance remains unverified from this workstation.
+- Documentation checks (`mkdocs build --strict`, `python scripts/docs/validate_docs.py`, and scoped `git diff --check`) ran; no API, schema, Mermaid, or Structurizr inputs changed.
+
+## Portal read performance — Pass 2 round-trip fusion, 2026-12-20
+
+Reduced every authenticated portal read to two MongoDB read commands (one live `User` aggregation fusing `SystemConfig`, `AuthSession`, role profile, and active `Hospital` with zero cross-request caching, plus one endpoint query/aggregation). `getPatientHome` joins patient account and assigned doctor metadata server-side; `getPatients` reuses the request-scoped `hospital_id` and joins active patient accounts server-side; `enforceSystemFeatureFlags` skips `maintenance_mode` lookups on control-plane routes and fuses live `SystemConfig` reads with `authenticate` on non-control-plane Bearer requests.
+
+Ran a 3-way authenticated comparison (`baseperf` original at `42557b6` vs Pass 1 vs Pass 2) against the configured MongoDB Atlas database (`54` active roster patients for `DOC001`, `20` INR entries for `PAT001`), cycling build order across 2 warm-ups and 20 timed rounds per workflow (240 timed authenticated HTTP requests; initial Atlas ping `113.9 ms`, final ping `34.0 ms`).
+
+| Workflow | Original avg (reads) | Pass 1 avg (reads) | Pass 2 avg (reads) | Pass 2 median | Pass 2 vs Pass 1 | Pass 2 vs Original |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Doctor roster (`GET /doctors/patients`) | 525.2 ms (8) | 475.9 ms (8) | 180.1 ms (2) | 174.9 ms | 62.2% faster | 65.7% faster |
+| Patient home (`GET /patient/profile?view=home`) | 555.3 ms (17) | 427.2 ms (9) | 123.1 ms (2) | 92.9 ms | 71.2% faster | 77.8% faster |
+| Dosage calendar (`GET /patient/dosage-calendar`) | 329.7 ms (6) | 256.9 ms (6) | 121.8 ms (2) | 108.7 ms | 52.6% faster | 63.1% faster |
+| Missed doses (`GET /patient/missed-doses`) | 313.2 ms (6) | 253.0 ms (6) | 115.8 ms (2) | 106.1 ms | 54.2% faster | 63.0% faster |
+| **Overall average** | **430.8 ms (9.3)** | **353.2 ms (7.3)** | **135.2 ms (2.0)** | **120.7 ms** | **61.7% faster** | **68.6% faster** |
+
+Pass 2 was faster in 80 of 80 paired comparisons against both Original and Pass 1, and matched comparable clinical data in 80 of 80 pairs (ignoring 3 legacy unpersisted `health_logs._id` values on `PAT001`). Zero clinical collections were written; only normal login/logout/session telemetry writes occurred, and both benchmark sessions were logged out and verified revoked.
+
+- Backend TypeScript build (`npm.cmd run build`), OpenAPI lint (`npm.cmd run lint:openapi`, valid with 107 pre-existing warnings), and 7 backend Jest suites against the isolated local MongoDB replica set (`systemconfig-runtime`, `doctor-attention`, `patientcontroller`, `doctorcontroller`, `authcontroller`, `admin-critical-regressions`, `workstream-a-hardening`) passed completely; Flutter analysis (`flutter analyze --no-pub`) reported zero issues and patient home/portal tests passed (9/9).
+- Documentation checks passed: `python scripts/docs/validate_docs.py` (130 local links, 123/123 API operations, 20/20 models, identical OpenAPI copies), `mkdocs build --strict`, and `git diff --check`.
+- Hosted server deployment latency and physical-device rendering remain unverified; see [deployment and device verification](open-questions.md#portal-latency-2026-12-20).
+
+## Portal read performance, 2026-12-20
+
+Compared the compiled backend at 42557b6 with the optimized routes using authenticated loopback HTTP and the same isolated single-node MongoDB replica set. The fixture had 300 assigned active patients, each with 100 unsorted INR entries and 900 recorded doses. Each workflow ran four warm-ups and 20 timed loads per build. Patient home measures the two original concurrent profile and report reads versus one home profile request. Both cases exclude shell notifications and rendering.
+
+| Workflow | Median before | Median after | p95 before | p95 after |
+| --- | ---: | ---: | ---: | ---: |
+| Doctor roster | 1112.6 ms | 287.7 ms | 1249.1 ms | 358.5 ms |
+| Patient home data | 65.8 ms | 31.5 ms | 80.4 ms | 41.0 ms |
+| Dosage calendar | 34.4 ms | 25.7 ms | 38.3 ms | 29.9 ms |
+| Missed doses | 26.1 ms | 15.4 ms | 28.5 ms | 19.9 ms |
+
+Home response bodies totaled 124,033 bytes before and 31,260 after. MongoDB read commands fell from 17 to 9. All returned home fields matched the original profile, and all 100 chart entries matched the corresponding report fields. Calendar and missed-dose responses matched exactly. All 300 roster rows matched in order and content after excluding the per-request `calculated_at` timestamp.
+
+The backend TypeScript build passed. All 233 tests across the patient, doctor, authentication and attention suites passed. Docker was unavailable, so a local Jest adapter pointed the container setup at the already initialized native replica set. The database and HTTP handlers were real. All 271 Flutter tests in the run passed and Flutter analysis reported no issues. Documentation validation, strict MkDocs, OpenAPI parity and scoped whitespace checks passed. OpenAPI lint accepted the contract with 107 warnings. Mermaid and Structurizr inputs were unchanged.
+
+Host load varied. An earlier run measured roster medians of 775.2 and 285.0 ms, and home medians of 49.3 and 33.0 ms. These samples establish local improvements only. See [deployment and device verification](open-questions.md#portal-latency-2026-12-20).
 
 ## Profile redesign & event-specific push notifications, 2026-12-20
 
@@ -7,7 +53,7 @@ Redesigned both Patient and Doctor profile screens and edit modals (`frontend/li
 Replaced the single generic outbound FCM push body with `buildSafePushPayload` in `backend/src/services/notification-delivery.service.ts`, mapping each `NotificationType`, `DoctorChangeType`, and recipient role to an event-specific, PHI-free lock-screen prompt while keeping `data` restricted to `notification_id`.
 
 - Backend TypeScript build (`npm.cmd run build`) and unit tests (`npx.cmd jest --runInBand tests/pushpayload.test.ts`, 4/4 tests covering all notification types, doctor change types, role-scoped missed-dose alerts, and generic fallback) passed.
-- Full Flutter static analysis (`flutter analyze --no-pub`) passed with zero diagnostics; profile and interaction Flutter test suites passed (`patient_profile_widgets_test.dart`, `doctor_portal_widgets_test.dart`, `patient_portal_fixes_test.dart`, `portal_interactions_test.dart`).
+- Targeted Flutter static analysis (`flutter analyze --no-pub lib/ ...`) passed with zero diagnostics; 23/23 profile and interaction Flutter tests passed (`patient_profile_widgets_test.dart`, `doctor_portal_widgets_test.dart`, `patient_portal_fixes_test.dart`, `portal_interactions_test.dart`).
 - Side-by-side before/after profile comparison captured in `deliverables/VitaLink-profile-comparison.png` using synthetic patient/clinician records.
 - Documentation validation (`python scripts/docs/validate_docs.py`), strict MkDocs build (`mkdocs build --strict`), and `git diff --check` passed. Physical-device FCM lock-screen delivery remains unverified from this workstation.
 

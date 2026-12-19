@@ -35,28 +35,8 @@ class _PatientPageState extends State<PatientPage> {
         queryKey: PatientQueryKeys.homeData(),
         // Package default staleTime is already 5m; only cut focus-driven refetches.
         refetchOnWindowFocus: false,
-        queryFn: () async {
-          final repo = widget.repository ?? AppDependencies.patientRepository;
-          // Profile + report bundle only — missed doses / prescriptions are not
-          // rendered on home (dosage tab + weekly grid cover those).
-          final results = await Future.wait([
-            repo.getProfile(),
-            repo.getReportBundle(),
-          ]);
-
-          final profile = results[0];
-          final reportBundle = results[1];
-          final latestINRData =
-              reportBundle['latestINR'] as Map<String, dynamic>;
-
-          return {
-            'profile': profile,
-            'history': reportBundle['history'],
-            'latestINR': latestINRData['value'],
-            'latestINRDate': latestINRData['date'],
-            'latestINRHasData': latestINRData['hasData'],
-          };
-        },
+        queryFn: (widget.repository ?? AppDependencies.patientRepository)
+            .getHomeData,
       ),
       builder: (context, query) {
         final Widget body;

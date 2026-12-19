@@ -47,7 +47,7 @@ import { MalwareScanError } from '@alias/services/malware-scan.service'
 import { isFeatureEnabled } from '@alias/services/config.service'
 import { enqueueNotificationPush } from '@alias/services/notification-delivery.service'
 import type { AuthUserSnapshot } from '@alias/types/auth-user'
-import { buildDoctorAttention, buildDoseHistory } from '@alias/services/doctor-attention.service'
+import { attentionWindow, buildDoctorAttention, buildDoseHistory } from '@alias/services/doctor-attention.service'
 
 const normalizeLoginId = (value: string) => value.trim()
 
@@ -160,8 +160,9 @@ const isDoctorOwnerOfPatient = (patient: { assigned_doctor_id?: unknown }, docto
   return validDoctorIds.has(assignedDoctorId)
 }
 
-const getDoctorHospitalId = async (doctor: { profile_id?: unknown }) => {
-  const profile = await DoctorProfile.findById(doctor.profile_id).select('hospital_id')
+const getDoctorHospitalId = async (doctor: { profile_id?: unknown; hospital_id?: string }) => {
+  if (doctor.hospital_id) return doctor.hospital_id
+  const profile = await DoctorProfile.findById(doctor.profile_id).select('hospital_id').lean()
   return profile?.hospital_id ? String(profile.hospital_id) : undefined
 }
 
@@ -238,7 +239,7 @@ const ensureReassignmentHospitalAccess = async (
 const getDoctorUserOrThrow = async (
   userId: string,
   authUser?: AuthUserSnapshot | null,
-): Promise<Pick<AuthUserSnapshot, '_id' | 'user_type' | 'profile_id' | 'is_active'>> => {
+): Promise<Pick<AuthUserSnapshot, '_id' | 'user_type' | 'profile_id' | 'is_active' | 'hospital_id'>> => {
   // Prefer the authenticated lean snapshot when it is the same principal.
   // is_active is authenticate-time; intentional for request-scoped reuse.
   if (
@@ -382,54 +383,60 @@ export const getPatients = asyncHandler(async (req: Request, res: Response) => {
   const { user_id } = req.user
   const doctor = await getDoctorUserOrThrow(user_id, req.authUser)
   const doctorOwnershipIds = getDoctorOwnershipIds(doctor)
-  const hospitalId = await getRequiredDoctorHospitalId(doctor)
-  const patientQuery: Record<string, unknown> = {
-    assigned_doctor_id: { $in: doctorOwnershipIds },
+  const hospitalId = doctor.hospital_id ?? await getRequiredDoctorHospitalId(doctor)
+  const patientQuery = {
+    assigned_doctor_id: { $in: doctorOwnershipIds.map(id => new mongoose.Types.ObjectId(id)) },
     account_status: 'Active',
+    hospital_id: new mongoose.Types.ObjectId(hospitalId),
   }
-  if (hospitalId) patientQuery.hospital_id = hospitalId
-  // Project only the fields needed to calculate the attention summary.
-  // and never presign profile pictures (O(n) FileAsset + S3 work).
-  // Mutations already require Active; listing discharged/deceased assignees
-  // produced a 409 "assignment changed" on later edits.
-  const patientProfiles = await PatientProfile.find(patientQuery)
-    .select('demographics inr_history.test_date inr_history.inr_value inr_history.is_critical inr_history.uploaded_at inr_history.review_status medical_config.target_inr medical_config.next_review_date medical_config.therapy_start_date medical_config.taken_doses weekly_dosage hospital_id assigned_doctor_id createdAt')
-    .lean()
-
-  // Get login_ids for each patient profile
-  const patientUsers = await User.find({
-    profile_id: { $in: patientProfiles.map(p => p._id) },
-    is_active: true,
-    user_type: UserType.PATIENT
-  }).select('profile_id login_id').lean()
-
-  // Create a map of profile_id to login_id
-  const profileToUser = new Map<string, typeof patientUsers[number]>()
-  patientUsers.forEach(u => {
-    profileToUser.set(u.profile_id?.toString() ?? '', u)
-  })
-
+  // Keep active membership, account filtering and the login ID join in MongoDB.
   const now = new Date()
-  let patients = patientProfiles.filter(p => profileToUser.has(String(p._id))).map((p) => {
-    const patientUser = profileToUser.get(String(p._id))
-    const { medical_config, weekly_dosage, inr_history, ...identity } = p
+  const window = attentionWindow(now)
+  const patientProfiles = await PatientProfile.aggregate([
+    { $match: patientQuery },
+    { $project: {
+      demographics: 1, weekly_dosage: 1, hospital_id: 1, assigned_doctor_id: 1, createdAt: 1,
+      'inr_history.test_date': 1, 'inr_history.inr_value': 1,
+      'inr_history.uploaded_at': 1, 'inr_history.review_status': 1,
+      'medical_config.target_inr': 1, 'medical_config.next_review_date': 1,
+      'medical_config.therapy_start_date': 1,
+      'medical_config.taken_doses': {
+        $filter: {
+          input: { $ifNull: ['$medical_config.taken_doses', []] },
+          as: 'dose',
+          cond: { $and: [{ $gte: ['$$dose', window.start] }, { $lt: ['$$dose', window.end] }] },
+        },
+      },
+    } },
+    { $lookup: {
+      from: User.collection.name,
+      localField: '_id',
+      foreignField: 'profile_id',
+      pipeline: [
+        { $match: { is_active: true, user_type: UserType.PATIENT } },
+        { $project: { _id: 0, login_id: 1 } },
+      ],
+      as: 'account',
+    } },
+    { $unwind: '$account' },
+  ])
+
+  const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : ''
+  const patients = patientProfiles.filter(p =>
+    !rawSearch ||
+    String(p.demographics?.name ?? '').toLowerCase().includes(rawSearch) ||
+    String(p.account.login_id ?? '').toLowerCase().includes(rawSearch)
+  ).map((p) => {
+    const { medical_config, weekly_dosage, inr_history, account, ...identity } = p
     return {
       ...identity,
-      attention: buildDoctorAttention(p, now),
+      attention: buildDoctorAttention(p, now, window),
       profile_picture_url: null,
-      login_id: patientUser?.login_id ?? null,
+      login_id: account.login_id ?? null,
     }
   }).sort((a, b) => a.attention.priority - b.attention.priority ||
     +new Date(a.attention.waiting_since ?? a.createdAt) - +new Date(b.attention.waiting_since ?? b.createdAt) ||
     String(a._id).localeCompare(String(b._id)))
-
-  const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : ''
-  if (rawSearch) {
-    patients = patients.filter(p =>
-      String(p.demographics?.name ?? '').toLowerCase().includes(rawSearch) ||
-      String(p.login_id ?? '').toLowerCase().includes(rawSearch)
-    )
-  }
 
   const hasPagination = req.query.page !== undefined || req.query.limit !== undefined
   setNoStore(res)

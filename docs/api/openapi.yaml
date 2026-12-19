@@ -627,15 +627,30 @@ paths:
     get:
       tags: [Patient]
       summary: Get patient profile
+      parameters:
+        - name: view
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [home]
+          description: >-
+            Omit for the full profile and doctor update summary. The home view
+            includes identity, demographics, assigned doctor name, care plan,
+            health logs and INR chart entries with notes and upload dates.
+            It omits doctor_updates, medical history, recorded dose dates,
+            profile pictures, report file references and review metadata.
       responses:
         "200":
-          description: Patient profile with doctor update summary
+          description: Full patient profile or compact home snapshot
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PatientProfileResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     put:

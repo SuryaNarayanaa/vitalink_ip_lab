@@ -1,58 +1,175 @@
+import type { PipelineStage } from 'mongoose'
+import { Types } from 'mongoose'
+import { getObjectIdString } from '@alias/utils/objectid'
 import { AdminProfile, DoctorProfile, Hospital, PatientProfile } from '@alias/models'
 import { AdminRole } from '@alias/models/adminprofile.model'
 import { HospitalStatus } from '@alias/models/hospital.model'
 import { UserType } from '@alias/validators'
 
-/** Returns whether the user's persisted tenant context is currently usable. */
-export async function hasActiveHospitalAccess(user: {
-  profile_id?: unknown
-  user_type?: UserType | string
-}): Promise<boolean> {
-  // A deleted/missing profile must fail closed. Tenantless clinical profiles
-  // are rejected; only global APP_ADMIN and AUDITOR admin profiles may operate
-  // without a hospital_id.
-  if (!user.profile_id) return false
+type Principal = { profile_id?: unknown; user_type?: UserType | string }
+export type HospitalAccess = { allowed: false } | { allowed: true; hospitalId?: string }
 
-  const profile = user.user_type === UserType.DOCTOR
-    ? await DoctorProfile.findById(user.profile_id).select('hospital_id').lean()
-    : user.user_type === UserType.PATIENT
-      ? await PatientProfile.findById(user.profile_id).select('hospital_id').lean()
-      : user.user_type === UserType.ADMIN
-        ? await AdminProfile.findById(user.profile_id).select('hospital_id admin_role').lean()
-        : undefined
-  if (!profile) return false
-  if (!profile.hospital_id) {
-    if (user.user_type !== UserType.ADMIN) return false
-    const role = (profile as { admin_role?: AdminRole }).admin_role
-    return role === AdminRole.APP_ADMIN || role === AdminRole.AUDITOR
-  }
-
-  return Boolean(await Hospital.exists({
-    _id: profile.hospital_id,
-    status: HospitalStatus.ACTIVE,
-    accepting_assignments: { $ne: false },
-    lifecycle_state: { $in: ['STABLE', null] },
-  }))
+export const activeHospitalFilter = {
+  status: HospitalStatus.ACTIVE,
+  accepting_assignments: { $ne: false },
+  lifecycle_state: { $in: ['STABLE', null] as const },
 }
 
-/** Fail-closed eligibility for clinical disclosure and tenant-scoped work. */
-export async function hasActiveClinicalHospitalAccess(user: {
-  profile_id?: unknown
-  user_type?: UserType | string
-}): Promise<boolean> {
-  if (!user.profile_id) return false
-  const profile = user.user_type === UserType.DOCTOR
-    ? await DoctorProfile.findById(user.profile_id).select('hospital_id').lean()
-    : user.user_type === UserType.PATIENT
-      ? await PatientProfile.findById(user.profile_id).select('hospital_id').lean()
-      : user.user_type === UserType.ADMIN
-        ? await AdminProfile.findById(user.profile_id).select('hospital_id').lean()
-        : undefined
-  if (!profile?.hospital_id) return false
-  return Boolean(await Hospital.exists({
-    _id: profile.hospital_id,
-    status: HospitalStatus.ACTIVE,
-    accepting_assignments: { $ne: false },
-    lifecycle_state: { $in: ['STABLE', null] },
-  }))
+export type HospitalAccessLookupDoc = {
+  hospital_id?: Types.ObjectId | string | null
+  admin_role?: string
+  has_active_hospital?: boolean
+}
+
+/**
+ * Aggregation stages that append a `hospitalAccess` array to a `User` pipeline
+ * using the exact same live membership and hospital-lifecycle rules as
+ * `resolveHospitalAccess`. Never caches across requests.
+ */
+export function buildHospitalAccessLookupStages(
+  userType: UserType | string,
+  profileIdField = '_safe_profile_id',
+): PipelineStage[] {
+  if (userType === UserType.ADMIN) {
+    return [
+      {
+        $lookup: {
+          from: AdminProfile.collection.name,
+          localField: profileIdField,
+          foreignField: '_id',
+          pipeline: [
+            { $project: { _id: 0, hospital_id: 1, admin_role: 1 } },
+            {
+              $addFields: {
+                _safe_hospital_id: {
+                  $cond: [{ $eq: [{ $type: '$hospital_id' }, 'objectId'] }, '$hospital_id', null],
+                },
+              },
+            },
+            {
+              $lookup: {
+                from: Hospital.collection.name,
+                localField: '_safe_hospital_id',
+                foreignField: '_id',
+                pipeline: [{ $match: activeHospitalFilter }, { $project: { _id: 1 } }],
+                as: 'active',
+              },
+            },
+            {
+              $project: {
+                hospital_id: 1,
+                admin_role: 1,
+                has_active_hospital: { $gt: [{ $size: '$active' }, 0] },
+              },
+            },
+          ],
+          as: 'hospitalAccess',
+        },
+      },
+    ]
+  }
+
+  const model = userType === UserType.DOCTOR
+    ? DoctorProfile
+    : userType === UserType.PATIENT
+      ? PatientProfile
+      : null
+  if (!model) return []
+
+  return [
+    {
+      $lookup: {
+        from: model.collection.name,
+        localField: profileIdField,
+        foreignField: '_id',
+        pipeline: [
+          { $match: { $expr: { $eq: [{ $type: '$hospital_id' }, 'objectId'] } } },
+          { $project: { _id: 0, hospital_id: 1 } },
+          {
+            $lookup: {
+              from: Hospital.collection.name,
+              localField: 'hospital_id',
+              foreignField: '_id',
+              pipeline: [{ $match: activeHospitalFilter }, { $project: { _id: 1 } }],
+              as: 'active',
+            },
+          },
+          { $match: { 'active.0': { $exists: true } } },
+          { $project: { hospital_id: 1 } },
+        ],
+        as: 'hospitalAccess',
+      },
+    },
+  ]
+}
+
+export function interpretHospitalAccessLookup(
+  userType: UserType | string,
+  docs?: HospitalAccessLookupDoc[],
+): HospitalAccess {
+  const profile = docs?.[0]
+  if (!profile) return { allowed: false }
+
+  if (userType === UserType.ADMIN) {
+    if (!profile.hospital_id) {
+      const role = profile.admin_role
+      return { allowed: role === AdminRole.APP_ADMIN || role === AdminRole.AUDITOR }
+    }
+    return profile.has_active_hospital
+      ? { allowed: true, hospitalId: String(profile.hospital_id) }
+      : { allowed: false }
+  }
+
+  return profile.hospital_id
+    ? { allowed: true, hospitalId: String(profile.hospital_id) }
+    : { allowed: false }
+}
+
+/** Read the current membership and usable hospital in one round trip for clinical users. */
+export async function resolveHospitalAccess(user: Principal): Promise<HospitalAccess> {
+  if (!user.profile_id) return { allowed: false }
+
+  if (user.user_type === UserType.ADMIN) {
+    const profile = await AdminProfile.findById(user.profile_id).select('hospital_id admin_role').lean()
+    if (!profile) return { allowed: false }
+    if (!profile.hospital_id) {
+      const role = profile.admin_role
+      return { allowed: role === AdminRole.APP_ADMIN || role === AdminRole.AUDITOR }
+    }
+    return await Hospital.exists({ _id: profile.hospital_id, ...activeHospitalFilter })
+      ? { allowed: true, hospitalId: String(profile.hospital_id) }
+      : { allowed: false }
+  }
+
+  const model = user.user_type === UserType.DOCTOR ? DoctorProfile
+    : user.user_type === UserType.PATIENT ? PatientProfile : null
+  const id = getObjectIdString(user.profile_id)
+  if (!model || !id || !Types.ObjectId.isValid(id)) return { allowed: false }
+
+  // Aggregations do not cast identifiers. Reject malformed or missing membership
+  // before the join so an array of hospital IDs cannot match an arbitrary tenant.
+  const [profile] = await model.aggregate<{ hospital_id: Types.ObjectId }>([
+    { $match: { _id: new Types.ObjectId(id), $expr: { $eq: [{ $type: '$hospital_id' }, 'objectId'] } } },
+    { $project: { _id: 0, hospital_id: 1 } },
+    { $lookup: {
+      from: Hospital.collection.name,
+      localField: 'hospital_id',
+      foreignField: '_id',
+      pipeline: [{ $match: activeHospitalFilter }, { $project: { _id: 1 } }],
+      as: 'active',
+    } },
+    { $match: { 'active.0': { $exists: true } } },
+    { $project: { hospital_id: 1 } },
+  ])
+  return profile ? { allowed: true, hospitalId: String(profile.hospital_id) } : { allowed: false }
+}
+
+export async function hasActiveHospitalAccess(user: Principal): Promise<boolean> {
+  return (await resolveHospitalAccess(user)).allowed
+}
+
+/** Global administrator access alone never authorizes clinical disclosure. */
+export async function hasActiveClinicalHospitalAccess(user: Principal): Promise<boolean> {
+  const access = await resolveHospitalAccess(user)
+  return access.allowed && Boolean(access.hospitalId)
 }

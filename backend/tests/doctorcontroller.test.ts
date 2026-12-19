@@ -9,6 +9,7 @@ import http, { Server } from 'http';
 import { DeleteObjectCommand } from '@aws-sdk/client-s3'
 import client from '@alias/config/s3-client'
 import { config } from '@alias/config'
+import { attentionWindow } from '@alias/services/doctor-attention.service'
 import * as notificationDeliveryService from '@alias/services/notification-delivery.service'
 import { acquireDoctorAssignmentGuard, acquireDoctorMoveGuard, stampDoctorProfileFence } from '@alias/services/doctor-assignment.service'
 
@@ -193,6 +194,56 @@ describe('Doctor Routes', () => {
             expect(Array.isArray(response.data.data.patients)).toBe(true);
             expect(response.data.data.patients.length).toBeGreaterThan(0);
             expect(response.data.data.patients[0].login_id).toBe('PAT001');
+        });
+
+        test('roster counts the first day of the dose window and excludes today and older records', async () => {
+            const { start, end, days } = attentionWindow(new Date());
+            const earlier = new Date(start.getTime() - 86400000);
+            const original = patientProfile.medical_config.taken_doses;
+            await PatientProfile.updateOne({ _id: patientProfile._id }, {
+                $set: { 'medical_config.taken_doses': [earlier, start, end] },
+            });
+            try {
+                const response = await api.get('/api/doctors/patients?search=pat001', {
+                    headers: { Authorization: 'Bearer ' + doctorToken },
+                });
+                expect(response.status).toBe(200);
+                const [row] = response.data.data.patients;
+                expect(row.attention.recording_gaps).toBe(days.length - 1);
+                expect(row.medical_config).toBeUndefined();
+                expect(row.inr_history).toBeUndefined();
+            } finally {
+                await PatientProfile.updateOne({ _id: patientProfile._id }, {
+                    $set: { 'medical_config.taken_doses': original },
+                });
+            }
+        });
+
+        test('rechecks hospital eligibility and patient account activity on each roster read', async () => {
+            const load = () => api.get('/api/doctors/patients', { headers: { Authorization: 'Bearer ' + doctorToken } });
+            try {
+                for (const state of [
+                    { lifecycle_state: 'SUSPENDING' },
+                    { lifecycle_state: 'STABLE', accepting_assignments: false },
+                    { accepting_assignments: true, status: 'suspended' },
+                ]) {
+                    await Hospital.updateOne({ _id: primaryHospital._id }, { $set: state });
+                    expect((await load()).status).toBe(403);
+                }
+                await Hospital.updateOne({ _id: primaryHospital._id }, { $set: { status: 'active' } });
+                await User.updateOne({ _id: patientUser._id }, { $set: { is_active: false } });
+                const response = await load();
+                expect(response.status).toBe(200);
+                expect(response.data.data.patients).toEqual([]);
+            } finally {
+                await Hospital.updateOne({ _id: primaryHospital._id }, {
+                    $set: { lifecycle_state: 'STABLE', accepting_assignments: true, status: 'active' },
+                });
+                await User.updateOne({ _id: patientUser._id }, { $set: { is_active: true } });
+            }
+            const [row] = (await load()).data.data.patients;
+            expect(row.login_id).toBe('PAT001');
+            expect(row.account).toBeUndefined();
         });
 
         test('should omit non-active assigned patients from the roster', async () => {

@@ -15,6 +15,7 @@ class PatientRepository {
   /// Shared waiters only accept a result if the in-flight load started at the
   /// generation they require.
   int _reportGeneration = 0;
+  int _sessionGeneration = 0;
 
   /// Patient self-service profile update.
   ///
@@ -34,7 +35,47 @@ class PatientRepository {
 
   Future<Map<String, dynamic>> getProfile() async {
     final response = await _apiClient.getRaw('$_patientBasePath/profile');
-    final data = _asStringKeyMap(response['data']) ?? response;
+    return _parseProfile(_asStringKeyMap(response['data']) ?? response);
+  }
+
+  /// Read the identity, care plan and trend from one profile snapshot.
+  Future<Map<String, dynamic>> getHomeData() async {
+    while (true) {
+      final generation = _reportGeneration;
+      final session = _sessionGeneration;
+      final Map<String, dynamic> response;
+      try {
+        response = await _apiClient.getRaw(
+          '$_patientBasePath/profile',
+          queryParameters: const {'view': 'home'},
+        );
+      } catch (_) {
+        if (session == _sessionGeneration && generation != _reportGeneration) {
+          continue;
+        }
+        rethrow;
+      }
+      if (session != _sessionGeneration) {
+        throw StateError('Patient session changed');
+      }
+      if (generation != _reportGeneration) continue;
+
+      final data = _asStringKeyMap(response['data']) ?? response;
+      final profile = _parseProfile(data);
+      final patient = _asStringKeyMap(data['patient']);
+      final snapshot = _asStringKeyMap(patient?['profile_id']);
+      final latest = _parseLatestINRData(snapshot);
+      return {
+        'profile': profile,
+        'history': _parseINRHistory(snapshot, includeFileUrls: false),
+        'latestINR': latest['value'],
+        'latestINRDate': latest['date'],
+        'latestINRHasData': latest['hasData'],
+      };
+    }
+  }
+
+  Map<String, dynamic> _parseProfile(Map<String, dynamic> data) {
 
     final patient = _asStringKeyMap(data['patient']);
     if (patient == null || patient['profile_id'] == null) {
@@ -304,6 +345,7 @@ class PatientRepository {
   /// Clears shared in-flight report state (logout / session expiry).
   /// Prevents a new session from joining a previous user's `/reports` Future.
   void resetSessionState() {
+    _sessionGeneration++;
     _reportGeneration++;
     _inFlightReport = null;
   }
@@ -370,7 +412,10 @@ class PatientRepository {
     return null;
   }
 
-  List<Map<String, dynamic>> _parseINRHistory(Map<String, dynamic>? report) {
+  List<Map<String, dynamic>> _parseINRHistory(
+    Map<String, dynamic>? report, {
+    bool includeFileUrls = true,
+  }) {
     if (report == null) return [];
 
     // Parent therapeutic band from medical_config (or clinical defaults).
@@ -393,7 +438,7 @@ class PatientRepository {
         'inr': _toDouble(entry['inr_value']),
         'notes': entry['notes']?.toString() ?? '',
         'isCritical': isCritical,
-        'fileUrl': entry['file_url']?.toString() ?? '',
+        'fileUrl': includeFileUrls ? entry['file_url']?.toString() ?? '' : '',
         'uploadedAt': formatDate(entry['uploaded_at']),
         // Keep raw report field names so shared cards can resolve the range.
         'inr_value': entry['inr_value'],

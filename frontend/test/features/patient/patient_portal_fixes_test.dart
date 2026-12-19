@@ -43,17 +43,12 @@ class _FakePatientRepo extends PatientRepository {
   };
 
   @override
-  Future<Map<String, dynamic>> getReportBundle({
-    bool includeUrls = false,
-  }) async => {
+  Future<Map<String, dynamic>> getHomeData() async => {
+    'profile': await getProfile(),
     'history': const <Map<String, dynamic>>[],
-    'prescriptions': const <Map<String, dynamic>>[],
-    'latestINR': {
-      'value': 0.0,
-      'date': 'N/A',
-      'isCritical': false,
-      'hasData': false,
-    },
+    'latestINR': 0.0,
+    'latestINRDate': 'N/A',
+    'latestINRHasData': false,
   };
 
   @override

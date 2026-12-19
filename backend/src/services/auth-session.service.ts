@@ -139,6 +139,35 @@ export const createAuthSession = async ({
   }
 }
 
+export const touchSessionLastUsedAt = (sessionId: mongoose.Types.ObjectId | string) => {
+  // Telemetry only — never fail authentication because last_used_at cannot
+  // be persisted (transient write pressure, disk issues, etc.).
+  void AuthSession.updateOne(
+    { _id: sessionId },
+    { $set: { last_used_at: new Date() } },
+  ).catch((error) => {
+    // Avoid logging raw session ids or DB error messages (CWE-532).
+    const sessionIdHash = crypto
+      .createHash('sha256')
+      .update(String(sessionId))
+      .digest('hex')
+      .slice(0, 12)
+    const mongoCode =
+      error && typeof error === 'object' && 'code' in error
+        ? Number((error as { code?: unknown }).code)
+        : undefined
+    logger.warn('auth_session.last_used_at_update_failed', {
+      sessionIdHash,
+      errorClass:
+        typeof mongoCode === 'number' && Number.isFinite(mongoCode)
+          ? `mongo_code_${mongoCode}`
+          : error instanceof Error
+            ? error.name || 'Error'
+            : 'UnknownError',
+    })
+  })
+}
+
 export const findActiveSessionForAccessToken = async ({
   sessionId,
   tokenId,
@@ -156,16 +185,17 @@ export const findActiveSessionForAccessToken = async ({
     return null
   }
 
+  const now = new Date()
   const session = await AuthSession.findOne({
     _id: sessionId,
     access_token_id: tokenId,
     user_id: userId,
     user_type: userType,
     revoked_at: { $exists: false },
-    expires_at: { $gt: new Date() },
+    expires_at: { $gt: now },
     $and: [
       { $or: [
-        { access_expires_at: { $gt: new Date() } },
+        { access_expires_at: { $gt: now } },
         { access_expires_at: { $exists: false } },
       ] },
       securityVersion === 0
@@ -173,32 +203,11 @@ export const findActiveSessionForAccessToken = async ({
         : { security_version: securityVersion },
     ],
   })
+    .select('_id user_id user_type security_version access_token_id expires_at access_expires_at revoked_at last_used_at')
+    .lean()
 
   if (session) {
-    // Telemetry only — never fail authentication because last_used_at cannot
-    // be persisted (transient write pressure, disk issues, etc.).
-    session.last_used_at = new Date()
-    void session.save().catch((error) => {
-      // Avoid logging raw session ids or DB error messages (CWE-532).
-      const sessionIdHash = crypto
-        .createHash('sha256')
-        .update(String(session._id))
-        .digest('hex')
-        .slice(0, 12)
-      const mongoCode =
-        error && typeof error === 'object' && 'code' in error
-          ? Number((error as { code?: unknown }).code)
-          : undefined
-      logger.warn('auth_session.last_used_at_update_failed', {
-        sessionIdHash,
-        errorClass:
-          typeof mongoCode === 'number' && Number.isFinite(mongoCode)
-            ? `mongo_code_${mongoCode}`
-            : error instanceof Error
-              ? error.name || 'Error'
-              : 'UnknownError',
-      })
-    })
+    touchSessionLastUsedAt(session._id)
   }
 
   return session

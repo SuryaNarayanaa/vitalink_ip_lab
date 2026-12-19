@@ -1,5 +1,9 @@
 # Open questions and assumptions
 
+## Portal latency, 2026-12-20
+
+Local HTTP timings use synthetic data and a loopback database. Production network latency, Cloud Run startup, database contention and device rendering time still need measurement. The original slow interaction was unspecified.
+
 ## Android test downloads, 2026-12-19
 
 Phone installation and an in-place update from the private release still need device verification.

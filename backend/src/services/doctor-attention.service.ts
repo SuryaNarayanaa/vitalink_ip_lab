@@ -6,6 +6,8 @@ const dayKey = (value: Date | string): string | null => {
   const d = value instanceof Date ? value : new Date(value)
   return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null
 }
+const timestamp = (value: Date | string | number) =>
+  value instanceof Date ? value.getTime() : new Date(value).getTime()
 const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
 function buildTakenDoseSet(patient: any): Set<string> {
@@ -54,45 +56,67 @@ export function buildDoseHistory(patient: any, now = new Date(), historyStart?: 
   return { today, timezone: config.dosageReminderTimezone, current_schedule_only: true, days }
 }
 
-/** Explainable workflow ordering only. No INR-based clinical urgency. */
-export function buildDoctorAttention(patient: any, now = new Date()) {
+// Use one clinical day for the Mongo projection and every row, including
+// requests that cross midnight while loading a large roster.
+export function attentionWindow(now: Date) {
   const today = calendarDateKeyInTimeZone(now, config.dosageReminderTimezone)
-  const history = [...(patient.inr_history ?? [])].sort((a: any, b: any) =>
-    +new Date(b.test_date) - +new Date(a.test_date) || +new Date(b.uploaded_at ?? 0) - +new Date(a.uploaded_at ?? 0))
-  const latest = history[0]
+  const end = new Date(today + 'T00:00:00Z')
+  const start = new Date(end)
+  start.setUTCDate(start.getUTCDate() - config.missedDoseEscalationWindowDays)
+  const cutoff = new Date(end)
+  cutoff.setUTCDate(cutoff.getUTCDate() - config.inrReminderIntervalDays)
+  const days = []
+  for (const date = new Date(start); date < end; date.setUTCDate(date.getUTCDate() + 1)) {
+    days.push(date.toISOString().slice(0, 10))
+  }
+  return { today, start, end, days, cutoffKey: dayKey(cutoff) }
+}
+
+/** Explainable workflow ordering only. No INR-based clinical urgency. */
+export function buildDoctorAttention(patient: any, now = new Date(), window = attentionWindow(now)) {
+  const { today, cutoffKey } = window
+  const history = patient.inr_history ?? []
+  let latest
+  let pending = 0
+  let unknown = 0
+  let waitingSince
+  // Latest test (then upload time) and oldest pending upload are independent.
+  for (const report of history) {
+    if (!latest || (timestamp(report.test_date) - timestamp(latest.test_date) ||
+      timestamp(report.uploaded_at ?? 0) - timestamp(latest.uploaded_at ?? 0)) > 0) {
+      latest = report
+    }
+    if (!report.review_status) unknown++
+    if (report.review_status === 'pending') {
+      pending++
+      const since = report.uploaded_at ?? report.test_date
+      if (waitingSince == null || timestamp(since) < timestamp(waitingSince)) waitingSince = since
+    }
+  }
   const target = patient.medical_config?.target_inr
   const validTarget = Number.isFinite(target?.min) && Number.isFinite(target?.max) && target.min < target.max
   const outside = latest && validTarget ? latest.inr_value < target.min || latest.inr_value > target.max : null
-  const pending = history.filter((r: any) => r.review_status === 'pending')
-  const unknown = history.filter((r: any) => !r.review_status)
   const review = patient.medical_config?.next_review_date ? dayKey(patient.medical_config.next_review_date) : null
-  const cutoff = new Date(`${today}T00:00:00Z`)
-  cutoff.setUTCDate(cutoff.getUTCDate() - config.inrReminderIntervalDays)
-  const cutoffKey = dayKey(cutoff)
   const lastTest = latest?.test_date ?? patient.medical_config?.therapy_start_date
   const lastTestKey = lastTest ? dayKey(lastTest) : null
   const takenSet = buildTakenDoseSet(patient)
   let recordingGaps = 0
-  for (let i = 1; i <= config.missedDoseEscalationWindowDays; i++) {
-    const date = new Date(`${today}T00:00:00Z`)
-    date.setUTCDate(date.getUTCDate() - i)
-    const dateStr = dayKey(date)
-    if (dateStr && doseRecordForDay(patient, dateStr, today, takenSet).state === 'not_recorded') recordingGaps++
+  for (const date of window.days) {
+    if (doseRecordForDay(patient, date, today, takenSet).state === 'not_recorded') recordingGaps++
   }
   const reasons: string[] = []
-  if (pending.length) reasons.push('reports_pending')
+  if (pending) reasons.push('reports_pending')
   if (review && review < today) reasons.push('review_overdue')
   else if (review === today) reasons.push('review_today')
   if (lastTestKey && cutoffKey && lastTestKey <= cutoffKey) reasons.push('inr_monitoring_gap')
   if (recordingGaps >= config.missedDoseEscalationThreshold) reasons.push('dose_recording_gap')
   if (!history.length) reasons.push('no_inr')
-  if (unknown.length) reasons.push('review_unknown')
-  const waitingSince = pending.map((r: any) => r.uploaded_at ?? r.test_date).sort((a: any, b: any) => +new Date(a) - +new Date(b))[0]
+  if (unknown) reasons.push('review_unknown')
   return {
     reasons,
-    priority: pending.length ? 0 : review && review <= today ? 1 : reasons.length ? 2 : 3,
-    pending_reports: pending.length,
-    unknown_review_reports: unknown.length,
+    priority: pending ? 0 : review && review <= today ? 1 : reasons.length ? 2 : 3,
+    pending_reports: pending,
+    unknown_review_reports: unknown,
     waiting_since: waitingSince ?? null,
     latest_inr: latest ? { value: latest.inr_value, test_date: latest.test_date } : null,
     target_min: validTarget ? target.min : null,

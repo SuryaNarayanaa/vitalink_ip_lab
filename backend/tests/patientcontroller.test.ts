@@ -144,6 +144,55 @@ describe('Patient Routes', () => {
             expect(response.headers['cache-control']).toBe('no-store');
         });
 
+        test('home returns care and trend data without file references, dose logs or update queries', async () => {
+            const reportId = new mongoose.Types.ObjectId();
+            await PatientProfile.updateOne({ _id: patientProfile._id }, { $push: {
+                inr_history: { _id: reportId, test_date: new Date(), inr_value: 2.8, notes: 'Chart detail',
+                    file_url: 'private/report.pdf', file_asset_id: new mongoose.Types.ObjectId() },
+            } });
+            try {
+                const response = await api.get('/api/patient/profile?view=home', {
+                    headers: { Authorization: 'Bearer ' + patientToken },
+                });
+                expect(response.status).toBe(200);
+                expect(response.headers['cache-control']).toBe('no-store');
+                const { patient, doctor_updates } = response.data.data;
+                expect(doctor_updates).toBeUndefined();
+                expect(patient.login_id).toBe('patient001');
+                expect(patient.password).toBeUndefined();
+                const profile = patient.profile_id;
+                expect(profile.assigned_doctor_id.profile_id.name).toBe('Dr. Test Doctor');
+                expect(Object.keys(profile.assigned_doctor_id.profile_id).sort()).toEqual(['_id', 'hospital_id', 'name']);
+                expect(Object.keys(profile.assigned_doctor_id).sort()).toEqual(['_id', 'profile_id', 'user_type_model']);
+                expect(profile._id).toBe(String(patientProfile._id));
+                expect(profile.account).toBeUndefined();
+                expect(profile.doctor).toBeUndefined();
+                expect(profile.doctorProfile).toBeUndefined();
+                expect(profile.medical_config.target_inr).toMatchObject({ min: 2, max: 3 });
+                expect(profile.medical_config.taken_doses).toBeUndefined();
+                expect(profile.medical_history).toBeUndefined();
+                expect(profile.weekly_dosage.monday).toBe(5);
+                expect(profile.inr_history[0]).toMatchObject({ _id: String(reportId), inr_value: 2.8, notes: 'Chart detail' });
+                expect(profile.inr_history[0].file_url).toBeUndefined();
+                expect(profile.inr_history[0].file_asset_id).toBeUndefined();
+            } finally {
+                await PatientProfile.updateOne({ _id: patientProfile._id }, { $pull: { inr_history: { _id: reportId } } });
+            }
+        });
+
+        test('home retains the patient when the assigned doctor is missing', async () => {
+            await PatientProfile.updateOne({ _id: patientProfile._id }, { $set: { assigned_doctor_id: new mongoose.Types.ObjectId() } });
+            try {
+                const response = await api.get('/api/patient/profile?view=home', {
+                    headers: { Authorization: 'Bearer ' + patientToken },
+                });
+                expect(response.status).toBe(200);
+                expect(response.data.data.patient.profile_id.assigned_doctor_id).toBeNull();
+            } finally {
+                await PatientProfile.updateOne({ _id: patientProfile._id }, { $set: { assigned_doctor_id: doctorUser._id } });
+            }
+        });
+
         test('should degrade a missing profile picture FileAsset to null instead of failing profile load', async () => {
             const missingAssetId = new mongoose.Types.ObjectId();
             const originalUrl = patientProfile.profile_picture_url;
@@ -226,10 +275,14 @@ describe('Patient Routes', () => {
                 headers: { Authorization: `Bearer ${patientToken}` }
             });
 
+            const home = await api.get('/api/patient/profile?view=home', {
+                headers: { Authorization: 'Bearer ' + patientToken },
+            });
             patientProfile.assigned_doctor_id = originalDoctorId;
             patientProfile.hospital_id = originalHospitalId;
             await patientProfile.save();
             expect(response.status).toBe(403);
+            expect(home.status).toBe(403);
             expect(response.data.message).toContain('Cross-tenant doctor profile access');
         });
 

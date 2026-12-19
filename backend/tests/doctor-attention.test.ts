@@ -87,3 +87,17 @@ test('guards against invalid date values in taken_doses, therapy_start_date, and
   expect(attention.next_review_date).toBeNull()
   expect(attention.recording_gaps).toBe(0)
 })
+
+test('unsorted history keeps stable upload ties, pending counts and fallback waiting dates', () => {
+  const p = patient()
+  p.inr_history = [
+    { test_date: '2026-10-24', uploaded_at: '2026-10-24', inr_value: 2.5 },
+    { test_date: '2026-10-21', review_status: 'pending', inr_value: 2.8 },
+    { test_date: '2026-10-24', uploaded_at: '2026-10-25', review_status: 'pending', inr_value: 3.2 },
+    { test_date: '2026-10-24', uploaded_at: '2026-10-25', review_status: 'reviewed', inr_value: 4 },
+  ]
+  expect(buildDoctorAttention(p, now)).toMatchObject({
+    latest_inr: { value: 3.2 }, pending_reports: 2, unknown_review_reports: 1,
+    waiting_since: '2026-10-21', recording_gaps: 5,
+  })
+})

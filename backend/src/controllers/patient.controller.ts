@@ -2,7 +2,7 @@ import { Request, Response } from 'express'
 import mongoose from 'mongoose'
 import { ApiError, ApiResponse, asyncHandler } from '@alias/utils'
 import { StatusCodes } from 'http-status-codes'
-import { FileAsset, Notification, PatientProfile, User } from '@alias/models'
+import { DoctorProfile, FileAsset, Notification, PatientProfile, User } from '@alias/models'
 import { NotificationPriority, NotificationType } from '@alias/models/notification.model'
 import { UserType } from '@alias/validators'
 import { normalizeIndianPrimaryPhoneNumber } from '@alias/validators/phone.validator'
@@ -374,7 +374,73 @@ export const createPatientNotificationStreamTicket = asyncHandler(async (req: Re
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Notification stream ticket created', { ticket }))
 })
 
+const homeFields = {
+	_id: 1, assigned_doctor_id: 1, hospital_id: 1, demographics: 1, weekly_dosage: 1, health_logs: 1,
+	'medical_config.therapy_drug': 1, 'medical_config.therapy_start_date': 1,
+	'medical_config.target_inr': 1, 'medical_config.next_review_date': 1, 'medical_config.instructions': 1,
+	'inr_history._id': 1, 'inr_history.test_date': 1, 'inr_history.uploaded_at': 1,
+	'inr_history.inr_value': 1, 'inr_history.notes': 1, 'inr_history.is_critical': 1,
+}
+
+// Scope the read to the authenticated profile and hospital. Each join returns
+// only the fields that the home response is allowed to disclose.
+async function getPatientHome(req: Request) {
+	const user = await getPatientUserOrThrow(req.user.user_id, 'Patient not found', req.authUser)
+	const hospitalId = req.authUser?.hospital_id
+	if (!hospitalId || !user.profile_id) throw new ApiError(StatusCodes.FORBIDDEN, 'Hospital access required')
+	const [row] = await PatientProfile.aggregate([
+		{ $match: {
+			_id: new mongoose.Types.ObjectId(user.profile_id),
+			hospital_id: new mongoose.Types.ObjectId(hospitalId),
+		} },
+		{ $project: homeFields },
+		{ $lookup: {
+			from: User.collection.name,
+			localField: '_id', foreignField: 'profile_id',
+			pipeline: [
+				{ $match: { _id: new mongoose.Types.ObjectId(user._id), user_type: UserType.PATIENT, is_active: true } },
+				{ $project: { login_id: 1, user_type: 1, user_type_model: 1 } },
+			],
+			as: 'account',
+		} },
+		{ $unwind: '$account' },
+		{ $lookup: {
+			from: User.collection.name,
+			localField: 'assigned_doctor_id', foreignField: '_id',
+			pipeline: [
+				{ $match: { user_type: UserType.DOCTOR } },
+				{ $project: { profile_id: 1, user_type_model: 1 } },
+			],
+			as: 'doctor',
+		} },
+		{ $lookup: {
+			from: DoctorProfile.collection.name,
+			localField: 'doctor.profile_id', foreignField: '_id',
+			pipeline: [{ $project: { name: 1, hospital_id: 1 } }],
+			as: 'doctorProfile',
+		} },
+	])
+	if (!row) throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
+	const { account, doctor, doctorProfile, ...fields } = row
+	const assigned = doctorProfile[0]
+	if (assigned && String(assigned.hospital_id) !== hospitalId) {
+		throw new ApiError(StatusCodes.FORBIDDEN, 'Cross-tenant doctor profile access is not allowed')
+	}
+	// Retain Mongoose defaults for legacy chart entries and weekly schedules.
+	const profile = PatientProfile.hydrate(fields, homeFields).toObject()
+	return { ...account, profile_id: {
+		...profile,
+		assigned_doctor_id: doctor.length ? { ...doctor[0], profile_id: assigned ?? null } : null,
+	} }
+}
+
 export const getProfile = asyncHandler(async (req: Request, res: Response) => {
+	if (req.query.view === 'home') {
+		const patient = await getPatientHome(req)
+		setNoStore(res)
+		res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', { patient }))
+		return
+	}
 	const { user_id } = req.user
 	const user = await User.findById(user_id).populate({
 		path: 'profile_id',
@@ -392,6 +458,29 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 		throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
 	}
 
+	const patientData = user.toObject() as any
+	delete patientData.password
+	delete patientData.salt
+	delete patientData.password_history
+	delete patientData.admin_mfa
+	delete patientData.failed_login_attempts
+	delete patientData.locked_until
+	delete patientData.last_failed_login_at
+	delete patientData.security_version
+	if (patientData.profile_id && typeof patientData.profile_id === 'object') {
+		patientData.profile_id = sanitizePatientProfileForResponse(patientData.profile_id)
+	}
+	const patientProfile = patientData.profile_id
+	const assignedDoctor = patientProfile?.assigned_doctor_id
+	const assignedDoctorProfile = assignedDoctor?.profile_id
+	if (assignedDoctorProfile && (
+		!patientProfile.hospital_id ||
+		String(assignedDoctorProfile.hospital_id || '') !== String(patientProfile.hospital_id)
+	)) {
+		throw new ApiError(StatusCodes.FORBIDDEN, 'Cross-tenant doctor profile access is not allowed')
+	}
+	setNoStore(res)
+
 	const [latestDoctorNotification, unreadDoctorUpdates] = await Promise.all([
 		Notification.findOne({
 			user_id: user._id,
@@ -406,19 +495,6 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 		})
 	])
 
-	const patientData = user.toObject() as any
-	delete patientData.password
-	delete patientData.salt
-	delete patientData.password_history
-	delete patientData.admin_mfa
-	delete patientData.failed_login_attempts
-	delete patientData.locked_until
-	delete patientData.last_failed_login_at
-	delete patientData.security_version
-	if (patientData.profile_id && typeof patientData.profile_id === 'object') {
-		patientData.profile_id = sanitizePatientProfileForResponse(patientData.profile_id)
-	}
-	const patientProfile = patientData.profile_id
 	if (patientProfile?.profile_picture_url) {
 		patientProfile.profile_picture_url = await resolveOptionalAssetDownloadUrl({
 			fileAssetId: patientProfile.profile_picture_file_asset_id,
@@ -430,14 +506,6 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 			purpose: FileAssetPurpose.PATIENT_PROFILE_PICTURE,
 			legacyEligible: isLegacyFileReferenceEligible(patientProfile.createdAt),
 		}, { endpoint: 'getProfile', field: 'profile_picture_url' })
-	}
-	const assignedDoctor = patientProfile?.assigned_doctor_id
-	const assignedDoctorProfile = assignedDoctor?.profile_id
-	if (assignedDoctorProfile && (
-		!patientProfile.hospital_id ||
-		String(assignedDoctorProfile.hospital_id || '') !== String(patientProfile.hospital_id)
-	)) {
-		throw new ApiError(StatusCodes.FORBIDDEN, 'Cross-tenant doctor profile access is not allowed')
 	}
 	if (assignedDoctorProfile?.profile_picture_url) {
 		assignedDoctorProfile.profile_picture_url = await resolveOptionalAssetDownloadUrl({
@@ -451,7 +519,6 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 		}, { endpoint: 'getProfile', field: 'assigned_doctor_id.profile_id.profile_picture_url' })
 	}
 
-	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', {
 		patient: patientData,
 		doctor_updates: {
@@ -681,9 +748,26 @@ export const submitReport = asyncHandler(async (req: Request<{}, {}, ReportInput
 	})()
 })
 
+function takenDateKeys(dates?: (Date | string)[]) {
+	return new Set((dates ?? []).map(date =>
+		formatDDMMYYYY(date instanceof Date ? date : new Date(date))
+	))
+}
+
+const getDoseSchedule = async (profileId: unknown) => {
+	const patient = await PatientProfile.findById(profileId)
+		.select('medical_config.therapy_start_date medical_config.taken_doses weekly_dosage')
+		.lean<{
+			medical_config?: { therapy_start_date?: Date; taken_doses?: Date[] }
+			weekly_dosage?: Record<string, number>
+		}>()
+	if (!patient) throw new ApiError(StatusCodes.NOT_FOUND, 'Patient profile not found')
+	return patient
+}
+
 export const missedDoses = asyncHandler(async (req: Request<{}, {}, {}>, res: Response) => {
 	const patientUser = await getPatientUserOrThrow(req.user.user_id, 'Patient not found', req.authUser)
-	const patient = await getPatientProfileOrThrow(patientUser.profile_id)
+	const patient = await getDoseSchedule(patientUser.profile_id)
 
 	const therapyStart = patient.medical_config?.therapy_start_date
 	const dosage = patient.weekly_dosage
@@ -692,30 +776,22 @@ export const missedDoses = asyncHandler(async (req: Request<{}, {}, {}>, res: Re
 		throw new ApiError(StatusCodes.BAD_REQUEST, 'Therapy start date or dosage schedule is missing')
 	}
 
-	// Convert Mongoose document to plain object
-	const dosagePlain: Record<string, number> = (dosage as any)?.toObject ? (dosage as any).toObject() : JSON.parse(JSON.stringify(dosage))
-
-	const medicationDates = getMedicationDates(therapyStart, dosagePlain)
-	const takenDates: (Date | string)[] = (patient.medical_config?.taken_doses || []).map((d: any) =>
-		d instanceof Date ? d : new Date(d)
-	)
-	const missed = findMissedDoses(medicationDates, takenDates)
-
 	const today = utcDateFromKey(clinicalDateKey(new Date()))
+	const yesterday = new Date(today)
+	yesterday.setUTCDate(today.getUTCDate() - 1)
 	const sevenDaysAgo = new Date(today)
 	sevenDaysAgo.setUTCDate(today.getUTCDate() - 7)
-
+	const taken = takenDateKeys(patient.medical_config?.taken_doses)
 	const recent_missed_doses: string[] = []
 	const remaining_missed: string[] = []
-	missed.forEach((d) => {
-		const [day, month, year] = d.split('-').map(Number)
-		const dateObj = new Date(Date.UTC(year, month - 1, day))
-		if (dateObj >= sevenDaysAgo && dateObj <= today) {
-			recent_missed_doses.push(d)
-		} else {
-			remaining_missed.push(d)
-		}
-	})
+	// The schedule is already chronological. Partition without parsing dates
+	// back from display strings or sorting the entire therapy history.
+	for (const { date } of getMedicationDatesInRange(therapyStart, yesterday, dosage)) {
+		const key = formatDDMMYYYY(date)
+		if (taken.has(key)) continue
+		if (date >= sevenDaysAgo) recent_missed_doses.push(key)
+		else remaining_missed.push(key)
+	}
 
 	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Missed doses calculated',
@@ -797,7 +873,7 @@ export const takeDosage = asyncHandler(async (req: Request<{}, {}, TakeDosageInp
 
 export const getDosageCalendar = asyncHandler(async (req: Request, res: Response) => {
 	const patientUser = await getPatientUserOrThrow(req.user.user_id, 'Patient not found', req.authUser)
-	const patient = await getPatientProfileOrThrow(patientUser.profile_id)
+	const patient = await getDoseSchedule(patientUser.profile_id)
 
 	const therapyStart = patient.medical_config?.therapy_start_date
 	const dosage = patient.weekly_dosage
@@ -832,25 +908,17 @@ export const getDosageCalendar = asyncHandler(async (req: Request, res: Response
 		rangeStart = therapyStartDate
 	}
 
-	// Convert Mongoose document to plain object
-	const dosagePlain: Record<string, number> = (dosage as any)?.toObject ? (dosage as any).toObject() : JSON.parse(JSON.stringify(dosage))
-
 	// Get all scheduled medication dates in the range
-	const allMedicationDates = getMedicationDatesInRange(rangeStart, rangeEnd, dosagePlain)
+	const allMedicationDates = getMedicationDatesInRange(rangeStart, rangeEnd, dosage)
 
-	// Precompute taken-dose keys in O(T)
-	const takenDateKeys = new Set<string>(
-		(patient.medical_config?.taken_doses || []).map((d: any) =>
-			formatDDMMYYYY(d instanceof Date ? d : new Date(d))
-		)
-	)
+	const taken = takenDateKeys(patient.medical_config?.taken_doses)
 
 	// Build calendar data in O(D)
 	const calendarData = allMedicationDates.map(({ date, dayOfWeek }) => {
 		const dateStr = formatDDMMYYYY(date)
-		const isTaken = takenDateKeys.has(dateStr)
+		const isTaken = taken.has(dateStr)
 
-		const scheduledDosage = dosagePlain[dayOfWeek] || 0
+		const scheduledDosage = dosage[dayOfWeek] || 0
 
 		return {
 			date: dateStr,
@@ -863,7 +931,7 @@ export const getDosageCalendar = asyncHandler(async (req: Request, res: Response
 	setNoStore(res)
 	res.status(StatusCodes.OK).json(
 		new ApiResponse(StatusCodes.OK, 'Calendar data fetched', {
-			dose_history: buildDoseHistory(patient.toObject(), new Date(), therapyStartDate),
+			dose_history: buildDoseHistory(patient, new Date(), therapyStartDate),
 			calendar_data: calendarData,
 			date_range: {
 				start: formatDDMMYYYY(rangeStart),
@@ -1332,37 +1400,6 @@ function clinicalDateKey(date: Date): string {
 	return calendarDateKeyInTimeZone(date, config.dosageReminderTimezone)
 }
 
-function getMedicationDates(startDate: Date, weeklyDosage: Record<string, number>): string[] {
-	const daysMap: Record<string, number> = {
-		sunday: 0,
-		monday: 1,
-		tuesday: 2,
-		wednesday: 3,
-		thursday: 4,
-		friday: 5,
-		saturday: 6,
-	}
-
-	const targetDays = Object.entries(weeklyDosage)
-		.filter(([, val]) => typeof val === 'number' && val > 0)
-		.map(([day]) => daysMap[day])
-		.filter((v) => v !== undefined)
-
-	const start = toUtcMidnight(startDate instanceof Date ? startDate : new Date(startDate))
-	const today = utcDateFromKey(clinicalDateKey(new Date()))
-	const dates: string[] = []
-	let current = new Date(start)
-
-	while (current <= today) {
-		if (targetDays.includes(current.getUTCDay())) {
-			dates.push(formatDDMMYYYY(current))
-		}
-		current.setUTCDate(current.getUTCDate() + 1)
-	}
-
-	return dates
-}
-
 function getMedicationDatesInRange(
 	startDate: Date,
 	endDate: Date,
@@ -1398,29 +1435,4 @@ function getMedicationDatesInRange(
 	}
 
 	return dates
-}
-
-function findMissedDoses(medicationDates: string[], takenDates: Array<Date | string | unknown>): string[] {
-	const takenFormatted = new Set(
-		(takenDates || []).map((d) => {
-			const dt = d instanceof Date
-				? d
-				: typeof d === 'string' || typeof d === 'number'
-					? new Date(d)
-					: new Date(String(d))
-			return formatDDMMYYYY(dt)
-		})
-	)
-
-	const todayKey = clinicalDateKey(new Date())
-	const missed = medicationDates.filter((d) => {
-		const [day, month, year] = d.split('-').map(Number)
-		return `${year}-${`${month}`.padStart(2, '0')}-${`${day}`.padStart(2, '0')}` < todayKey && !takenFormatted.has(d)
-	})
-	missed.sort((a, b) => {
-		const [ad, am, ay] = a.split('-').map(Number)
-		const [bd, bm, by] = b.split('-').map(Number)
-		return Date.UTC(ay, am - 1, ad) - Date.UTC(by, bm - 1, bd)
-	})
-	return missed
 }
