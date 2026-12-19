@@ -22,5 +22,6 @@ These records use MADR headings. They document important decisions already embod
 
 | [0016](0016-runtime-presentation-properties.md) | Accepted for local implementation | Versioned presentation properties, offline defaults, publication and rollback |
 | [0017](0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md) | Accepted for local implementation | Dual-provider GCS/S3 file storage, separated Cloud Run identities, and loopback Managed Prometheus sidecar |
+| [0018](0018-private-android-downloads.md) | Accepted | Private Android test releases |
 
 Future architecture changes should add a new decision or explicitly supersede an existing record. Historical accepted records should not be rewritten to imply a decision was never made.

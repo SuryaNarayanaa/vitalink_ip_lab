@@ -1,5 +1,10 @@
 # Documentation validation report
 
+## Private Android downloads, 2026-12-19
+
+Verified build 153 from GitHub Actions run 50506881472 with Android apksigner. The signing certificate matches the local release keystore. The private release asset digest matches the original APK and an anonymous request to the stable URL returned 404. Documentation validation, strict MkDocs and rendering all 29 Mermaid diagrams passed. No API or Structurizr inputs changed. See [device verification](open-questions.md#android-test-downloads-2026-12-19).
+
+
 ## Portal header and app icon, 2026-12-19
 
 Both Flutter tests in `test/core/portal_header_test.dart` passed for partial collapse, a 350 ms pause during a drag, a 7 logical pixel reversal, settling, returning on upward scroll, horizontal scrolling and tab changes. Targeted Dart analysis passed. The comparison uses the patient scaffold with sample reports and a local font. The launcher generator completed for Android, iOS and web. Physical device installation was not tested.

@@ -1,5 +1,10 @@
 # Open questions and assumptions
 
+## Android test downloads, 2026-12-19
+
+Phone installation and an in-place update from the private release still need device verification.
+
+
 ## GCP Cloud Run, GCS, and Managed Prometheus rollout verification, 2026-12-12
 
 Dual-provider GCS storage (`backend/src/config/gcs-client.ts`, `backend/src/config/storage-provider.ts`), loopback Prometheus metrics (`backend/src/utils/metrics.ts`), and the `deploy/gcp/` automation scripts (`owner-setup.sh`, `check_bucket.py`, `cloudbuild.yaml`, `release.sh`, `trigger.sh`, `verify.sh`, `build-web.sh`, `secrets.txt`, `grafana.json`) are implemented and verified locally with mocked GCS and local HTTP tests (see [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md)). The following live GCP items remain unverified and require execution in Google Cloud Shell:
