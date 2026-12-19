@@ -6,7 +6,7 @@ flowchart TD
     Paths -->|backend| BackendCI["Backend CI: install, OpenAPI lint, audit, build, Jest coverage"]
     Paths -->|frontend| FlutterCI["Flutter CI: pub get, analyze, test"]
     Paths -->|docs or contract sources| DocsCI["Docs CI: route/entity/link checks, OpenAPI, Mermaid, Structurizr, MkDocs"]
-    Change --> APK["APK workflow on every push or manual dispatch"]
+    Change --> APK["Compile APK on other branches"]
     Change --> Web["Main/manual Flutter web build"]
     BackendCI -->|main backend/deploy change| EC2["EC2 CD over SSH"]
     EC2 --> Deploy["Blue-green deploy inactive slot"]
@@ -15,7 +15,7 @@ flowchart TD
     Ready -- No --> Rollback["deploy.sh rollback"]
     Web --> WebDocs["Run source parity and strict MkDocs build"]
     WebDocs --> Combined["Publish Flutter site with MkDocs under /docs/"]
-    Change --> Private["Private workflow checks main every ten minutes or on dispatch"]
+    Change --> Private["Main push triggers private Android build"]
     Private --> Download["Signed APK in private GitHub Releases"]
 ```
 
@@ -26,7 +26,7 @@ flowchart TD
 | Backend CI | Backend push/PR | Reject tracked uploads, OpenAPI lint, production and full-tree dependency audits at high/critical severity, TypeScript build, Jest coverage |
 | Backend CD | Main backend/deploy changes or manual | Repeats build/tests, SSH deploy, readiness check, automatic rollback attempt |
 | Frontend CI | Frontend push/PR/manual | Flutter 3.44.8 dependency restore, analyze, tests |
-| Build APK | Every push/manual | Flutter 3.44.8, Firebase config + release signing from secrets, release APK with hosted API defines, no artifact upload |
+| Build APK | Every push/manual | Main forwards the source SHA to the private workflow. Other refs compile without uploading |
 | Web/Docs Pages | Main/manual | Flutter 3.44.8 web build plus validated MkDocs build, one combined Pages artifact (GitHub Pages `build_type: workflow`) |
 | Documentation CI | Docs and source-of-truth changes | Contract parity, links, OpenAPI, Mermaid (Puppeteer no-sandbox config), Structurizr, strict MkDocs build |
 
@@ -34,7 +34,7 @@ flowchart TD
 
 Sign in to GitHub in the phone browser with access to the [private builds repository](https://github.com/SuryaNarayanaa/vitalink-android-builds), then bookmark [VitaLink.apk](https://github.com/SuryaNarayanaa/vitalink-android-builds/releases/latest/download/VitaLink.apk). Open the downloaded package and confirm installation. Updates require the same signing certificate and a compatible version code.
 
-The private workflow checks the public main commit every ten minutes. Scheduled runs may be delayed. Use Run workflow on main in the private repository for an immediate rebuild. Only a successful build still matching main publishes a new release. The release body identifies the source commit. The private job uses the five Android secrets below and continues version codes above 153. Checks consume private Actions minutes. The public workflow still checks compilation. The three remaining public APK artifacts were deleted on 2026-12-19.
+Each main push updates `source.sha` in the private repository through the `android-trigger` environment. Its `ANDROID_TRIGGER_KEY` is a write deploy key for that repository, available only to main. The private workflow builds when this file changes and verifies the source against public main before building and publishing. Newer builds cancel earlier ones. Use Run workflow in the private repository to rebuild the same commit. The public job confirms the handoff only. Check private Actions for compilation and release status. The five Android secrets below are also configured in the private repository. The three remaining public APK artifacts were deleted on 2026-12-19.
 
 ## Required CI secrets
 

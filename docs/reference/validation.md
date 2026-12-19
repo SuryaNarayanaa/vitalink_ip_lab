@@ -1,5 +1,10 @@
 # Documentation validation report
 
+## Android push trigger, 2026-12-19
+
+The private workflow now listens for source marker pushes and manual dispatch. Validation covers workflow YAML, documentation parity, strict MkDocs and Mermaid rendering. End-to-end verification requires the main push and corresponding private Actions run.
+
+
 ## Private Android downloads, 2026-12-19
 
 Verified build 153 from GitHub Actions run 50506881472 with Android apksigner. The signing certificate matches the local release keystore. The private release asset digest matches the original APK and an anonymous request to the stable URL returned 404. Documentation validation, strict MkDocs and rendering all 29 Mermaid diagrams passed. No API or Structurizr inputs changed. See [device verification](open-questions.md#android-test-downloads-2026-12-19).

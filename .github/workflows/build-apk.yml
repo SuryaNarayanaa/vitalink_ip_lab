@@ -12,7 +12,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  trigger-private-build:
+    if: github.ref == 'refs/heads/main'
+    environment: android-trigger
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Send current main commit to private Android workflow
+        env:
+          TRIGGER_KEY: ${{ secrets.ANDROID_TRIGGER_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/trigger"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$TRIGGER_KEY" > "$key"
+          unset TRIGGER_KEY
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+          git clone --depth 1 --branch main git@github.com:SuryaNarayanaa/vitalink-android-builds.git builds
+          cd builds
+          current=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          [[ "$current" == "$GITHUB_SHA" ]] || exit 0
+          echo "$GITHUB_SHA" > source.sha
+          git add source.sha
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Build $GITHUB_SHA"
+          git push origin HEAD:main
+
   build-apk:
+    if: github.ref != 'refs/heads/main'
     name: Build release APK
     runs-on: ubuntu-latest
     timeout-minutes: 30

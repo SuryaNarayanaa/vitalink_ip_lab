@@ -126,6 +126,7 @@ nav:
       - "ADR-0016: Runtime presentation properties": decisions/0016-runtime-presentation-properties.md
       - "ADR-0017: GCP Cloud Run, GCS, and Prometheus sidecar": decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md
       - "ADR-0018: Private Android test releases": decisions/0018-private-android-downloads.md
+      - "ADR-0019: Push-triggered Android builds": decisions/0019-android-push.md
   - Reference:
       - GCP database and storage research: reference/gcp-database-storage-research.md
       - Environments: environments.md
