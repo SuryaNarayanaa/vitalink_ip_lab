@@ -177,12 +177,18 @@ class _ViewPatientPageState extends State<ViewPatientPage> {
                   key: ValueKey(op),
                   opNumber: op,
                   repository: _repo,
+                  previewPatient: patient,
+                  heroEnabled: index == _currentIndex,
                 );
               },
             )
           : _PatientDetailContent(
               opNumber: _currentOpNumber,
               repository: _repo,
+              previewPatient: widget.allPatients?.isNotEmpty == true
+                  ? widget.allPatients!.first
+                  : null,
+              heroEnabled: true,
             ),
       bottomNavigationBar: hasMultiple
           ? Container(
@@ -270,11 +276,15 @@ class _NavButton extends StatelessWidget {
 class _PatientDetailContent extends StatefulWidget {
   final String opNumber;
   final DoctorRepository repository;
+  final PatientModel? previewPatient;
+  final bool heroEnabled;
 
   const _PatientDetailContent({
     super.key,
     required this.opNumber,
     required this.repository,
+    this.previewPatient,
+    this.heroEnabled = false,
   });
 
   @override
@@ -294,7 +304,45 @@ class _PatientDetailContentState extends State<_PatientDetailContent> {
       ),
       builder: (context, patientQuery) {
         if (patientQuery.isLoading && !patientQuery.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          final preview = widget.previewPatient;
+          if (preview == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          // Render the matching Hero identity card on frame 1 so the shared
+          // element lands seamlessly while clinical detail cards load below.
+          return SingleChildScrollView(
+            padding: PortalLayout.pagePadding(embedInShell: false),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _PatientHeaderCard(
+                  patient: PatientDetailModel(
+                    id: preview.id,
+                    name: preview.name,
+                    opNumber: preview.opNumber ?? widget.opNumber,
+                    age: preview.age,
+                    gender: preview.gender,
+                    weeklyDosage: const {},
+                  ),
+                  opNumber: widget.opNumber,
+                  heroEnabled: widget.heroEnabled,
+                ),
+                PortalLayout.sectionSpacer,
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const ListSkeleton(itemCount: 3, shrinkWrap: true),
+              ],
+            ),
+          );
         }
 
         if (patientQuery.isError && !patientQuery.hasData) {
@@ -329,7 +377,11 @@ class _PatientDetailContentState extends State<_PatientDetailContent> {
                     compact: true,
                   ),
                 // Patient Header Card — primary identity
-                _PatientHeaderCard(patient: patient, opNumber: widget.opNumber),
+                _PatientHeaderCard(
+                  patient: patient,
+                  opNumber: widget.opNumber,
+                  heroEnabled: widget.heroEnabled,
+                ),
 
                 PortalLayout.sectionSpacer,
 
@@ -422,12 +474,18 @@ class _PatientDetailContentState extends State<_PatientDetailContent> {
 class _PatientHeaderCard extends StatelessWidget {
   final PatientDetailModel patient;
   final String opNumber;
+  final bool heroEnabled;
 
-  const _PatientHeaderCard({required this.patient, required this.opNumber});
+  const _PatientHeaderCard({
+    required this.patient,
+    required this.opNumber,
+    this.heroEnabled = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
+    final effectiveOp = (patient.opNumber ?? opNumber).trim();
     return Container(
       padding: PortalLayout.cardInsetsComfortable,
       decoration: BoxDecoration(
@@ -444,24 +502,11 @@ class _PatientHeaderCard extends StatelessWidget {
       child: Row(
         children: [
           // Avatar
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEEF2FF),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF6366F1), width: 2),
-            ),
-            child: Center(
-              child: Text(
-                patient.name.isNotEmpty ? patient.name[0].toUpperCase() : '?',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF6366F1),
-                ),
-              ),
-            ),
+          PatientAvatarHero(
+            name: patient.name,
+            opNumber: effectiveOp,
+            size: 72,
+            heroEnabled: heroEnabled,
           ),
           const SizedBox(width: PortalLayout.cardPadding),
           // Info
@@ -469,8 +514,10 @@ class _PatientHeaderCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  patient.name,
+                PatientIdentity(
+                  name: patient.name,
+                  opNumber: effectiveOp,
+                  heroEnabled: heroEnabled,
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -1687,4 +1734,121 @@ String _formatApiError(Object? error) {
   }
   return error?.toString() ??
       AppCopy.text('text.something_went_wrong_76fc465e');
+}
+
+/// Shared avatar circle that morphs cleanly between patient cards and detail header.
+class PatientAvatarHero extends StatelessWidget {
+  const PatientAvatarHero({
+    super.key,
+    required this.name,
+    required this.opNumber,
+    this.size = 44,
+    this.heroEnabled = true,
+  });
+
+  final String name;
+  final String? opNumber;
+  final double size;
+  final bool heroEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final op = opNumber?.trim();
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+    final avatar = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF2FF),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: const Color(0xFF6366F1),
+          width: size >= 60 ? 2 : 1.5,
+        ),
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            initial,
+            style: TextStyle(
+              fontSize: size * 0.39,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF6366F1),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!heroEnabled ||
+        op == null ||
+        op.isEmpty ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return avatar;
+    }
+    return Hero(
+      tag: ('patient-avatar', op),
+      child: Material(type: MaterialType.transparency, child: avatar),
+    );
+  }
+}
+
+/// Shared patient name that morphs from roster card/row directly into the detail header.
+class PatientIdentity extends StatelessWidget {
+  const PatientIdentity({
+    super.key,
+    this.patient,
+    this.name,
+    this.opNumber,
+    this.heroEnabled = true,
+    this.style,
+  });
+
+  final PatientModel? patient;
+  final String? name;
+  final String? opNumber;
+  final bool heroEnabled;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = name ?? patient?.name ?? '';
+    final op = (opNumber ?? patient?.opNumber)?.trim();
+    final effectiveStyle =
+        style ??
+        const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF1F2937),
+        );
+    final label = Text(
+      displayName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: effectiveStyle,
+    );
+    if (!heroEnabled ||
+        op == null ||
+        op.isEmpty ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return label;
+    }
+    return Hero(
+      tag: ('patient-identity', op),
+      flightShuttleBuilder: (_, animation, _, fromHeroContext, toHeroContext) {
+        return Material(
+          type: MaterialType.transparency,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: DefaultTextStyle.merge(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: toHeroContext.widget,
+            ),
+          ),
+        );
+      },
+      child: Material(type: MaterialType.transparency, child: label),
+    );
+  }
 }

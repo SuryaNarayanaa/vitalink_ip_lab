@@ -4,6 +4,8 @@
 
 The patient and doctor portals show the institute and hospital logos, page title and notification button at the top. On pages with enough scroll range, the header slides up in proportion to the downward scroll distance and returns as the user scrolls back up. Small direction changes are ignored. Pausing a drag holds the header in place. When scrolling ends, a partially visible header settles open or closed. Changing tabs restores it. Horizontal scrolling leaves the header in place. The bottom navigation stays visible.
 
+Each portal tab retains an isolated primary scroll controller (`PortalTabs`): switching tabs preserves scroll position, and re-tapping the active tab smoothly returns to the top when scrolled (jumping under reduced motion) while keeping the doctor Reports tab refresh behavior intact. Both `PatientBottomNavBar` and `DoctorBottomNavBar` render through the shared `PortalBottomNav` floating dock with an animated sliding active capsule indicator. Unread notification counts morph badge width smoothly and roll digits vertically without blinking via `MotionBadge`, scaling cleanly out at zero.
+
 The VitaLink heart emblem identifies the app on Android, iOS and the web. To regenerate the launcher icons and favicon from the two PNGs in `frontend/assets/icons/`, run `dart run flutter_launcher_icons` from `frontend/`.
 
 ## Password, OTP, TOTP, and session issuance
@@ -50,7 +52,7 @@ When login returns `TOTP_ENROLLMENT_REQUIRED`, the Flutter login page loads pass
 
 ## Patient INR report upload
 
-The Update INR form rejects empty, non-decimal, zero, and values above 20 before `POST /patient/reports`, matching `reportSchema` (which accepts a finite positive number or positive decimal string up to 20, plus optional PDF, PNG, JPEG, or JPG `image/jpg` attachments up to 10 MB). `POST /patient/health-logs` appends a new timestamped entry (`$push`) rather than overwriting prior entries, preserving longitudinal patient history and doctor feedback.
+The Update INR form rejects empty, non-decimal, zero, and values above 20 before `POST /patient/reports`, matching `reportSchema` (which accepts a finite positive number or positive decimal string up to 20, plus optional PDF, PNG, JPEG, or JPG `image/jpg` attachments up to 10 MB). Selected attachments display in a unified card with a PDF/image thumbnail preview, file size pill, and full-screen draft viewer; uploads interpolate live transfer progress (`onSendProgress`) alongside a unified submitting button state, and keep the INR value, test date, and attachment intact with an inline retry prompt if submission fails. While the soft keyboard is open, a docked accessory bar pins keyboard dismissal and the submit action above the keyboard. Previous INR report cards expand and collapse in place (`AnimatedSize` + synchronized fade and active border emphasis) without losing scroll position. On the patient dashboard, `InrHistoryTrend` pairs a live therapeutic status HUD (tabular INR readout, in/below/above-target pill, segmented steppers, and `Test details` sheet) with a continuous finger-tracking scrub overlay, magnetic active-point reticle, floating callout, and selection haptics (skipped under reduced motion). `POST /patient/health-logs` appends a new timestamped entry (`$push`) rather than overwriting prior entries, preserving longitudinal patient history and doctor feedback.
 
 ```mermaid
 flowchart TD
@@ -91,7 +93,7 @@ stateDiagram-v2
     Escalated --> NotificationCreated
 ```
 
-Scheduled passes in `dosage.scheduler.ts` and `clinical-reminder.scheduler.ts` coordinate across replicas with a best-effort distributed Redis lock (falling back to local execution when Redis is unconfigured or unavailable) and set a 90-day `expires_at` TTL on created reminder notifications. `dosage.scheduler.ts` skips patients who have already recorded today's dose, and `clinical-reminder.scheduler.ts` skips missed-dose escalation when `therapy_start_date` is absent, aligning with the doctor attention overview.
+Scheduled passes in `dosage.scheduler.ts` and `clinical-reminder.scheduler.ts` coordinate across replicas with a best-effort distributed Redis lock (falling back to local execution when Redis is unconfigured or unavailable) and set a 90-day `expires_at` TTL on created reminder notifications. `dosage.scheduler.ts` skips patients who have already recorded today's dose, and `clinical-reminder.scheduler.ts` skips missed-dose escalation when `therapy_start_date` is absent, aligning with the doctor attention overview. The shared `DoseHistoryCard` calendar anchors stationary weekday headers above a horizontally swipeable month `PageView` with bouncing boundary physics, dynamic animated row height, directional month title transitions, animated adherence counters and capsule progress bar, and tactile day selection (instant under reduced motion).
 
 ## Doctor review and care-plan update
 
@@ -111,6 +113,8 @@ flowchart LR
     Reassign --> Event
     Event --> Patient["Patient reads update through REST, SSE, or optional push"]
 ```
+
+On the doctor patient overview, a scroll-interpolated `SliverPersistentHeader` condenses into a frosted top toolbar with a live attention-filter count pill while scrolling, and opening a patient morphs both the patient avatar (`PatientAvatarHero`) and name (`PatientIdentity`) directly into `ViewPatientPage`'s optimistic detail header card over a shared-axis transition (disabled under reduced motion). In `DoctorReportsPage`, saving a confirmed report review displays an inline queue banner with remaining pending count and an explicit `Next pending` action rather than auto-advancing, and `ReportReviewSheet` adapts cleanly to keyboard insets with a compact clinical summary, animated sign-off confirmation card, auto-scrolled notes focus, and a shadowed sticky footer with keyboard-dismiss and `Save review` actions.
 
 ## Hospital and account lifecycle
 

@@ -1,4 +1,6 @@
-import 'dart:typed_data';
+import 'package:flutter/services.dart';
+import 'package:pdfrx/pdfrx.dart';
+import 'package:frontend/core/network/api_client.dart';
 
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +42,45 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
 
   final TextEditingController _inrValueController = TextEditingController();
   final TextEditingController _testDateController = TextEditingController();
+
+  final _expanded = <String>{};
+  bool _submitting = false;
+  double? _progress;
+  String? _failure;
+
+  void _onProgress(int sent, int total) {
+    if (!mounted || total <= 0) return;
+    final fraction = (sent / total).clamp(0.0, 1.0);
+    if (_progress == null ||
+        (fraction * 100).floor() != (_progress! * 100).floor()) {
+      setState(() => _progress = fraction);
+    }
+  }
+
+  void _preview(PlatformFile file, Uint8List bytes) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: Text(file.name)),
+          body: file.extension?.toLowerCase() == 'pdf'
+              ? PdfViewer.data(
+                  bytes,
+                  sourceName: 'draft-${identityHashCode(bytes)}',
+                )
+              : Center(
+                  child: InteractiveViewer(
+                    child: Image.memory(
+                      bytes,
+                      errorBuilder: (_, _, _) =>
+                          const Text('Image preview unavailable'),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
 
   PlatformFile? _selectedFile;
   Uint8List? _selectedFileBytes;
@@ -90,14 +131,13 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
 
       final fileSize = bytes?.length ?? file.size;
       if (fileSize > maxInrAttachmentBytes) {
-        _showErrorSnackBar(
-          'File is too large. Maximum allowed size is 10 MB.',
-        );
+        _showErrorSnackBar('File is too large. Maximum allowed size is 10 MB.');
         return;
       }
 
       if (!mounted) return;
       setState(() {
+        _failure = null;
         _selectedFile = file;
         _selectedFileBytes = bytes;
       });
@@ -109,46 +149,64 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
   Future<void> _submitReport(
     MutationResult<void, Map<String, dynamic>> mutation,
   ) async {
-    if (!_formKey.currentState!.validate()) return;
-
-    List<int>? fileBytes;
-    String? fileName;
-
-    if (_selectedFile != null) {
-      Uint8List? bytes = _selectedFileBytes ?? _selectedFile!.bytes;
-      if (bytes == null &&
-          _selectedFile!.path != null &&
-          _selectedFile!.path!.isNotEmpty) {
-        try {
-          bytes = await readFileBytesFromPath(_selectedFile!.path);
-        } catch (_) {
-          bytes = null;
-        }
-      }
-
-      if (bytes == null || bytes.isEmpty) {
-        _showErrorSnackBar(
-          'Unable to read the selected file. Please choose another file or remove the attachment.',
-        );
-        return;
-      }
-      if (bytes.length > maxInrAttachmentBytes) {
-        _showErrorSnackBar(
-          'File is too large. Maximum allowed size is 10 MB.',
-        );
-        return;
-      }
-
-      fileBytes = bytes;
-      fileName = _selectedFile!.name;
+    if (_submitting ||
+        mutation.isLoading ||
+        !_formKey.currentState!.validate()) {
+      return;
     }
+    setState(() => _submitting = true);
+    try {
+      List<int>? fileBytes;
+      String? fileName;
 
-    mutation.mutate({
-      'inr_value': _inrValueController.text.trim(),
-      'test_date': _testDateController.text,
-      'file_bytes': fileBytes,
-      'file_name': fileName,
-    });
+      if (_selectedFile != null) {
+        Uint8List? bytes = _selectedFileBytes ?? _selectedFile!.bytes;
+        if (bytes == null &&
+            _selectedFile!.path != null &&
+            _selectedFile!.path!.isNotEmpty) {
+          try {
+            bytes = await readFileBytesFromPath(_selectedFile!.path);
+          } catch (_) {
+            bytes = null;
+          }
+        }
+
+        if (bytes == null || bytes.isEmpty) {
+          _showErrorSnackBar(
+            'Unable to read the selected file. Please choose another file or remove the attachment.',
+          );
+          return;
+        }
+        if (bytes.length > maxInrAttachmentBytes) {
+          _showErrorSnackBar(
+            'File is too large. Maximum allowed size is 10 MB.',
+          );
+          return;
+        }
+
+        fileBytes = bytes;
+        fileName = _selectedFile!.name;
+      }
+
+      if (!mounted || mutation.isLoading) return;
+      FocusScope.of(context).unfocus();
+      setState(() {
+        _progress = null;
+        _failure = null;
+      });
+      try {
+        await mutation.mutate({
+          'inr_value': _inrValueController.text.trim(),
+          'test_date': _testDateController.text,
+          'file_bytes': fileBytes,
+          'file_name': fileName,
+        });
+      } on Exception {
+        // UseMutation delivers the failure to onError before rethrowing.
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   Future<void> _showDatePicker(BuildContext context) async {
@@ -192,6 +250,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                   testDate: variables['test_date'],
                   fileBytes: variables['file_bytes'],
                   fileName: variables['file_name'],
+                  onSendProgress: _onProgress,
                 ),
         onSuccess: (data, variables) {
           if (!mounted) return;
@@ -211,6 +270,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
 
           queryClient.invalidateQueries(PatientQueryKeys.inrHistory());
           setState(() {
+            _progress = null;
             _inrValueController.clear();
             _selectedFile = null;
             _selectedFileBytes = null;
@@ -222,15 +282,105 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
         },
         onError: (error, variables) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(error.toString()),
-              backgroundColor: Colors.red,
-            ),
-          );
+          setState(() {
+            _progress = null;
+            _failure = error is ApiException
+                ? error.message
+                : 'Could not confirm submission. Check previous reports before retrying.';
+          });
         },
       ),
       builder: (context, mutation) {
+        final reduce = AppMotion.reduce(context);
+        final busy = _submitting || mutation.isLoading;
+        final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+        final bytes = _selectedFileBytes;
+        final isPdf =
+            _selectedFile?.extension?.toLowerCase() == 'pdf' ||
+            (_selectedFile?.name.toLowerCase().endsWith('.pdf') ?? false);
+        final progressValue = (_progress ?? 0.0).clamp(0.0, 1.0);
+        final progressPct = (progressValue * 100).floor();
+        final busyLabel = _selectedFile == null
+            ? 'Submitting report…'
+            : _progress == null
+            ? 'Preparing upload…'
+            : _progress == 1
+            ? 'Saving report…'
+            : 'Uploading $progressPct%…';
+
+        final submit = SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: busy ? null : () => _submitReport(mutation),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _failure != null
+                  ? const Color(0xFFDC2626)
+                  : const Color(0xFF0084FF),
+              disabledBackgroundColor: const Color(
+                0xFF0084FF,
+              ).withValues(alpha: 0.72),
+              foregroundColor: Colors.white,
+              disabledForegroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              elevation: 0,
+            ),
+            child: busy
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          busyLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_failure != null) ...[
+                        const Icon(Icons.refresh_rounded, size: 18),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          _failure != null
+                              ? 'Retry submission'
+                              : AppCopy.text('text.submit_inr_report_fa005c04'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        );
         return _buildPageContainer(
           bodyDecoration: const BoxDecoration(
             gradient: LinearGradient(
@@ -239,205 +389,610 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
               colors: [Color(0xFFC8B5E1), Color(0xFFF8C7D7)],
             ),
           ),
-          body: RefreshIndicator(
-            onRefresh: () async {
-              QueryClientProvider.of(
-                context,
-              ).invalidateQueries(PatientQueryKeys.inrHistory());
-            },
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: PortalLayout.pagePadding(
-                embedInShell: widget.embedInShell,
-                top: PortalLayout.pageTopComfortable,
-                horizontal: PortalLayout.pageGutter + AppSpacing.xs,
-              ),
-            child: Column(
-              children: [
-                Form(
-                  key: _formKey,
-                  child: Container(
-                    padding: const EdgeInsets.all(PortalLayout.sectionGap),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(
-                        PortalLayout.cardRadius + 4,
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.3),
-                      ),
+          body: Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    QueryClientProvider.of(
+                      context,
+                    ).invalidateQueries(PatientQueryKeys.inrHistory());
+                  },
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: PortalLayout.pagePadding(
+                      embedInShell: widget.embedInShell,
+                      top: PortalLayout.pageTopComfortable,
+                      horizontal: PortalLayout.pageGutter + AppSpacing.xs,
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          AppCopy.text('text.inr_value_597be61f'),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        PortalLayout.fieldSpacer,
-                        TextFormField(
-                          controller: _inrValueController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: _inputDecoration('Enter INR value'),
-                          validator: validateUpdateInrValue,
-                        ),
-                        PortalLayout.sectionSpacer,
-                        Text(
-                          AppCopy.text('text.date_of_test_3748fdec'),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        PortalLayout.fieldSpacer,
-                        TextFormField(
-                          controller: _testDateController,
-                          readOnly: true,
-                          onTap: () => _showDatePicker(context),
-                          decoration: _inputDecoration('dd-mm-yyyy').copyWith(
-                            suffixIcon: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: PortalLayout.itemGap,
-                              ),
-                              child: Icon(
-                                Icons.calendar_month,
-                                color: Colors.black54,
-                              ),
+                        Form(
+                          key: _formKey,
+                          child: Container(
+                            padding: const EdgeInsets.all(
+                              PortalLayout.sectionGap,
                             ),
-                          ),
-                        ),
-                        PortalLayout.sectionSpacer,
-                        Text(
-                          AppCopy.text('text.upload_document_ed31751d'),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        PortalLayout.fieldSpacer,
-                        Semantics(
-                          button: true,
-                          label: _selectedFile != null
-                              ? 'Selected file ${_selectedFile!.name}. Tap to change.'
-                              : AppCopy.text('text.select_a_file_60669be0'),
-                          child: Material(
-                            color: const Color(
-                              0xFFF0E5F5,
-                            ).withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(
-                              PortalLayout.controlRadius,
-                            ),
-                            child: InkWell(
-                              onTap: _pickFile,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.5),
                               borderRadius: BorderRadius.circular(
-                                PortalLayout.controlRadius,
+                                PortalLayout.cardRadius + 4,
                               ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: PortalLayout.cardPadding,
-                                  vertical: PortalLayout.itemGap,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(
-                                    PortalLayout.controlRadius,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppCopy.text('text.inr_value_597be61f'),
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.black87,
                                   ),
-                                  border: Border.all(color: Colors.black12),
                                 ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.attach_file,
-                                      color: Colors.black54,
-                                      size: 20,
-                                    ),
-                                    PortalLayout.columnSpacer,
-                                    Expanded(
-                                      child: Text(
-                                        _selectedFile?.name ??
-                                            AppCopy.text(
-                                              'text.select_a_file_60669be0',
+                                PortalLayout.fieldSpacer,
+                                TextFormField(
+                                  controller: _inrValueController,
+                                  enabled: !busy,
+                                  textInputAction: TextInputAction.done,
+                                  scrollPadding: const EdgeInsets.only(
+                                    bottom: 88,
+                                  ),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: _inputDecoration(
+                                    'Enter INR value',
+                                  ),
+                                  validator: validateUpdateInrValue,
+                                ),
+                                PortalLayout.sectionSpacer,
+                                Text(
+                                  AppCopy.text('text.date_of_test_3748fdec'),
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                                PortalLayout.fieldSpacer,
+                                TextFormField(
+                                  controller: _testDateController,
+                                  enabled: !busy,
+                                  readOnly: true,
+                                  onTap: () => _showDatePicker(context),
+                                  decoration: _inputDecoration('dd-mm-yyyy')
+                                      .copyWith(
+                                        suffixIcon: const Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: PortalLayout.itemGap,
+                                          ),
+                                          child: Icon(
+                                            Icons.calendar_month,
+                                            color: Colors.black54,
+                                          ),
+                                        ),
+                                      ),
+                                ),
+                                PortalLayout.sectionSpacer,
+                                Text(
+                                  AppCopy.text('text.upload_document_ed31751d'),
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                                PortalLayout.fieldSpacer,
+                                Semantics(
+                                  button: true,
+                                  label: _selectedFile != null
+                                      ? 'Selected file ${_selectedFile!.name}. Tap to change.'
+                                      : AppCopy.text(
+                                          'text.select_a_file_60669be0',
+                                        ),
+                                  child: Material(
+                                    color: _selectedFile != null
+                                        ? Colors.white
+                                        : const Color(
+                                            0xFFF0E5F5,
+                                          ).withValues(alpha: 0.55),
+                                    borderRadius: BorderRadius.circular(14),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: busy ? null : _pickFile,
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: AnimatedContainer(
+                                        duration: reduce
+                                            ? Duration.zero
+                                            : AppMotion.state,
+                                        curve: AppMotion.easeOutExpo,
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          border: Border.all(
+                                            color: _failure != null
+                                                ? const Color(0xFFFCA5A5)
+                                                : _selectedFile != null
+                                                ? const Color(
+                                                    0xFF6366F1,
+                                                  ).withValues(alpha: 0.3)
+                                                : Colors.black12,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                if (_selectedFile != null)
+                                                  Container(
+                                                    width: 42,
+                                                    height: 42,
+                                                    decoration: BoxDecoration(
+                                                      color: isPdf
+                                                          ? const Color(
+                                                              0xFFFEF2F2,
+                                                            )
+                                                          : const Color(
+                                                              0xFFEEF2FF,
+                                                            ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            10,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: isPdf
+                                                            ? const Color(
+                                                                0xFFFECACA,
+                                                              )
+                                                            : const Color(
+                                                                0xFFC7D2FE,
+                                                              ),
+                                                      ),
+                                                    ),
+                                                    clipBehavior:
+                                                        Clip.antiAlias,
+                                                    child:
+                                                        !isPdf &&
+                                                            bytes != null &&
+                                                            bytes.isNotEmpty
+                                                        ? Image.memory(
+                                                            bytes,
+                                                            fit: BoxFit.cover,
+                                                            errorBuilder:
+                                                                (
+                                                                  _,
+                                                                  _,
+                                                                  _,
+                                                                ) => const Icon(
+                                                                  Icons
+                                                                      .image_outlined,
+                                                                  size: 20,
+                                                                  color: Color(
+                                                                    0xFF4F46E5,
+                                                                  ),
+                                                                ),
+                                                          )
+                                                        : Icon(
+                                                            isPdf
+                                                                ? Icons
+                                                                      .picture_as_pdf_rounded
+                                                                : Icons
+                                                                      .image_outlined,
+                                                            size: 20,
+                                                            color: isPdf
+                                                                ? const Color(
+                                                                    0xFFDC2626,
+                                                                  )
+                                                                : const Color(
+                                                                    0xFF4F46E5,
+                                                                  ),
+                                                          ),
+                                                  )
+                                                else
+                                                  const Padding(
+                                                    padding:
+                                                        EdgeInsets.symmetric(
+                                                          horizontal: 4,
+                                                        ),
+                                                    child: Icon(
+                                                      Icons.attach_file,
+                                                      color: Colors.black54,
+                                                      size: 20,
+                                                    ),
+                                                  ),
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        _selectedFile?.name ??
+                                                            AppCopy.text(
+                                                              'text.select_a_file_60669be0',
+                                                            ),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          color:
+                                                              _selectedFile !=
+                                                                  null
+                                                              ? const Color(
+                                                                  0xFF111827,
+                                                                )
+                                                              : Colors.black54,
+                                                          fontSize: 14.5,
+                                                          fontWeight:
+                                                              _selectedFile !=
+                                                                  null
+                                                              ? FontWeight.w600
+                                                              : FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                      if (_selectedFile !=
+                                                              null &&
+                                                          bytes != null &&
+                                                          bytes.isNotEmpty) ...[
+                                                        const SizedBox(
+                                                          height: 4,
+                                                        ),
+                                                        InkWell(
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                999,
+                                                              ),
+                                                          onTap: busy
+                                                              ? null
+                                                              : () => _preview(
+                                                                  _selectedFile!,
+                                                                  bytes,
+                                                                ),
+                                                          child: Container(
+                                                            padding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal: 8,
+                                                                  vertical: 3,
+                                                                ),
+                                                            decoration: BoxDecoration(
+                                                              color:
+                                                                  const Color(
+                                                                    0xFFEEF2FF,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    999,
+                                                                  ),
+                                                            ),
+                                                            child: Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                const Icon(
+                                                                  Icons
+                                                                      .visibility_outlined,
+                                                                  size: 13,
+                                                                  color: Color(
+                                                                    0xFF4F46E5,
+                                                                  ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 4,
+                                                                ),
+                                                                Text(
+                                                                  'Preview · ${(bytes.length / 1024).ceil()} KB',
+                                                                  style: const TextStyle(
+                                                                    fontSize:
+                                                                        11.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    color: Color(
+                                                                      0xFF4F46E5,
+                                                                    ),
+                                                                    fontFeatures: [
+                                                                      FontFeature.tabularFigures(),
+                                                                    ],
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
+                                                if (_selectedFile != null)
+                                                  IconButton(
+                                                    key: const ValueKey(
+                                                      'clear-selected-file',
+                                                    ),
+                                                    tooltip: 'Remove file',
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    icon: const Icon(
+                                                      Icons.close_rounded,
+                                                      size: 20,
+                                                      color: Color(0xFF6B7280),
+                                                    ),
+                                                    onPressed: busy
+                                                        ? null
+                                                        : () {
+                                                            setState(() {
+                                                              _failure = null;
+                                                              _selectedFile =
+                                                                  null;
+                                                              _selectedFileBytes =
+                                                                  null;
+                                                            });
+                                                          },
+                                                  ),
+                                              ],
                                             ),
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: _selectedFile != null
-                                              ? Colors.black87
-                                              : Colors.black54,
-                                          fontSize: 15,
+                                            AnimatedSize(
+                                              duration: reduce
+                                                  ? Duration.zero
+                                                  : AppMotion.state,
+                                              curve: AppMotion.easeOutQuart,
+                                              alignment: Alignment.topCenter,
+                                              child:
+                                                  (busy &&
+                                                      _selectedFile != null)
+                                                  ? Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                            top: 12,
+                                                          ),
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .stretch,
+                                                        children: [
+                                                          Row(
+                                                            children: [
+                                                              Expanded(
+                                                                child: Text(
+                                                                  _progress == 1
+                                                                      ? 'Upload sent · Saving report…'
+                                                                      : _progress ==
+                                                                            null
+                                                                      ? 'Preparing upload…'
+                                                                      : 'Uploading attachment…',
+                                                                  style: const TextStyle(
+                                                                    fontSize:
+                                                                        12,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color: Color(
+                                                                      0xFF374151,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                              if (_progress !=
+                                                                  null)
+                                                                Text(
+                                                                  '$progressPct%',
+                                                                  style: const TextStyle(
+                                                                    fontSize:
+                                                                        12,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w800,
+                                                                    color: Color(
+                                                                      0xFF4F46E5,
+                                                                    ),
+                                                                    fontFeatures: [
+                                                                      FontFeature.tabularFigures(),
+                                                                    ],
+                                                                  ),
+                                                                ),
+                                                            ],
+                                                          ),
+                                                          const SizedBox(
+                                                            height: 6,
+                                                          ),
+                                                          ClipRRect(
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  999,
+                                                                ),
+                                                            child:
+                                                                _progress ==
+                                                                    null
+                                                                ? const LinearProgressIndicator(
+                                                                    minHeight:
+                                                                        7,
+                                                                  )
+                                                                : TweenAnimationBuilder<
+                                                                    double
+                                                                  >(
+                                                                    tween:
+                                                                        Tween<
+                                                                          double
+                                                                        >(
+                                                                          end:
+                                                                              progressValue,
+                                                                        ),
+                                                                    duration:
+                                                                        reduce
+                                                                        ? Duration
+                                                                              .zero
+                                                                        : AppMotion
+                                                                              .instant,
+                                                                    curve: AppMotion
+                                                                        .easeOutQuart,
+                                                                    builder: (_, v, _) => LayoutBuilder(
+                                                                      builder: (_, c) => Container(
+                                                                        height:
+                                                                            7,
+                                                                        color: const Color(
+                                                                          0xFFE5E7EB,
+                                                                        ),
+                                                                        alignment:
+                                                                            Alignment.centerLeft,
+                                                                        child: Container(
+                                                                          width:
+                                                                              c.maxWidth *
+                                                                              v,
+                                                                          height:
+                                                                              7,
+                                                                          decoration: const BoxDecoration(
+                                                                            gradient: LinearGradient(
+                                                                              colors: [
+                                                                                Color(
+                                                                                  0xFF0084FF,
+                                                                                ),
+                                                                                Color(
+                                                                                  0xFF6366F1,
+                                                                                ),
+                                                                              ],
+                                                                            ),
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    )
+                                                  : const SizedBox(
+                                                      width: double.infinity,
+                                                    ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ),
-                                    if (_selectedFile != null)
-                                      IconButton(
-                                        key: const ValueKey(
-                                          'clear-selected-file',
-                                        ),
-                                        tooltip: 'Remove file',
-                                        icon: const Icon(
-                                          Icons.close,
-                                          size: 20,
-                                          color: Colors.black54,
-                                        ),
-                                        onPressed: () {
-                                          setState(() {
-                                            _selectedFile = null;
-                                            _selectedFileBytes = null;
-                                          });
-                                        },
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: ElevatedButton(
-                            onPressed: mutation.isLoading
-                                ? null
-                                : () => _submitReport(mutation),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0084FF),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: mutation.isLoading
-                                ? const CircularProgressIndicator(
-                                    color: Colors.white,
-                                  )
-                                : Text(
-                                    AppCopy.text(
-                                      'text.submit_inr_report_fa005c04',
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
+                                ),
+                                AnimatedSize(
+                                  duration: reduce
+                                      ? Duration.zero
+                                      : AppMotion.state,
+                                  curve: AppMotion.easeOutQuart,
+                                  alignment: Alignment.topCenter,
+                                  child: _failure != null
+                                      ? Semantics(
+                                          liveRegion: true,
+                                          child: Container(
+                                            margin: const EdgeInsets.only(
+                                              top: 12,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFEF2F2),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: const Color(0xFFFECACA),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.error_outline_rounded,
+                                                  size: 18,
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.error,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    _failure!,
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: Theme.of(
+                                                        context,
+                                                      ).colorScheme.error,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox(width: double.infinity),
+                                ),
+                                const SizedBox(height: AppSpacing.xl),
+                                if (!keyboard) submit,
+                              ],
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 32),
+                        _buildReportsHistory(),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 32),
-                _buildReportsHistory(),
-              ],
-            ),
-          ),
+              ),
+              if (keyboard)
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.96),
+                    border: const Border(
+                      top: BorderSide(color: Color(0xFFE5E7EB)),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, -3),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : () => FocusScope.of(context).unfocus(),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.keyboard_hide_rounded,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: submit),
+                    ],
+                  ),
+                ),
+            ],
           ),
         );
       },
@@ -602,186 +1157,340 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     final hasNotes = notes.isNotEmpty;
     final fileUrl = (report['fileUrl'] as String?) ?? '';
     final hasFile = fileUrl.isNotEmpty;
+    final id = report['id']?.toString() ?? '${report['date']}/$inr';
+    final expanded = _expanded.contains(id);
+    final reduce = AppMotion.reduce(context);
+    void toggle() {
+      if (!reduce) HapticFeedback.selectionClick();
+      setState(() {
+        if (!_expanded.remove(id)) _expanded.add(id);
+      });
+    }
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.1)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+    return Semantics(
+      expanded: hasFile || hasNotes ? expanded : null,
+      child: AnimatedContainer(
+        key: ValueKey(id),
+        duration: reduce ? Duration.zero : AppMotion.state,
+        curve: AppMotion.easeOutExpo,
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: expanded
+                ? const Color(0xFF6366F1).withValues(alpha: 0.35)
+                : Colors.black.withValues(alpha: 0.08),
+            width: expanded ? 1.4 : 1,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    AppCopy.text(
-                      'text.inr_value1_83b20cf6',
-                      arguments: {
-                        'value1': (inr.toStringAsFixed(1)).toString(),
-                      },
-                    ),
-                    style: const TextStyle(
-                      color: Color(0xFF1F2937),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                if (status.isNotEmpty && !isCritical) ...[
-                  const SizedBox(width: 8),
-                  _buildStatusChip(status),
-                ],
-                if (isCritical) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFECACA)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.priority_high,
-                          color: Color(0xFFB91C1C),
-                          size: 15,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          AppCopy.text('text.needs_attention_65496a3c'),
-                          style: const TextStyle(
-                            color: Color(0xFFB91C1C),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
+          boxShadow: [
+            BoxShadow(
+              color: expanded
+                  ? const Color(0xFF6366F1).withValues(alpha: 0.08)
+                  : Colors.black.withValues(alpha: 0.04),
+              blurRadius: expanded ? 16 : 10,
+              offset: Offset(0, expanded ? 6 : 2),
             ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            (report['date'] as String?) ?? '',
-            style: const TextStyle(
-              fontSize: 13,
-              color: Color(0xFF6B7280),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          if (hasNotes) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-              ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: hasFile || hasNotes ? toggle : null,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.medical_services_outlined,
-                        size: 16,
-                        color: const Color(0xFF6B7280),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppCopy.text('text.doctor_s_feedback_6809e6f3'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF374151),
-                          letterSpacing: -0.2,
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3F4F6),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            AppCopy.text(
+                              'text.inr_value1_83b20cf6',
+                              arguments: {
+                                'value1': (inr.toStringAsFixed(1)).toString(),
+                              },
+                            ),
+                            style: const TextStyle(
+                              color: Color(0xFF1F2937),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              letterSpacing: -0.3,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    notes,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF6B7280),
-                      height: 1.5,
+                        if (status.isNotEmpty && !isCritical) ...[
+                          const SizedBox(width: 8),
+                          _buildStatusChip(status),
+                        ],
+                        if (isCritical) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF2F2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFFECACA),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.priority_high,
+                                  color: Color(0xFFB91C1C),
+                                  size: 15,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  AppCopy.text('text.needs_attention_65496a3c'),
+                                  style: const TextStyle(
+                                    color: Color(0xFFB91C1C),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          (report['date'] as String?) ?? '',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF6B7280),
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      if (hasNotes || hasFile)
+                        AnimatedContainer(
+                          duration: reduce ? Duration.zero : AppMotion.state,
+                          curve: AppMotion.easeOutExpo,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: expanded
+                                ? const Color(0xFFEEF2FF)
+                                : const Color(0xFFF9FAFB),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: expanded
+                                  ? const Color(0xFFC7D2FE)
+                                  : const Color(0xFFE5E7EB),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                expanded
+                                    ? 'Hide details'
+                                    : hasNotes && hasFile
+                                    ? 'Notes and attachment'
+                                    : hasNotes
+                                    ? 'Doctor notes'
+                                    : 'Attachment',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: expanded
+                                      ? const Color(0xFF4F46E5)
+                                      : const Color(0xFF4B5563),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              AnimatedRotation(
+                                turns: expanded ? 0.5 : 0,
+                                duration: AppMotion.duration(
+                                  context,
+                                  AppMotion.state,
+                                ),
+                                curve: AppMotion.easeOutExpo,
+                                child: Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 16,
+                                  color: expanded
+                                      ? const Color(0xFF4F46E5)
+                                      : const Color(0xFF6B7280),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (hasNotes || hasFile)
+                    AnimatedSize(
+                      alignment: Alignment.topCenter,
+                      curve: AppMotion.easeOutQuart,
+                      duration: AppMotion.duration(context, AppMotion.state),
+                      child: AnimatedOpacity(
+                        opacity: expanded ? 1.0 : 0.0,
+                        duration: AppMotion.duration(
+                          context,
+                          AppMotion.instant,
+                        ),
+                        child: expanded
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (hasNotes) ...[
+                                    const SizedBox(height: 14),
+                                    Container(
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF9FAFB),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.08,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                Icons.medical_services_outlined,
+                                                size: 16,
+                                                color: const Color(0xFF6B7280),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                AppCopy.text(
+                                                  'text.doctor_s_feedback_6809e6f3',
+                                                ),
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF374151),
+                                                  letterSpacing: -0.2,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            notes,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              color: Color(0xFF6B7280),
+                                              height: 1.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  if (hasFile) ...[
+                                    const SizedBox(height: 14),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        onPressed: () {
+                                          final dateLabel =
+                                              (report['date'] as String?) ??
+                                              'report';
+                                          final uriPath =
+                                              Uri.tryParse(fileUrl)?.path ??
+                                              fileUrl;
+                                          final ext = uriPath.contains('.')
+                                              ? uriPath
+                                                    .split('.')
+                                                    .last
+                                                    .toLowerCase()
+                                              : 'pdf';
+                                          final safeExt =
+                                              [
+                                                'pdf',
+                                                'jpg',
+                                                'jpeg',
+                                                'png',
+                                              ].contains(ext)
+                                              ? ext
+                                              : 'pdf';
+                                          FilePreviewModal.show(
+                                            context,
+                                            fileUrl: fileUrl,
+                                            fileName:
+                                                'INR_Report_$dateLabel.$safeExt',
+                                          );
+                                        },
+                                        icon: const Icon(
+                                          Icons.description_outlined,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          AppCopy.text(
+                                            'text.view_report_81b331b2',
+                                          ),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(
+                                            0xFF374151,
+                                          ),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          shadowColor: Colors.transparent,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ),
                 ],
               ),
             ),
-          ],
-          if (hasFile) ...[
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  final dateLabel = (report['date'] as String?) ?? 'report';
-                  final uriPath = Uri.tryParse(fileUrl)?.path ?? fileUrl;
-                  final ext = uriPath.contains('.')
-                      ? uriPath.split('.').last.toLowerCase()
-                      : 'pdf';
-                  final safeExt = ['pdf', 'jpg', 'jpeg', 'png'].contains(ext)
-                      ? ext
-                      : 'pdf';
-                  FilePreviewModal.show(
-                    context,
-                    fileUrl: fileUrl,
-                    fileName: 'INR_Report_$dateLabel.$safeExt',
-                  );
-                },
-                icon: const Icon(Icons.description_outlined, size: 18),
-                label: Text(
-                  AppCopy.text('text.view_report_81b331b2'),
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF374151),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-              ),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

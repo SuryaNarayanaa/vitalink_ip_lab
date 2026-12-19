@@ -1,4 +1,5 @@
 import 'package:frontend/core/config/app_properties.dart';
+import 'package:frontend/core/motion/app_motion.dart';
 import 'package:frontend/features/doctor/widgets/report_review_sheet.dart';
 import 'dart:async';
 
@@ -34,6 +35,10 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
       widget.repository ?? AppDependencies.doctorRepository;
   String? _selectedPatientOp;
   String? _selectedPatientName;
+  ({String op, String id, String date})? _lastReview;
+
+  String _testDate(dynamic report) =>
+      (report['test_date']?.toString() ?? 'Date unavailable').split('T').first;
 
   @override
   void initState() {
@@ -157,7 +162,9 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(28),
             child: InkWell(
-              onTap: query.isLoading ? null : () => _showPatientSearch(patients),
+              onTap: query.isLoading
+                  ? null
+                  : () => _showPatientSearch(patients),
               borderRadius: BorderRadius.circular(28),
               child: Ink(
                 padding: const EdgeInsets.symmetric(
@@ -256,6 +263,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
           }
           final samePatient = selectedOp == _selectedPatientOp;
           setState(() {
+            _lastReview = null;
             _selectedPatientOp = selectedOp;
             _selectedPatientName = p.name;
           });
@@ -423,36 +431,199 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
               ),
             );
           } else {
-            child = KeyedSubtree(
-              key: ValueKey(
-                'doctor-reports-$_selectedPatientOp-${reports.length}',
-              ),
-              child: ListView.builder(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  PortalLayout.pageGutter,
-                  PortalLayout.pageTop,
-                  PortalLayout.pageGutter,
-                  PortalLayout.pageBottomShell,
+            final saved = _lastReview;
+            final pendingReports = reports
+                .where(
+                  (r) =>
+                      r['review_status'] == 'pending' &&
+                      r['_id']?.toString().trim().isNotEmpty == true,
+                )
+                .toList();
+            final remainingPending = pendingReports
+                .where((r) => r['_id'].toString() != saved?.id)
+                .toList();
+            final next = remainingPending.firstOrNull;
+            child = Column(
+              children: [
+                AnimatedSize(
+                  duration: AppMotion.duration(context, AppMotion.state),
+                  curve: AppMotion.easeOutQuart,
+                  alignment: Alignment.topCenter,
+                  child: (saved != null && saved.op == _selectedPatientOp)
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            PortalLayout.pageGutter,
+                            AppSpacing.xs,
+                            PortalLayout.pageGutter,
+                            0,
+                          ),
+                          child: Material(
+                            color: const Color(0xFFECFDF5),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: const BorderSide(
+                                color: Color(0xFF6EE7B7),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFD1FAE5),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.verified_rounded,
+                                      size: 18,
+                                      color: Color(0xFF059669),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Reviewed · ${saved.date}',
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF065F46),
+                                            ),
+                                          ),
+                                          Text(
+                                            remainingPending.isEmpty
+                                                ? 'All pending reports reviewed'
+                                                : '${remainingPending.length} pending remaining',
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF047857),
+                                              fontFeatures: [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  if (next != null)
+                                    FilledButton.tonal(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFF059669,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                      ),
+                                      onPressed: query.isLoading
+                                          ? null
+                                          : () => _updateDialog(
+                                              context,
+                                              _repository,
+                                              next,
+                                              queueLabel:
+                                                  '1 of ${remainingPending.length} pending',
+                                            ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'Next pending',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          SizedBox(width: 4),
+                                          Icon(
+                                            Icons.arrow_forward_rounded,
+                                            size: 14,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  IconButton(
+                                    tooltip: 'Dismiss',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () =>
+                                        setState(() => _lastReview = null),
+                                    icon: const Icon(
+                                      Icons.close,
+                                      size: 18,
+                                      color: Color(0xFF065F46),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
                 ),
-                itemCount: reports.length,
-                itemBuilder: (context, index) {
-                  final report = reports[index];
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      bottom: index == reports.length - 1
-                          ? 0
-                          : PortalLayout.itemGap,
+                Expanded(
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      'doctor-reports-$_selectedPatientOp-${reports.length}',
                     ),
-                    child: PremiumReportCard(
-                      report: report,
-                      showActions: true,
-                      onUpdatePressed: () =>
-                          _updateDialog(context, _repository, report),
+                    child: ListView.builder(
+                      key: PageStorageKey('reports-$_selectedPatientOp'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        PortalLayout.pageGutter,
+                        PortalLayout.pageTop,
+                        PortalLayout.pageGutter,
+                        PortalLayout.pageBottomShell,
+                      ),
+                      itemCount: reports.length,
+                      itemBuilder: (context, index) {
+                        final report = reports[index];
+                        return Padding(
+                          padding: EdgeInsets.only(
+                            bottom: index == reports.length - 1
+                                ? 0
+                                : PortalLayout.itemGap,
+                          ),
+                          child: PremiumReportCard(
+                            report: report,
+                            showActions: true,
+                            onUpdatePressed: () {
+                              final pendingIdx = pendingReports.indexOf(report);
+                              _updateDialog(
+                                context,
+                                _repository,
+                                report,
+                                queueLabel:
+                                    pendingIdx >= 0 && pendingReports.length > 1
+                                    ? '${pendingIdx + 1} of ${pendingReports.length} pending'
+                                    : null,
+                              );
+                            },
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+              ],
             );
           }
         }
@@ -465,8 +636,9 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
   Future<void> _updateDialog(
     BuildContext context,
     DoctorRepository repository,
-    dynamic report,
-  ) async {
+    dynamic report, {
+    String? queueLabel,
+  }) async {
     final op = _selectedPatientOp;
     if (op == null) return;
     final reportId = report is Map ? report['_id']?.toString().trim() : null;
@@ -480,27 +652,37 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
     }
     final isAlreadyReviewed = report['review_status'] == 'reviewed';
     final client = QueryClientProvider.of(context);
+    var confirmed = false;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => ReportReviewSheet(
+        summary:
+            "${_selectedPatientName ?? 'Patient'} · OP $op\n${_testDate(report)} · INR ${report['inr_value'] ?? '—'}",
+        queueLabel: queueLabel,
+        fileUrl: report['file_url']?.toString(),
         initialNotes: report['notes']?.toString() ?? '',
         isAlreadyReviewed: isAlreadyReviewed,
-        onSave: (notes, reviewed) => repository.updateReport(
-          op,
-          reportId,
-          {
+        onSave: (notes, reviewed) async {
+          await repository.updateReport(op, reportId, {
             'notes': notes,
             if (reviewed && !isAlreadyReviewed) 'mark_reviewed': true,
-          },
-        ),
+          });
+          confirmed = reviewed && !isAlreadyReviewed;
+        },
       ),
     );
-    if (saved != true || !context.mounted) return;
+    if (saved != true || !mounted) return;
+    if (confirmed && _selectedPatientOp == op) {
+      setState(
+        () => _lastReview = (op: op, id: reportId, date: _testDate(report)),
+      );
+    }
     client.invalidateQueries(DoctorQueryKeys.patientReports(op));
     client.invalidateQueries(DoctorQueryKeys.patients());
     client.invalidateQueries(DoctorQueryKeys.patientDetail(op));
+    if (confirmed || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(AppCopy.text('text.report_review_saved_94bda632')),
@@ -647,8 +829,9 @@ class _PatientSearchSheetState extends State<_PatientSearchSheet> {
                             ),
                             leading: CircleAvatar(
                               backgroundColor: canSelect
-                                  ? const Color(0xFF6366F1)
-                                        .withValues(alpha: 0.1)
+                                  ? const Color(
+                                      0xFF6366F1,
+                                    ).withValues(alpha: 0.1)
                                   : Colors.grey.withValues(alpha: 0.1),
                               child: Text(
                                 patientName.isNotEmpty ? patientName[0] : '?',

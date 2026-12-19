@@ -53,8 +53,9 @@ class _PressScaleState extends State<PressScale> {
   }
 }
 
-/// Badge that appears when a non-zero count is present.
-class MotionBadge extends StatelessWidget {
+/// Badge that smoothly morphs its capsule width and rolls digits vertically
+/// without blinking the badge surface on count updates.
+class MotionBadge extends StatefulWidget {
   const MotionBadge({
     super.key,
     required this.count,
@@ -69,27 +70,154 @@ class MotionBadge extends StatelessWidget {
   final Color textColor;
 
   @override
-  Widget build(BuildContext context) {
-    if (count <= 0) return const SizedBox.shrink();
+  State<MotionBadge> createState() => _MotionBadgeState();
+}
 
-    final label = count > max ? '$max+' : '$count';
-    return Container(
-      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white, width: 1),
+class _MotionBadgeState extends State<MotionBadge>
+    with SingleTickerProviderStateMixin {
+  int _direction = 1;
+  late final AnimationController _pulse;
+  late final Animation<double> _pulseScale;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    _pulseScale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 1.18,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 45,
       ),
-      child: Center(
-        child: Text(
-          label,
-          style: TextStyle(
-            color: textColor,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            height: 1.1,
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.18,
+          end: 1.0,
+        ).chain(CurveTween(curve: AppMotion.easeOutQuart)),
+        weight: 55,
+      ),
+    ]).animate(_pulse);
+  }
+
+  @override
+  void didUpdateWidget(covariant MotionBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.count != oldWidget.count) {
+      _direction = widget.count > oldWidget.count ? 1 : -1;
+      if (oldWidget.count > 0 &&
+          widget.count > oldWidget.count &&
+          !AppMotion.reduce(context)) {
+        _pulse.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = AppMotion.reduce(context);
+    final visible = widget.count > 0;
+    final label = widget.count > widget.max
+        ? '${widget.max}+'
+        : '${widget.count}';
+
+    return IgnorePointer(
+      child: Semantics(
+        liveRegion: true,
+        label: '${widget.count} unread',
+        excludeSemantics: true,
+        child: AnimatedSwitcher(
+          duration: reduce ? Duration.zero : AppMotion.state,
+          reverseDuration: reduce ? Duration.zero : AppMotion.instant,
+          switchInCurve: Curves.easeOutBack,
+          switchOutCurve: AppMotion.easeInSoft,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: animation, child: child),
           ),
+          child: !visible
+              ? const SizedBox.shrink(key: ValueKey('badge-hidden'))
+              : ScaleTransition(
+                  key: const ValueKey('badge-visible'),
+                  scale: reduce
+                      ? const AlwaysStoppedAnimation(1.0)
+                      : _pulseScale,
+                  child: AnimatedSize(
+                    duration: reduce ? Duration.zero : AppMotion.state,
+                    curve: AppMotion.easeOutExpo,
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: widget.color,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: widget.color.withValues(alpha: 0.32),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: ClipRect(
+                        child: AnimatedSwitcher(
+                          duration: reduce ? Duration.zero : AppMotion.state,
+                          switchInCurve: AppMotion.easeOutExpo,
+                          switchOutCurve: AppMotion.easeInSoft,
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [...previousChildren, ?currentChild],
+                              ),
+                          transitionBuilder: (child, animation) {
+                            if (reduce) return child;
+                            final isIncoming = child.key == ValueKey(label);
+                            final beginY = isIncoming
+                                ? (_direction >= 0 ? 0.85 : -0.85)
+                                : (_direction >= 0 ? -0.85 : 0.85);
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: Offset(0, beginY),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: Text(
+                            label,
+                            key: ValueKey(label),
+                            style: TextStyle(
+                              color: widget.textColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              height: 1.1,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -179,16 +307,16 @@ class FadeSlidePageRoute<T> extends PageRouteBuilder<T> {
     super.settings,
     Duration duration = AppMotion.layout,
   }) : super(
-          transitionDuration: duration,
-          reverseTransitionDuration: AppMotion.exitOf(duration),
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              builder(context),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return AppMotion.buildFadeSlidePageTransition(
-              context: context,
-              animation: animation,
-              child: child,
-            );
-          },
-        );
+         transitionDuration: duration,
+         reverseTransitionDuration: AppMotion.exitOf(duration),
+         pageBuilder: (context, animation, secondaryAnimation) =>
+             builder(context),
+         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+           return AppMotion.buildFadeSlidePageTransition(
+             context: context,
+             animation: animation,
+             child: child,
+           );
+         },
+       );
 }

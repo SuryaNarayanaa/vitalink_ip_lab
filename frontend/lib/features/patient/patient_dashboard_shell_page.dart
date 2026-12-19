@@ -1,3 +1,4 @@
+import 'package:frontend/core/widgets/common/portal_tabs.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'dart:async';
 
@@ -72,6 +73,7 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
   final Set<int> _activatedTabs = <int>{};
 
   /// Keep built tab widgets so revisiting a tab preserves local UI state.
+  final _tabs = PortalTabs(_tabCount);
   final List<Widget?> _tabCache = List<Widget?>.filled(_tabCount, null);
   int? _lastObservedUnreadCount;
   int? _lastPromptedUnreadCount;
@@ -114,6 +116,7 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
 
   @override
   void dispose() {
+    _tabs.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _stopUnreadRefreshTimer();
     unawaited(_realtimeService.stop());
@@ -249,7 +252,7 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
                 sizing: StackFit.expand,
                 children: List<Widget>.generate(
                   _tabCount,
-                  _tabForIndex,
+                  (i) => _tabs.wrap(i, _tabForIndex(i)),
                   growable: false,
                 ),
               ),
@@ -263,6 +266,7 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
   void _onNavChanged(int index) {
     final clamped = index.clamp(0, _tabCount - 1);
     if (clamped == _currentNavIndex && _activatedTabs.contains(clamped)) {
+      _tabs.returnToTop(context, clamped);
       return;
     }
     setState(() {

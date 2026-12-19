@@ -65,7 +65,7 @@ void main() {
     await tester.tap(find.text('Month'));
     await tester.pump();
     await tester.tap(find.byTooltip('Previous month'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('September 2026'), findsOneWidget);
     expect(find.text('31'), findsNothing);
     expect(tester.takeException(), isNull);

@@ -1,7 +1,6 @@
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:frontend/core/motion/motion_widgets.dart';
+import 'package:frontend/core/widgets/common/portal_bottom_nav.dart';
 
 class PatientBottomNavBar extends StatelessWidget {
   final int currentIndex;
@@ -18,120 +17,32 @@ class PatientBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    final theme = Theme.of(context);
-    final navTheme = theme.bottomNavigationBarTheme;
-    final activeColor = navTheme.selectedItemColor ?? theme.colorScheme.primary;
-    final inactiveColor =
-        navTheme.unselectedItemColor ??
-        theme.colorScheme.onSurface.withValues(alpha: 0.55);
-    final navBackgroundColor =
-        navTheme.backgroundColor ?? theme.colorScheme.surface;
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: navBackgroundColor,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BottomNavigationBar(
-              currentIndex: currentIndex,
-              onTap: onTap,
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: navBackgroundColor,
-              showSelectedLabels: true,
-              showUnselectedLabels: true,
-              selectedItemColor: activeColor,
-              unselectedItemColor: inactiveColor,
-              selectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 10,
-              ),
-              unselectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 10,
-              ),
-              elevation: 0,
-              items: [
-                _navItem(
-                  iconSvg: _homeIcon,
-                  label: AppCopy.text('text.home_52f50eae'),
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _navItem(
-                  iconSvg: _inrIcon,
-                  label: AppCopy.text('text.update_inr_6061f393'),
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _navItem(
-                  iconSvg: _dosageIcon,
-                  label: AppCopy.text('text.dosage_4817189c'),
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _navItem(
-                  iconSvg: _recordsIcon,
-                  label: AppCopy.text('text.notes_ff01b6a'),
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _navItem(
-                  iconSvg: _profileIcon,
-                  label: AppCopy.text('text.profile_cd17328e'),
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                  badgeCount: unreadDoctorUpdatesCount,
-                ),
-              ],
-            ),
-          ),
+    return PortalBottomNav(
+      currentIndex: currentIndex,
+      onTap: onTap,
+      destinations: [
+        PortalNavDestination(
+          iconSvg: _homeIcon,
+          label: AppCopy.text('text.home_52f50eae'),
         ),
-      ),
-    );
-  }
-
-  BottomNavigationBarItem _navItem({
-    required String iconSvg,
-    required String label,
-    required Color activeColor,
-    required Color inactiveColor,
-    int badgeCount = 0,
-  }) {
-    Widget iconWithBadge(Color color) {
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          SvgPicture.string(
-            iconSvg,
-            colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-          ),
-          if (badgeCount > 0)
-            Positioned(
-              right: -8,
-              top: -6,
-              child: MotionBadge(count: badgeCount),
-            ),
-        ],
-      );
-    }
-
-    return BottomNavigationBarItem(
-      icon: iconWithBadge(inactiveColor),
-      activeIcon: iconWithBadge(activeColor),
-      label: label,
+        PortalNavDestination(
+          iconSvg: _inrIcon,
+          label: AppCopy.text('text.update_inr_6061f393'),
+        ),
+        PortalNavDestination(
+          iconSvg: _dosageIcon,
+          label: AppCopy.text('text.dosage_4817189c'),
+        ),
+        PortalNavDestination(
+          iconSvg: _recordsIcon,
+          label: AppCopy.text('text.notes_ff01b6a'),
+        ),
+        PortalNavDestination(
+          iconSvg: _profileIcon,
+          label: AppCopy.text('text.profile_cd17328e'),
+          badgeCount: unreadDoctorUpdatesCount,
+        ),
+      ],
     );
   }
 }

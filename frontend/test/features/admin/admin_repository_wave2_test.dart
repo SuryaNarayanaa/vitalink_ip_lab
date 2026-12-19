@@ -24,6 +24,7 @@ class _RecordingApiClient extends ApiClient {
   @override
   Future<Map<String, dynamic>> post(
     String path, {
+    void Function(int sent, int total)? onSendProgress,
     Object? data,
     bool authenticated = true,
     Map<String, String>? extraHeaders,

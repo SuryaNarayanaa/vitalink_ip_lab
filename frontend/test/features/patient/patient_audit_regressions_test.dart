@@ -26,6 +26,7 @@ class _ReportsRepository extends PatientRepository {
 
   @override
   Future<void> submitINRReport({
+    void Function(int sent, int total)? onSendProgress,
     required String inrValue,
     required String testDate,
     List<int>? fileBytes,

@@ -1,10 +1,16 @@
-import 'package:frontend/core/config/app_properties.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:frontend/core/di/theme.dart';
+import 'package:flutter/services.dart';
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/constants/layout.dart';
+import 'package:frontend/core/di/theme.dart';
+import 'package:frontend/core/motion/app_motion.dart';
+import 'package:intl/intl.dart';
 
 /// Read-only recording history, calculated using the server's clinical date.
+/// Anchors weekday headers while smoothly swiping month grids with dynamic row
+/// height, directional month transitions, and animated adherence ratios.
 class DoseHistoryCard extends StatefulWidget {
   final Map<String, dynamic>? history;
   const DoseHistoryCard({super.key, required this.history});
@@ -15,8 +21,18 @@ class DoseHistoryCard extends StatefulWidget {
 
 class _DoseHistoryCardState extends State<DoseHistoryCard> {
   DateTime? _month;
+  int _monthDirection = 0;
+  final _pager = PageController(keepPage: false);
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
+
   int? _window;
   String? _selected;
+
   static const labels = {
     'taken': 'Taken',
     'not_recorded': 'Not recorded',
@@ -46,12 +62,13 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
+    final reduce = AppMotion.reduce(context);
     final data = widget.history;
     final today = DateTime.tryParse(data?['today']?.toString() ?? '');
     if (today == null) {
       return Card(
         child: Padding(
-          padding: EdgeInsets.all(20),
+          padding: const EdgeInsets.all(20),
           child: Text(
             AppCopy.text(
               'text.dose_history_unavailable_refresh_the_patient_rec_b011c6fc',
@@ -60,11 +77,51 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
         ),
       );
     }
+
     final days = (data?['days'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
-    final month = _month ?? DateTime(today.year, today.month);
+    final minDay = days.isEmpty
+        ? today
+        : DateTime.tryParse(days.first['date'].toString()) ?? today;
+    final maxMonth = DateTime(today.year, today.month);
+    final minMonth = minDay.isAfter(today)
+        ? maxMonth
+        : DateTime(minDay.year, minDay.month);
+    final candidate = _month ?? maxMonth;
+    final month = candidate.isAfter(maxMonth)
+        ? maxMonth
+        : candidate.isBefore(minMonth)
+        ? minMonth
+        : candidate;
+
+    int offset(DateTime date) =>
+        (maxMonth.year - date.year) * 12 + maxMonth.month - date.month;
+    DateTime pageDate(int index) =>
+        DateTime(maxMonth.year, maxMonth.month - index);
+
+    void move(int index) {
+      final target = pageDate(index);
+      setState(() {
+        _monthDirection = target.isBefore(month) ? -1 : 1;
+        _month = target;
+        _selected = null;
+      });
+      if (!reduce) HapticFeedback.selectionClick();
+      if (_pager.hasClients) {
+        if (reduce) {
+          _pager.jumpToPage(index);
+        } else {
+          _pager.animateToPage(
+            index,
+            duration: AppMotion.layout,
+            curve: AppMotion.easeOutQuart,
+          );
+        }
+      }
+    }
+
     final start = _window == null
         ? month
         : today.subtract(Duration(days: _window! - 1));
@@ -90,12 +147,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
         .length;
     final gaps = shown.where((d) => d['state'] == 'not_recorded').length;
     final elapsed = taken + gaps;
-    final firstParsedDay = days.isEmpty
-        ? null
-        : DateTime.tryParse(days.first['date']?.toString() ?? '');
-    final minDay = firstParsedDay ?? today;
-    final maxMonth = DateTime(today.year, today.month);
-    final minMonth = DateTime(minDay.year, minDay.month);
+    final takenRatio = elapsed > 0 ? taken / elapsed : 0.0;
     final rawTimezone = data?['timezone']?.toString().trim();
     final timezoneLabel = (rawTimezone != null && rawTimezone.isNotEmpty)
         ? rawTimezone
@@ -110,6 +162,145 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
             (d) => d?['date']?.toString() == _selected,
             orElse: () => null,
           );
+
+    final scale = MediaQuery.textScalerOf(context);
+    final cellHeight = math.max(56.0, scale.scale(14) * 1.6 + 34);
+    final activeRows = math
+        .max(1, ((leadingSpacers + shown.length) / 7).ceil())
+        .clamp(1, 6);
+    final gridHeight = activeRows * cellHeight + (activeRows - 1) * 6 + 6;
+
+    Widget weekdayHeader() => Row(
+      children: [
+        for (final day in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+          Expanded(
+            child: Center(
+              child: Text(
+                day,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    Widget dateCellsGrid(
+      List<Map<String, dynamic>> entries,
+      int spacers,
+    ) => LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 6 * 6) / 7;
+        return SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < spacers; i++)
+                SizedBox(width: width, height: cellHeight),
+              for (final entry in entries)
+                Builder(
+                  builder: (context) {
+                    final dateStr = entry['date']?.toString() ?? '';
+                    final parsedDate = DateTime.tryParse(dateStr);
+                    final stateKey = entry['state']?.toString() ?? 'unknown';
+                    final stateLabel = labels[stateKey] ?? labels['unknown']!;
+                    final dayText = parsedDate != null
+                        ? '${parsedDate.day}'
+                        : '—';
+                    final isSelected = _selected == dateStr;
+                    final isToday = dateStr == todayKey;
+                    final tint = _color(stateKey);
+                    return ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: width,
+                        maxWidth: width,
+                        minHeight: cellHeight,
+                      ),
+                      child: Semantics(
+                        selected: isSelected,
+                        button: true,
+                        label: '$dateStr: $stateLabel',
+                        child: Tooltip(
+                          message: '$dateStr • $stateLabel',
+                          child: AnimatedScale(
+                            scale: isSelected ? 1.04 : 1.0,
+                            duration: reduce
+                                ? Duration.zero
+                                : AppMotion.instant,
+                            curve: AppMotion.easeOutExpo,
+                            child: Material(
+                              color: tint.withValues(
+                                alpha: isSelected ? 0.18 : 0.09,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                side: isSelected
+                                    ? BorderSide(
+                                        color: AppColors.secondary,
+                                        width: 2,
+                                      )
+                                    : isToday
+                                    ? BorderSide(
+                                        color: tint.withValues(alpha: 0.55),
+                                        width: 1.25,
+                                      )
+                                    : BorderSide.none,
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () {
+                                  if (!reduce) HapticFeedback.selectionClick();
+                                  setState(
+                                    () =>
+                                        _selected = isSelected ? null : dateStr,
+                                  );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                    horizontal: 2,
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        dayText,
+                                        style: TextStyle(
+                                          color: tint,
+                                          fontWeight: isSelected || isToday
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        _icon(stateKey),
+                                        size: 16,
+                                        color: tint,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
+
     return Container(
       width: double.infinity,
       padding: PortalLayout.cardInsetsComfortable,
@@ -134,9 +325,9 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
               Expanded(
                 child: Text(
                   AppCopy.text('text.dose_history_3df58db8'),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -167,57 +358,98 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
                   selected: _window == period,
                   onSelected: (_) => setState(() {
                     _window = period;
+                    _month = null;
+                    _monthDirection = 0;
                     _selected = null;
                   }),
                 ),
             ],
           ),
           if (_window == null)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  tooltip: AppCopy.text('text.previous_month_d6437b6'),
-                  onPressed: month.isAfter(minMonth)
-                      ? () => setState(() {
-                          _month = DateTime(month.year, month.month - 1);
-                          _selected = null;
-                        })
-                      : null,
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Text(
-                  DateFormat('MMMM yyyy').format(month),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                IconButton(
-                  tooltip: AppCopy.text('text.next_month_711101f6'),
-                  onPressed: month.isBefore(maxMonth)
-                      ? () => setState(() {
-                          _month = DateTime(month.year, month.month + 1);
-                          _selected = null;
-                        })
-                      : null,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    tooltip: AppCopy.text('text.previous_month_d6437b6'),
+                    onPressed: month.isAfter(minMonth)
+                        ? () => move(offset(month) + 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: ClipRect(
+                      child: AnimatedSwitcher(
+                        duration: reduce ? Duration.zero : AppMotion.state,
+                        switchInCurve: AppMotion.easeOutExpo,
+                        switchOutCurve: AppMotion.easeInSoft,
+                        transitionBuilder: (child, animation) {
+                          if (reduce) return child;
+                          final isIncoming =
+                              child.key ==
+                              ValueKey('${month.year}-${month.month}');
+                          final dir = _monthDirection == 0
+                              ? 1.0
+                              : _monthDirection.toDouble();
+                          final dx = isIncoming ? dir * 0.25 : -dir * 0.25;
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: Offset(dx, 0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: Text(
+                          DateFormat('MMMM yyyy').format(month),
+                          key: ValueKey('${month.year}-${month.month}'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1F2937),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: AppCopy.text('text.next_month_711101f6'),
+                    onPressed: month.isBefore(maxMonth)
+                        ? () => move(offset(month) - 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
             ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 24,
             runSpacing: 12,
             children: [
-              _count(context, '$taken', 'Taken', AppColors.success),
-              _count(context, '$gaps', 'Not recorded', const Color(0xFF925000)),
+              _count(context, taken, 'Taken', AppColors.success, reduce),
               _count(
                 context,
-                '$elapsed',
+                gaps,
+                'Not recorded',
+                const Color(0xFF925000),
+                reduce,
+              ),
+              _count(
+                context,
+                elapsed,
                 'Scheduled days to date',
                 const Color(0xFF374151),
+                reduce,
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (elapsed > 0)
             Semantics(
               label: AppCopy.text(
@@ -227,136 +459,89 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
                   'value2': (gaps).toString(),
                 },
               ),
-              child: Row(
-                children: [
-                  if (taken > 0)
-                    Expanded(
-                      flex: taken,
-                      child: Container(height: 6, color: AppColors.success),
-                    ),
-                  if (gaps > 0)
-                    Expanded(
-                      flex: gaps,
-                      child: Container(
-                        height: 6,
-                        color: const Color(0xFFE7AE55),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = (constraints.maxWidth - 6 * 6) / 7;
-              return Column(
-                children: [
-                  Row(
-                    children: [
-                      for (final day in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              day,
-                              style: Theme.of(context).textTheme.bodySmall,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: SizedBox(
+                  height: 8,
+                  width: double.infinity,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: takenRatio),
+                    duration: reduce ? Duration.zero : AppMotion.layout,
+                    curve: AppMotion.easeOutExpo,
+                    builder: (_, ratio, _) => LayoutBuilder(
+                      builder: (_, barConstraints) {
+                        final takenWidth =
+                            barConstraints.maxWidth * ratio.clamp(0.0, 1.0);
+                        return ColoredBox(
+                          color: const Color(0xFFE7AE55),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              width: takenWidth,
+                              height: 8,
+                              color: AppColors.success,
                             ),
                           ),
-                        ),
-                    ],
+                        );
+                      },
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                      for (var i = 0; i < leadingSpacers; i++)
-                        SizedBox(width: width, height: 56),
-                      for (final entry in shown)
-                        Builder(
-                          builder: (context) {
-                            final dateStr = entry['date']?.toString() ?? '';
-                            final parsedDate = DateTime.tryParse(dateStr);
-                            final stateKey = entry['state']?.toString() ?? 'unknown';
-                            final stateLabel = labels[stateKey] ?? labels['unknown']!;
-                            final dayText = parsedDate != null
-                                ? '${parsedDate.day}'
-                                : '—';
-                            return ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minWidth: width,
-                                maxWidth: width,
-                                minHeight: 56,
-                              ),
-                              child: Semantics(
-                                selected: _selected == dateStr,
-                                button: true,
-                                label: '$dateStr: $stateLabel',
-                                child: Tooltip(
-                                  message: '$dateStr • $stateLabel',
-                                  child: Material(
-                                    color: _color(
-                                      stateKey,
-                                    ).withValues(alpha: .09),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: _selected == dateStr
-                                          ? BorderSide(
-                                              color: AppColors.secondary,
-                                              width: 2,
-                                            )
-                                          : BorderSide.none,
-                                    ),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(8),
-                                      onTap: () => setState(
-                                        () => _selected = _selected == dateStr
-                                            ? null
-                                            : dateStr,
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 6,
-                                          horizontal: 2,
-                                        ),
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              dayText,
-                                              style: TextStyle(
-                                                color: _color(stateKey),
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            Icon(
-                                              _icon(stateKey),
-                                              size: 16,
-                                              color: _color(stateKey),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                  ),
-                ],
-              );
-            },
+                ),
+              ),
+            ),
+          const SizedBox(height: 18),
+          // Stationary weekday labels stay aligned while date grids glide underneath.
+          weekdayHeader(),
+          const SizedBox(height: 8),
+          if (_window != null)
+            dateCellsGrid(shown, leadingSpacers)
+          else
+            AnimatedContainer(
+              duration: reduce ? Duration.zero : AppMotion.layout,
+              curve: AppMotion.easeOutQuart,
+              height: gridHeight,
+              child: PageView.builder(
+                key: ValueKey(maxMonth),
+                controller: _pager,
+                reverse: true,
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                itemCount: offset(minMonth) + 1,
+                onPageChanged: (index) {
+                  final nextMonth = pageDate(index);
+                  if (!reduce) HapticFeedback.selectionClick();
+                  setState(() {
+                    _monthDirection = nextMonth.isBefore(month) ? -1 : 1;
+                    _month = nextMonth;
+                    _selected = null;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final page = pageDate(index);
+                  final prefix = DateFormat('yyyy-MM-').format(page);
+                  final entries = days
+                      .where((d) => d['date'].toString().startsWith(prefix))
+                      .toList();
+                  final first = entries.isEmpty
+                      ? page
+                      : DateTime.tryParse(entries.first['date'].toString()) ??
+                            page;
+                  return dateCellsGrid(entries, first.weekday - 1);
+                },
+              ),
+            ),
+          AnimatedSize(
+            duration: reduce ? Duration.zero : AppMotion.state,
+            curve: AppMotion.easeOutQuart,
+            alignment: Alignment.topCenter,
+            child: selectedEntry != null
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: _buildSelectedDayBanner(context, selectedEntry),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
-          if (selectedEntry != null) ...[
-            const SizedBox(height: 12),
-            _buildSelectedDayBanner(context, selectedEntry),
-          ],
           const SizedBox(height: 16),
           Wrap(
             spacing: 12,
@@ -406,7 +591,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
@@ -451,18 +636,25 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
 
   Widget _count(
     BuildContext context,
-    String value,
+    int value,
     String label,
     Color color,
+    bool reduce,
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        value,
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          color: color,
+      TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: value.toDouble()),
+        duration: reduce ? Duration.zero : AppMotion.state,
+        curve: AppMotion.easeOutExpo,
+        builder: (_, animated, _) => Text(
+          '${animated.round()}',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
       Text(label, style: Theme.of(context).textTheme.bodySmall),

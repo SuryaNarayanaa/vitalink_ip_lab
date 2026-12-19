@@ -161,6 +161,7 @@ class PatientRepository {
   }
 
   Future<void> submitINRReport({
+    void Function(int sent, int total)? onSendProgress,
     required String inrValue,
     required String testDate,
     List<int>? fileBytes,
@@ -190,7 +191,11 @@ class PatientRepository {
     });
 
     // Route through ApiClient so 401 → refresh → retry applies like other patient APIs.
-    await _apiClient.post('$_patientBasePath/reports', data: formData);
+    await _apiClient.post(
+      '$_patientBasePath/reports',
+      data: formData,
+      onSendProgress: onSendProgress,
+    );
     _invalidateReportFetch();
   }
 

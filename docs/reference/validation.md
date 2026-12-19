@@ -1,5 +1,14 @@
 # Documentation validation report
 
+## Portal interactions polish, 2026-12-19
+
+Implemented and refined ten portal interactions across the patient and doctor Flutter surfaces: interactive INR chart with continuous finger-tracking scrub overlay, magnetic reticle, floating callout, therapeutic status HUD and test-details sheet (`InrHistoryTrend`), scroll-interpolated frosted search and attention-filter header (`DoctorDashboardPage`), queue-aware continuous report review banner with explicit `Next pending` action (`DoctorReportsPage`), swipeable dosage calendar with stationary weekday headers, dynamic row height, directional month transitions and fluid adherence bar (`DoseHistoryCard`), in-place expanding previous report cards (`PatientUpdateINRPage`), shared sliding-pill floating bottom navigation (`PortalBottomNav`, `PatientBottomNavBar`, `DoctorBottomNavBar`) with per-tab scroll isolation and return-to-top (`PortalTabs`), unified attachment card with PDF/image preview, smoothly interpolated `onSendProgress` progress bar and draft-preserving inline retry (`PatientUpdateINRPage`, `PatientRepository`, `ApiClient`), zero-blink morphing odometer notification badge (`MotionBadge`), dual Avatar+Name `Hero` morph into an optimistic detail header card (`DoctorDashboardPage`, `ViewPatientPage`), and keyboard-aware compact forms with shadowed sticky footers (`PatientUpdateINRPage`, `ReportReviewSheet`).
+
+- All 267 Flutter tests passed (`flutter test --no-pub`), including nine regression tests in `frontend/test/core/portal_interactions_test.dart` and updated month-navigation assertions in `frontend/test/features/doctor/dose_history_card_test.dart`.
+- Full `flutter analyze --no-pub` passed with zero diagnostics.
+- Side-by-side before-and-after video comparison (`deliverables/VitaLink-interactions-comparison.mp4`) was captured across all nine scenes using synthetic patient/report records and simulated network latency/failure, and audited frame by frame for typography, alignment, and keyboard-inset fidelity.
+- Documentation validation (`python scripts/docs/validate_docs.py`), strict MkDocs build (`mkdocs build --strict`), and `git diff --check` passed; no API, schema, Mermaid, or Structurizr inputs changed. Physical-device haptic and soft-keyboard acceptance remain pending.
+
 ## Android push trigger, 2026-12-19
 
 The private workflow now listens for source marker pushes and manual dispatch. Validation covers workflow YAML, documentation parity, strict MkDocs and Mermaid rendering. End-to-end verification requires the main push and corresponding private Actions run.

@@ -1,6 +1,6 @@
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:frontend/core/widgets/common/portal_bottom_nav.dart';
 
 class DoctorBottomNavBar extends StatelessWidget {
   final int currentIndex;
@@ -17,142 +17,44 @@ class DoctorBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    final theme = Theme.of(context);
-    final navTheme = theme.bottomNavigationBarTheme;
-    final activeColor = navTheme.selectedItemColor ?? theme.colorScheme.primary;
-    final inactiveColor =
-        navTheme.unselectedItemColor ??
-        theme.colorScheme.onSurface.withValues(alpha: 0.55);
-    final navBackgroundColor =
-        navTheme.backgroundColor ?? theme.colorScheme.surface;
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: navBackgroundColor,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
+    return PortalBottomNav(
+      currentIndex: currentIndex,
+      onTap: (index) {
+        if (index == 2 && !reportsEnabled) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Select a patient first to view their reports.'),
+                duration: Duration(seconds: 2),
               ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BottomNavigationBar(
-              currentIndex: currentIndex,
-              onTap: (index) {
-                if (index == 2 && !reportsEnabled) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Select a patient first to view their reports.',
-                        ),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  return;
-                }
-                onTap(index);
-              },
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: navBackgroundColor,
-              showSelectedLabels: true,
-              showUnselectedLabels: true,
-              selectedItemColor: activeColor,
-              unselectedItemColor: inactiveColor,
-              selectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 10,
-              ),
-              unselectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 10,
-              ),
-              elevation: 0,
-              items: [
-                _navItem(
-                  iconSvg: _homeIcon,
-                  label: AppCopy.text('text.home_52f50eae'),
-                  selected: currentIndex == 0,
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _navItem(
-                  iconSvg: _addIcon,
-                  label: AppCopy.text('text.add_9dc3aa14'),
-                  selected: currentIndex == 1,
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _navItem(
-                  enabled: reportsEnabled,
-                  iconSvg: _reportsIcon,
-                  label: AppCopy.text('text.reports_769d4ae8'),
-                  tooltip: reportsEnabled
-                      ? AppCopy.text('text.reports_769d4ae8')
-                      : 'Select a patient first to view reports',
-                  selected: currentIndex == 2,
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _navItem(
-                  iconSvg: _profileIcon,
-                  label: AppCopy.text('text.profile_cd17328e'),
-                  selected: currentIndex == 3,
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-              ],
-            ),
-          ),
+            );
+          return;
+        }
+        onTap(index);
+      },
+      destinations: [
+        PortalNavDestination(
+          iconSvg: _homeIcon,
+          label: AppCopy.text('text.home_52f50eae'),
         ),
-      ),
-    );
-  }
-
-  BottomNavigationBarItem _navItem({
-    bool enabled = true,
-    bool selected = false,
-    String? tooltip,
-    required String iconSvg,
-    required String label,
-    required Color activeColor,
-    required Color inactiveColor,
-  }) {
-    return BottomNavigationBarItem(
-      tooltip: tooltip ?? label,
-      icon: Semantics(
-        button: true,
-        enabled: enabled,
-        selected: selected,
-        label: enabled ? label : '$label (select a patient first)',
-        child: Opacity(
-          opacity: enabled ? 1 : 0.35,
-          child: SvgPicture.string(
-            iconSvg,
-            colorFilter: ColorFilter.mode(inactiveColor, BlendMode.srcIn),
-          ),
+        PortalNavDestination(
+          iconSvg: _addIcon,
+          label: AppCopy.text('text.add_9dc3aa14'),
         ),
-      ),
-      activeIcon: Semantics(
-        button: true,
-        enabled: enabled,
-        selected: true,
-        label: label,
-        child: SvgPicture.string(
-          iconSvg,
-          colorFilter: ColorFilter.mode(activeColor, BlendMode.srcIn),
+        PortalNavDestination(
+          iconSvg: _reportsIcon,
+          label: AppCopy.text('text.reports_769d4ae8'),
+          tooltip: reportsEnabled
+              ? AppCopy.text('text.reports_769d4ae8')
+              : 'Select a patient first to view reports',
+          enabled: reportsEnabled,
         ),
-      ),
-      label: label,
+        PortalNavDestination(
+          iconSvg: _profileIcon,
+          label: AppCopy.text('text.profile_cd17328e'),
+        ),
+      ],
     );
   }
 }

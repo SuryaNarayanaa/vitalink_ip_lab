@@ -452,6 +452,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> post(
     String path, {
+    void Function(int sent, int total)? onSendProgress,
     Object? data,
     bool authenticated = true,
     Map<String, String>? extraHeaders,
@@ -467,6 +468,7 @@ class ApiClient {
         () => _dio.post<Map<String, dynamic>>(
           path,
           data: data,
+          onSendProgress: onSendProgress,
           options: _buildRequestOptions(
             headers: headers,
             requiresAuth: authenticated,
