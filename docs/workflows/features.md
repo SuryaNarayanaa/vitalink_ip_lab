@@ -1,5 +1,11 @@
 # Individual feature workflows
 
+## Portal navigation and branding
+
+The patient and doctor portals show the institute and hospital logos, page title and notification button at the top. On pages with enough scroll range, the header slides up in proportion to the downward scroll distance and returns as the user scrolls back up. Small direction changes are ignored. Pausing a drag holds the header in place. When scrolling ends, a partially visible header settles open or closed. Changing tabs restores it. Horizontal scrolling leaves the header in place. The bottom navigation stays visible.
+
+The VitaLink heart emblem identifies the app on Android, iOS and the web. To regenerate the launcher icons and favicon from the two PNGs in `frontend/assets/icons/`, run `dart run flutter_launcher_icons` from `frontend/`.
+
 ## Password, OTP, TOTP, and session issuance
 
 ```mermaid

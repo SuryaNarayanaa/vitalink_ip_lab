@@ -80,8 +80,7 @@ flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/icons/icon.png"
-  # Solid white adaptive background — transparent purple crest was invisible
-  # on dark home screens / several OEM launchers without adaptive icons.
+  # Keep the heart emblem on a white background across launcher masks.
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/icons/adaptive_foreground.png"
   adaptive_icon_foreground_inset: 16

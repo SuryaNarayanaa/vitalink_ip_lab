@@ -41,16 +41,15 @@ class DoctorScaffold extends StatelessWidget {
       ),
       body: Container(
         decoration: bodyDecoration ?? const BoxDecoration(color: Colors.white),
-        child: Column(
-          children: [
-            AppNavBar(
-              pageTitle: pageTitle,
-              backgroundColor: navbarBackgroundColor,
-              onNotificationPressed: onNotificationPressed,
-              notificationBadgeCount: notificationBadgeCount,
-            ),
-            Expanded(child: body),
-          ],
+        child: ScrollablePortalBody(
+          tabIndex: currentNavIndex,
+          header: AppNavBar(
+            pageTitle: pageTitle,
+            backgroundColor: navbarBackgroundColor,
+            onNotificationPressed: onNotificationPressed,
+            notificationBadgeCount: notificationBadgeCount,
+          ),
+          body: body,
         ),
       ),
     );

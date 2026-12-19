@@ -1,5 +1,9 @@
 # Documentation validation report
 
+## Portal header and app icon, 2026-12-19
+
+Both Flutter tests in `test/core/portal_header_test.dart` passed for partial collapse, a 350 ms pause during a drag, a 7 logical pixel reversal, settling, returning on upward scroll, horizontal scrolling and tab changes. Targeted Dart analysis passed. The comparison uses the patient scaffold with sample reports and a local font. The launcher generator completed for Android, iOS and web. Physical device installation was not tested.
+
 ## GCP Cloud Run, GCS storage, and Managed Prometheus sidecar, 2026-12-12
 
 Added dual-provider Google Cloud Storage support (`backend/src/config/gcs-client.ts`, `backend/src/config/storage-provider.ts`, `FileAssetStorageProvider.GCS`, and `GCS_BUCKET` validation/readiness), loopback-only Prometheus HTTP metrics (`backend/src/utils/metrics.ts`, `METRICS_ENABLED`, `127.0.0.1:8080/metrics`, status-class-only histogram), and checked-in Cloud Run/IAM/Cloud Build/Grafana scripts under `deploy/gcp/`, alongside [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md) and updated deployment, security, entity, environment, and monitoring documentation.

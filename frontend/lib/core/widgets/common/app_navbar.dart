@@ -149,3 +149,119 @@ class AppNavBar extends StatelessWidget {
     );
   }
 }
+
+/// Keeps each tab's existing scroll position and bottom navigation intact.
+class ScrollablePortalBody extends StatefulWidget {
+  const ScrollablePortalBody({
+    super.key,
+    required this.tabIndex,
+    required this.header,
+    required this.body,
+  });
+
+  final int tabIndex;
+  final Widget header;
+  final Widget body;
+
+  @override
+  State<ScrollablePortalBody> createState() => _ScrollablePortalBodyState();
+}
+
+class _ScrollablePortalBodyState extends State<ScrollablePortalBody>
+    with SingleTickerProviderStateMixin {
+  final _headerKey = GlobalKey();
+  late final _shown = AnimationController(vsync: this, value: 1);
+  double _travel = 0;
+  bool _expanding = false;
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(ScrollablePortalBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tabIndex != widget.tabIndex) {
+      _travel = 0;
+      _shown.value = 1;
+    }
+  }
+
+  bool _onScroll(ScrollNotification event) {
+    final metrics = event.metrics;
+    if (event.depth != 0 || metrics.axisDirection != AxisDirection.down) {
+      return false;
+    }
+
+    if (event is ScrollEndNotification) {
+      _travel = 0;
+      if (_shown.value > 0 && _shown.value < 1) {
+        // Favor the last deliberate direction, but undo very short drags.
+        final reveal =
+            metrics.extentBefore == 0 ||
+            _shown.value >= (_expanding ? 0.32 : 0.68);
+        _shown.animateTo(
+          reveal ? 1 : 0,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 170),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    } else if (event is ScrollUpdateNotification) {
+      final delta = event.scrollDelta ?? 0;
+      if (metrics.extentBefore == 0) {
+        _travel = 0;
+        _shown.value = 1;
+      } else if (delta != 0 && !metrics.outOfRange) {
+        // Discard bounce recovery and small corrections in finger position.
+        final previous = metrics.pixels - delta;
+        if (previous > metrics.maxScrollExtent ||
+            previous < metrics.minScrollExtent) {
+          return false;
+        }
+        if (_travel.sign != delta.sign) _travel = 0;
+        final threshold = delta < 0 ? 12.0 : 6.0;
+        final remaining = (threshold - _travel.abs()).clamp(0.0, threshold);
+        _travel += delta;
+        if (delta.abs() <= remaining) return false;
+        _expanding = delta < 0;
+        final height = _headerKey.currentContext?.size?.height;
+        if (height != null && height > 0) {
+          // A short page must retain enough scroll range to restore the bar.
+          final available = metrics.maxScrollExtent - metrics.minScrollExtent;
+          if (delta > 0 && available <= height * _shown.value) return false;
+          final next = _shown.value - (delta - remaining * delta.sign) / height;
+          if (next.clamp(0.0, 1.0) != _shown.value) _shown.value = next;
+        }
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      left: false,
+      right: false,
+      child: Column(
+        children: [
+          SizeTransition(
+            sizeFactor: _shown,
+            alignment: Alignment.bottomCenter,
+            child: KeyedSubtree(key: _headerKey, child: widget.header),
+          ),
+          Expanded(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: widget.body,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

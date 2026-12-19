@@ -49,16 +49,15 @@ class PatientScaffold extends StatelessWidget {
       ),
       body: Container(
         decoration: bodyDecoration ?? const BoxDecoration(color: Colors.white),
-        child: Column(
-          children: [
-            AppNavBar(
-              pageTitle: pageTitle,
-              backgroundColor: navbarBackgroundColor,
-              onNotificationPressed: onNotificationPressed,
-              notificationBadgeCount: notificationBadgeCount,
-            ),
-            Expanded(child: SafeArea(top: false, child: body)),
-          ],
+        child: ScrollablePortalBody(
+          tabIndex: currentNavIndex,
+          header: AppNavBar(
+            pageTitle: pageTitle,
+            backgroundColor: navbarBackgroundColor,
+            onNotificationPressed: onNotificationPressed,
+            notificationBadgeCount: notificationBadgeCount,
+          ),
+          body: SafeArea(top: false, child: body),
         ),
       ),
     );
