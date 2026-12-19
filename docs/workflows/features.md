@@ -8,6 +8,10 @@ Each portal tab retains an isolated primary scroll controller (`PortalTabs`): sw
 
 The VitaLink heart emblem identifies the app on Android, iOS and the web. To regenerate the launcher icons and favicon from the two PNGs in `frontend/assets/icons/`, run `dart run flutter_launcher_icons` from `frontend/`.
 
+Both the patient and doctor profile pages (`PatientProfilePage`, `DoctorProfilePage`, and shared tokens in `frontend/lib/core/widgets/common/profile_surface.dart`) use a neutral slate surface (`#F5F6FA`) paired with a single clinical indigo accent family (`#1E1B4B` monogram ink and `#4F46E5` / `#EEF2FF` accents aligned with the portal bottom-navigation chrome), a three-tier elevation and typographic hierarchy (`ProfileFocalCard` with a `#F8F9FC` inset clinical/roster metric well at top, elevated secondary clinical detail cards, and quieter `#FAFAFC` account utility cards), and an `Account` group (`Edit`/`Update Profile`, `Change password`, and separated `Logout`). On the patient profile, `Doctor updates` sits above personal contact details and account actions.
+
+Outbound FCM push deliveries (`buildSafePushPayload` in `backend/src/services/notification-delivery.service.ts`) map each `NotificationType`, `DoctorChangeType`, and recipient role to an event-specific, PHI-free lock-screen title and body (for example, `"A patient uploaded their INR report."` for doctor report alerts and `"Your review date has been set."` when a clinician sets a review date), keeping `data` restricted to the opaque `notification_id`.
+
 ## Password, OTP, TOTP, and session issuance
 
 ```mermaid

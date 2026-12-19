@@ -121,98 +121,95 @@ void main() {
     await QueryCache.instance.clear();
   });
 
-  testWidgets('AddPatientForm aligns labels, copies temp password, resets, and invokes onSuccess', (
-    tester,
-  ) async {
-    final repo = _TestDoctorRepository();
-    var onSuccessCalled = false;
+  testWidgets(
+    'AddPatientForm aligns labels, copies temp password, resets, and invokes onSuccess',
+    (tester) async {
+      final repo = _TestDoctorRepository();
+      var onSuccessCalled = false;
 
-    await tester.pumpWidget(
-      QueryClientProvider(
-        client: AppDependencies.createQueryClient(),
-        child: MaterialApp(
-          home: Scaffold(
-            body: AddPatientForm(
-              repository: repo,
-              onSuccess: () => onSuccessCalled = true,
+      await tester.pumpWidget(
+        QueryClientProvider(
+          client: AppDependencies.createQueryClient(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: AddPatientForm(
+                repository: repo,
+                onSuccess: () => onSuccessCalled = true,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Prescription (Optional)'), findsOneWidget);
-    expect(find.text('Enter patient age'), findsOneWidget);
+      expect(find.text('Prescription (Optional)'), findsOneWidget);
+      expect(find.text('Enter patient age'), findsOneWidget);
 
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Enter patient name'),
-      'Rohan Sharma',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Enter OP number'),
-      'OP999',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Min'),
-      '2.0',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Max'),
-      '3.0',
-    );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Enter patient name'),
+        'Rohan Sharma',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Enter OP number'),
+        'OP999',
+      );
+      await tester.enterText(find.widgetWithText(TextFormField, 'Min'), '2.0');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Max'), '3.0');
 
-    // Select Therapy dropdown
-    final therapyDropdown = find.byType(DropdownButtonFormField<String>).at(1);
-    await tester.ensureVisible(therapyDropdown);
-    await tester.tap(therapyDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Warfarin').last);
-    await tester.pumpAndSettle();
+      // Select Therapy dropdown
+      final therapyDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(1);
+      await tester.ensureVisible(therapyDropdown);
+      await tester.tap(therapyDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Warfarin').last);
+      await tester.pumpAndSettle();
 
-    // Pick therapy start date
-    final dateField = find.widgetWithText(TextFormField, 'dd-mm-yyyy');
-    await tester.ensureVisible(dateField);
-    await tester.tap(dateField);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
+      // Pick therapy start date
+      final dateField = find.widgetWithText(TextFormField, 'dd-mm-yyyy');
+      await tester.ensureVisible(dateField);
+      await tester.tap(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
 
-    // Contact & Kin
-    final contactField = find.widgetWithText(
-      TextFormField,
-      '10-digit Indian number (+91 automatic)',
-    );
-    await tester.ensureVisible(contactField);
-    await tester.enterText(contactField, '9876543210');
+      // Contact & Kin
+      final contactField = find.widgetWithText(
+        TextFormField,
+        '10-digit Indian number (+91 automatic)',
+      );
+      await tester.ensureVisible(contactField);
+      await tester.enterText(contactField, '9876543210');
 
-    final kinNameField = find.widgetWithText(TextFormField, 'Enter Kin name');
-    await tester.ensureVisible(kinNameField);
-    await tester.enterText(kinNameField, 'Priya Sharma');
+      final kinNameField = find.widgetWithText(TextFormField, 'Enter Kin name');
+      await tester.ensureVisible(kinNameField);
+      await tester.enterText(kinNameField, 'Priya Sharma');
 
-    final kinContactField = find.widgetWithText(
-      TextFormField,
-      '10-digit Indian number',
-    );
-    await tester.ensureVisible(kinContactField);
-    await tester.enterText(kinContactField, '9123456780');
+      final kinContactField = find.widgetWithText(
+        TextFormField,
+        '10-digit Indian number',
+      );
+      await tester.ensureVisible(kinContactField);
+      await tester.enterText(kinContactField, '9123456780');
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Add Patient');
-    await tester.ensureVisible(submitBtn);
-    await tester.tap(submitBtn);
-    await tester.pumpAndSettle();
+      final submitBtn = find.widgetWithText(ElevatedButton, 'Add Patient');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
 
-    expect(repo.lastAddedPatientPayload?['name'], 'Rohan Sharma');
-    expect(find.text('TempPass!123'), findsOneWidget);
-    expect(find.text('Copy password'), findsOneWidget);
+      expect(repo.lastAddedPatientPayload?['name'], 'Rohan Sharma');
+      expect(find.text('TempPass!123'), findsOneWidget);
+      expect(find.text('Copy password'), findsOneWidget);
 
-    await tester.tap(find.text('I have recorded it securely'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('I have recorded it securely'));
+      await tester.pumpAndSettle();
 
-    expect(onSuccessCalled, isTrue);
-    // Form was reset after success.
-    expect(find.text('Rohan Sharma'), findsNothing);
-  });
+      expect(onSuccessCalled, isTrue);
+      // Form was reset after success.
+      expect(find.text('Rohan Sharma'), findsNothing);
+    },
+  );
 
   testWidgets('DoctorReportsPage surfaces patient picker error and retry', (
     tester,
@@ -243,147 +240,152 @@ void main() {
     expect(find.text('Could not load patients list.'), findsNothing);
   });
 
-  testWidgets('ViewPatientPage preserves dosage edits on save error and pops on reassignment', (
-    tester,
-  ) async {
-    final repo = _TestDoctorRepository()..failDosage = true;
+  testWidgets(
+    'ViewPatientPage preserves dosage edits on save error and pops on reassignment',
+    (tester) async {
+      final repo = _TestDoctorRepository()..failDosage = true;
 
-    await tester.pumpWidget(
-      QueryClientProvider(
-        client: AppDependencies.createQueryClient(),
-        child: MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: ElevatedButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ViewPatientPage(
-                      opNumber: 'OP001',
-                      repository: repo,
+      await tester.pumpWidget(
+        QueryClientProvider(
+          client: AppDependencies.createQueryClient(),
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          ViewPatientPage(opNumber: 'OP001', repository: repo),
                     ),
                   ),
+                  child: const Text('Open patient'),
                 ),
-                child: const Text('Open patient'),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Open patient'));
-    await tester.pumpAndSettle();
-    expect(repo.detailFetchCount, 1);
+      await tester.tap(find.text('Open patient'));
+      await tester.pumpAndSettle();
+      expect(repo.detailFetchCount, 1);
 
-    // Enter dosage edit mode, change Monday to 5, save -> fails, stays in edit mode with '5'.
-    final editBtn = find.byTooltip('Edit Dosage');
-    await tester.ensureVisible(editBtn);
-    await tester.tap(editBtn);
-    await tester.pumpAndSettle();
+      // Enter dosage edit mode, change Monday to 5, save -> fails, stays in edit mode with '5'.
+      final editBtn = find.byTooltip('Edit Dosage');
+      await tester.ensureVisible(editBtn);
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
 
-    final monInput = find.byType(TextField).first;
-    await tester.ensureVisible(monInput);
-    await tester.enterText(monInput, '5');
-    await tester.pump();
+      final monInput = find.byType(TextField).first;
+      await tester.ensureVisible(monInput);
+      await tester.enterText(monInput, '5');
+      await tester.pump();
 
-    final saveBtn = find.text('Save Changes');
-    await tester.ensureVisible(saveBtn);
-    await tester.tap(saveBtn);
-    await tester.pumpAndSettle();
+      final saveBtn = find.text('Save Changes');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Server rejected dosage'), findsOneWidget);
-    expect(find.text('5'), findsOneWidget);
+      expect(find.text('Server rejected dosage'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
 
-    // Reassign patient -> pops ViewPatientPage without refetching detail (count remains 1).
-    final reassignBtn = find.text('Reassign');
-    await tester.ensureVisible(reassignBtn);
-    await tester.tap(reassignBtn);
-    await tester.pumpAndSettle();
+      // Reassign patient -> pops ViewPatientPage without refetching detail (count remains 1).
+      final reassignBtn = find.text('Reassign');
+      await tester.ensureVisible(reassignBtn);
+      await tester.tap(reassignBtn);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Dr. Arjun'));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Reassign'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Dr. Arjun'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Reassign'));
+      await tester.pumpAndSettle();
 
-    expect(repo.lastReassignedDoctorId, 'DOC02');
-    expect(find.byType(ViewPatientPage), findsNothing);
-    expect(repo.detailFetchCount, 1);
-  });
+      expect(repo.lastReassignedDoctorId, 'DOC02');
+      expect(find.byType(ViewPatientPage), findsNothing);
+      expect(repo.detailFetchCount, 1);
+    },
+  );
 
-  testWidgets('DoctorProfilePage renders profile and DoctorEditProfileModal clears contact & skips no-op', (
-    tester,
-  ) async {
-    final repo = _TestDoctorRepository();
-    var onSuccessCount = 0;
+  testWidgets(
+    'DoctorProfilePage renders profile and DoctorEditProfileModal clears contact & skips no-op',
+    (tester) async {
+      final repo = _TestDoctorRepository();
+      var onSuccessCount = 0;
 
-    await tester.pumpWidget(
-      QueryClientProvider(
-        client: AppDependencies.createQueryClient(),
-        child: MaterialApp(
-          home: Scaffold(body: DoctorProfilePage(repository: repo)),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Dr. Meera'), findsNWidgets(2));
-
-    // Test DoctorEditProfileModal clearing optional contact number.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: DoctorEditProfileModal(
-            profile: repo.profile,
-            repository: repo,
-            onSuccess: () => onSuccessCount++,
+      await tester.pumpWidget(
+        QueryClientProvider(
+          client: AppDependencies.createQueryClient(),
+          child: MaterialApp(
+            home: Scaffold(body: DoctorProfilePage(repository: repo)),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Clear contact number field (3rd TextFormField).
-    await tester.enterText(find.byType(TextFormField).at(2), '');
-    await tester.tap(find.text('Save Changes'));
-    await tester.pumpAndSettle();
+      expect(find.text('Dr. Meera'), findsOneWidget);
+      expect(find.text('Cardiology'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('Change password'), findsOneWidget);
 
-    expect(repo.lastUpdatedProfileData, {'contact_number': ''});
-    expect(onSuccessCount, 1);
-  });
-
-  testWidgets('LogoutDialog stays open with loading state while async onLogout runs', (
-    tester,
-  ) async {
-    final completer = Completer<void>();
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => LogoutDialog(onLogout: () => completer.future),
-              ),
-              child: const Text('Trigger logout'),
+      // Test DoctorEditProfileModal clearing optional contact number.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DoctorEditProfileModal(
+              profile: repo.profile,
+              repository: repo,
+              onSuccess: () => onSuccessCount++,
             ),
           ),
         ),
-      ),
-    );
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Trigger logout'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Close'), findsOneWidget);
+      // Clear contact number field (3rd TextFormField).
+      await tester.enterText(find.byType(TextFormField).at(2), '');
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Logout'));
-    await tester.pump();
+      expect(repo.lastUpdatedProfileData, {'contact_number': ''});
+      expect(onSuccessCount, 1);
+    },
+  );
 
-    expect(find.text('Logging out...'), findsOneWidget);
-    expect(find.byType(LogoutDialog), findsOneWidget);
+  testWidgets(
+    'LogoutDialog stays open with loading state while async onLogout runs',
+    (tester) async {
+      final completer = Completer<void>();
 
-    completer.complete();
-    await tester.pumpAndSettle();
-    expect(find.byType(LogoutDialog), findsNothing);
-  });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) =>
+                      LogoutDialog(onLogout: () => completer.future),
+                ),
+                child: const Text('Trigger logout'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Trigger logout'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Close'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Logout'));
+      await tester.pump();
+
+      expect(find.text('Logging out...'), findsOneWidget);
+      expect(find.byType(LogoutDialog), findsOneWidget);
+
+      completer.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(LogoutDialog), findsNothing);
+    },
+  );
 }

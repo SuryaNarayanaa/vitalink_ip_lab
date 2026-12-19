@@ -1,10 +1,10 @@
-import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
+import 'package:frontend/app/routers.dart';
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
 import 'package:frontend/core/network/api_client.dart';
 import 'package:frontend/core/query/patient_query_keys.dart';
-import 'package:frontend/app/routers.dart';
 import 'package:frontend/core/utils/phone_utils.dart';
 import 'package:frontend/core/widgets/index.dart';
 import 'package:frontend/features/patient/data/patient_repository.dart';
@@ -12,67 +12,222 @@ import 'package:frontend/features/patient/data/patient_repository.dart';
 class PatientProfileContent extends StatelessWidget {
   final Map<String, dynamic> profile;
   final VoidCallback onProfileUpdated;
+  final Widget? doctorUpdatesSection;
 
   const PatientProfileContent({
     super.key,
     required this.profile,
     required this.onProfileUpdated,
+    this.doctorUpdatesSection,
   });
+
+  void _openEditModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => PatientEditProfileModal(
+        profile: profile,
+        onSuccess: () {
+          Navigator.of(ctx).pop();
+          onProfileUpdated();
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The page already removes 40 logical pixels for horizontal padding.
         // Keep the regular two-column phone layout at common 320-350px content
         // widths and reserve the stacked fallback for genuinely narrow spaces.
         final isNarrow = constraints.maxWidth < 300;
         final useSmallerHeader = constraints.maxWidth < 340;
+        final targetInr = ProfilePalette.cleanValue(
+          profile['targetINR'],
+          fallback: '2.0 - 3.0',
+        );
+        final opNumber = profile['opNumber']?.toString().trim() ?? '';
+        final doctorName = profile['doctorName']?.toString().trim() ?? '';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (isNarrow)
-              Column(
+            // Tier 1: Elevated Primary Focal Card (Identity + Clinical Anchor)
+            ProfileFocalCard(
+              padding: EdgeInsets.all(useSmallerHeader ? 16 : 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildAvatar(),
-                  PortalLayout.sectionSpacerTight,
-                  _buildHeaderDetails(isCentered: true),
-                ],
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _buildAvatar(diameter: useSmallerHeader ? 88 : 100),
-                  SizedBox(
-                    width: useSmallerHeader
-                        ? PortalLayout.cardPadding
-                        : PortalLayout.cardPaddingComfortable,
+                  if (isNarrow)
+                    Column(
+                      children: [
+                        _buildAvatar(diameter: 60),
+                        const SizedBox(height: 10),
+                        _buildHeroIdentity(
+                          opNumber: opNumber,
+                          isCentered: true,
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        _buildAvatar(diameter: useSmallerHeader ? 58 : 64),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: _buildHeroIdentity(
+                            opNumber: opNumber,
+                            isCentered: false,
+                          ),
+                        ),
+                        FilledButton.tonal(
+                          onPressed: () => _openEditModal(context),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: ProfilePalette.accentSoft,
+                            foregroundColor: ProfilePalette.accent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 8,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: Text(
+                            'Edit',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 18),
+                  // Crisp neutral metric well — depth from surface contrast & type scale
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ProfilePalette.surfaceMuted,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ProfilePalette.border),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      color: ProfilePalette.statusDot,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Target INR',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: ProfilePalette.inkMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                targetInr,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: ProfilePalette.inkPrimary,
+                                  height: 1.15,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (doctorName.isNotEmpty) ...[
+                          Container(
+                            width: 1,
+                            height: 36,
+                            margin: const EdgeInsets.symmetric(horizontal: 14),
+                            color: ProfilePalette.border,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Assigned doctor',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: ProfilePalette.inkMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  doctorName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: ProfilePalette.inkPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  Expanded(child: _buildHeaderDetails()),
                 ],
               ),
-            PortalLayout.sectionSpacer,
+            ),
 
-            // Info Cards — dense clinical facts
+            const SizedBox(height: 12),
+
+            // Supporting Demographics Strip (deliberately quieter than focal card)
             if (isNarrow)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PatientInfoSmallCard(
-                    icon: Icons.calendar_today,
+                    icon: Icons.calendar_today_outlined,
                     label: AppCopy.text('text.age_8ecbe13c'),
                     value: '${profile['age'] ?? 'N/A'} yrs',
-                    color: const Color(0xFFFF7643),
+                    color: ProfilePalette.inkSecondary,
                   ),
-                  PortalLayout.itemSpacer,
+                  const SizedBox(height: 10),
                   PatientInfoSmallCard(
                     icon: _genderIcon(profile['gender']),
                     label: AppCopy.text('text.gender_a72c0ba0'),
-                    value: profile['gender'] ?? 'N/A',
-                    color: const Color(0xFF10B981),
+                    value: ProfilePalette.cleanValue(profile['gender']),
+                    color: ProfilePalette.inkSecondary,
                   ),
                 ],
               )
@@ -81,48 +236,80 @@ class PatientProfileContent extends StatelessWidget {
                 children: [
                   Expanded(
                     child: PatientInfoSmallCard(
-                      icon: Icons.calendar_today,
+                      icon: Icons.calendar_today_outlined,
                       label: AppCopy.text('text.age_8ecbe13c'),
                       value: '${profile['age'] ?? 'N/A'} yrs',
-                      color: const Color(0xFFFF7643),
+                      color: ProfilePalette.inkSecondary,
                     ),
                   ),
-                  PortalLayout.columnSpacer,
+                  const SizedBox(width: 12),
                   Expanded(
                     child: PatientInfoSmallCard(
                       icon: _genderIcon(profile['gender']),
                       label: AppCopy.text('text.gender_a72c0ba0'),
-                      value: profile['gender'] ?? 'N/A',
-                      color: const Color(0xFF10B981),
+                      value: ProfilePalette.cleanValue(profile['gender']),
+                      color: ProfilePalette.inkSecondary,
                     ),
                   ),
                 ],
               ),
-            PortalLayout.itemSpacer,
 
-            PatientInfoCard(
-              icon: Icons.medical_services,
-              label: AppCopy.text('text.therapy_drug_5d5334d0'),
-              value: _displayTherapyDrug(profile['therapyDrug']),
-              color: const Color(0xFF8B5CF6),
+            const SizedBox(height: 22),
+
+            // Tier 2: Clinical Therapy Details
+            ProfileSectionLabel(
+              title: AppCopy.text('text.therapy_details_488741e8'),
             ),
-            PortalLayout.itemSpacer,
-
-            if (profile['doctorName'] != null) ...[
-              PatientInfoCard(
-                icon: Icons.person,
-                label: AppCopy.text('text.assigned_doctor_2c77d0e4'),
-                value: profile['doctorName']!,
-                color: const Color(0xFF3B82F6),
+            ProfileGroupedCard(
+              child: Column(
+                children: [
+                  ProfileKeyValueRow(
+                    label: AppCopy.text('text.therapy_drug_5d5334d0'),
+                    value: _displayTherapyDrug(profile['therapyDrug']),
+                    isMutedValue: ProfilePalette.isUnset(
+                      profile['therapyDrug'],
+                    ),
+                  ),
+                  ProfileKeyValueRow(
+                    label: AppCopy.text('text.start_date_1a637601'),
+                    value: ProfilePalette.cleanValue(
+                      profile['therapyStartDate'],
+                    ),
+                    isMutedValue: ProfilePalette.isUnset(
+                      profile['therapyStartDate'],
+                    ),
+                    tabular: true,
+                  ),
+                  ProfileKeyValueRow(
+                    label: AppCopy.text('text.next_review_fbb4bd7c'),
+                    value: ProfilePalette.cleanValue(profile['nextReviewDate']),
+                    isMutedValue: ProfilePalette.isUnset(
+                      profile['nextReviewDate'],
+                    ),
+                    accentValue: !ProfilePalette.isUnset(
+                      profile['nextReviewDate'],
+                    ),
+                    tabular: true,
+                    showDivider: false,
+                  ),
+                ],
               ),
-              PortalLayout.itemSpacer,
+            ),
+
+            // Clinical Doctor Updates (above personal details & account)
+            if (doctorUpdatesSection != null) ...[
+              const SizedBox(height: 22),
+              doctorUpdatesSection!,
             ],
 
-            // Profile Details Section
-            PatientProfileDetails(profile: profile),
-            PortalLayout.sectionSpacer,
+            const SizedBox(height: 22),
 
-            // Action Buttons
+            // Tier 2b: Personal & Emergency Contact Details
+            PatientProfileDetails(profile: profile),
+
+            const SizedBox(height: 22),
+
+            // Tier 3: Quiet Account & Security Utilities
             PatientActionButtons(
               profile: profile,
               onProfileUpdated: onProfileUpdated,
@@ -145,39 +332,34 @@ class PatientProfileContent extends StatelessWidget {
     return text;
   }
 
-  Widget _buildAvatar({double diameter = 100}) {
+  Widget _buildAvatar({double diameter = 60}) {
+    final name = profile['name']?.toString() ?? 'P';
     return Container(
       width: diameter,
       height: diameter,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF6366F1), Color(0xFFA5B4FC)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: ProfilePalette.navy,
       ),
       child: profile['profilePictureUrl'] != null
           ? ClipOval(
               child: Image.network(
                 profile['profilePictureUrl']!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    PatientAvatarPlaceholder(name: profile['name'] ?? 'P'),
+                errorBuilder: (_, _, _) => PatientAvatarPlaceholder(
+                  name: name,
+                  fontSize: diameter * 0.36,
+                ),
               ),
             )
-          : PatientAvatarPlaceholder(name: profile['name'] ?? 'P'),
+          : PatientAvatarPlaceholder(name: name, fontSize: diameter * 0.36),
     );
   }
 
-  Widget _buildHeaderDetails({bool isCentered = false}) {
+  Widget _buildHeroIdentity({
+    required String opNumber,
+    required bool isCentered,
+  }) {
     return Column(
       crossAxisAlignment: isCentered
           ? CrossAxisAlignment.center
@@ -186,58 +368,31 @@ class PatientProfileContent extends StatelessWidget {
         Text(
           profile['name'] ?? AppCopy.text('text.patient_name_1d86ace1'),
           textAlign: isCentered ? TextAlign.center : TextAlign.start,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
-            color: Colors.black87,
+            color: ProfilePalette.inkPrimary,
+            letterSpacing: -0.5,
+            height: 1.15,
           ),
         ),
-        if ((profile['opNumber']?.toString().trim().isNotEmpty ?? false)) ...[
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEEF2FF),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0xFFC7D2FE), width: 1),
+        if (opNumber.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            AppCopy.text(
+              'text.op_value1_38c57f2b',
+              arguments: {'value1': opNumber},
             ),
-            child: Text(
-              AppCopy.text(
-                'text.op_value1_38c57f2b',
-                arguments: {'value1': (profile['opNumber']).toString()},
-              ),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF4338CA),
-                letterSpacing: 0.2,
-              ),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: ProfilePalette.inkMuted,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ],
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF6366F1), width: 1.5),
-          ),
-          child: Text(
-            AppCopy.text(
-              'text.target_inr_value1_8126a029',
-              arguments: {
-                'value1': (profile['targetINR'] ?? '2.0 - 3.0').toString(),
-              },
-            ),
-            textAlign: isCentered ? TextAlign.center : TextAlign.start,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF6366F1),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -245,8 +400,13 @@ class PatientProfileContent extends StatelessWidget {
 
 class PatientAvatarPlaceholder extends StatelessWidget {
   final String name;
+  final double fontSize;
 
-  const PatientAvatarPlaceholder({super.key, required this.name});
+  const PatientAvatarPlaceholder({
+    super.key,
+    required this.name,
+    this.fontSize = 26,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -263,10 +423,11 @@ class PatientAvatarPlaceholder extends StatelessWidget {
     return Center(
       child: Text(
         initials,
-        style: const TextStyle(
-          fontSize: 48,
-          fontWeight: FontWeight.w700,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
           color: Colors.white,
+          letterSpacing: 0.5,
         ),
       ),
     );
@@ -291,39 +452,38 @@ class PatientInfoSmallCard extends StatelessWidget {
   Widget build(BuildContext context) {
     AppProperties.watch(context);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: ProfilePalette.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ProfilePalette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 12),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.black54,
-              fontWeight: FontWeight.w500,
-            ),
+          Row(
+            children: [
+              Icon(icon, color: ProfilePalette.inkMuted, size: 15),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: ProfilePalette.inkMuted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
             value,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
+              fontSize: 15.5,
+              fontWeight: FontWeight.w600,
+              color: ProfilePalette.inkPrimary,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -349,30 +509,19 @@ class PatientInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return ProfileGroupedCard(
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -381,18 +530,18 @@ class PatientInfoCard extends StatelessWidget {
                   label,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Colors.black54,
-                    fontWeight: FontWeight.w500,
+                    color: ProfilePalette.inkMuted,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   value,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black87,
+                    color: ProfilePalette.inkPrimary,
                   ),
                 ),
               ],
@@ -412,71 +561,42 @@ class PatientProfileDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProfileSectionLabel(
+          title: AppCopy.text('text.personal_details_1687a8ff'),
+        ),
+        ProfileGroupedCard(
+          child: Column(
+            children: [
+              ProfileKeyValueRow(
+                label: AppCopy.text('text.phone_4930944f'),
+                value: ProfilePalette.cleanValue(profile['phone']),
+                isMutedValue: ProfilePalette.isUnset(profile['phone']),
+                tabular: true,
+              ),
+              ProfileKeyValueRow(
+                label: AppCopy.text('text.caregiver_ae2c28ad'),
+                value: ProfilePalette.cleanValue(profile['caregiver']),
+                isMutedValue: ProfilePalette.isUnset(profile['caregiver']),
+              ),
+              ProfileKeyValueRow(
+                label: AppCopy.text('text.kin_name_6cf8bbcc'),
+                value: ProfilePalette.cleanValue(profile['kinName']),
+                isMutedValue: ProfilePalette.isUnset(profile['kinName']),
+              ),
+              ProfileKeyValueRow(
+                label: AppCopy.text('text.kin_phone_9521f96d'),
+                value: ProfilePalette.cleanValue(profile['kinPhone']),
+                isMutedValue: ProfilePalette.isUnset(profile['kinPhone']),
+                tabular: true,
+                showDivider: false,
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            AppCopy.text('text.personal_details_1687a8ff'),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 14),
-          PatientDetailRow(
-            label: AppCopy.text('text.phone_4930944f'),
-            value: profile['phone'] ?? 'N/A',
-          ),
-          const SizedBox(height: 12),
-          PatientDetailRow(
-            label: AppCopy.text('text.caregiver_ae2c28ad'),
-            value: profile['caregiver'] ?? 'N/A',
-          ),
-          const SizedBox(height: 12),
-          PatientDetailRow(
-            label: AppCopy.text('text.kin_name_6cf8bbcc'),
-            value: profile['kinName'] ?? 'N/A',
-          ),
-          const SizedBox(height: 12),
-          PatientDetailRow(
-            label: AppCopy.text('text.kin_phone_9521f96d'),
-            value: profile['kinPhone'] ?? 'N/A',
-          ),
-          const SizedBox(height: 16),
-          Text(
-            AppCopy.text('text.therapy_details_488741e8'),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 14),
-          PatientDetailRow(
-            label: AppCopy.text('text.start_date_1a637601'),
-            value: profile['therapyStartDate'] ?? 'N/A',
-          ),
-          const SizedBox(height: 12),
-          PatientDetailRow(
-            label: AppCopy.text('text.next_review_fbb4bd7c'),
-            value: profile['nextReviewDate'] ?? 'N/A',
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -490,58 +610,11 @@ class PatientDetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 340;
-
-        return isCompact
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.black54,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ],
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.black54,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      value,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-      },
+    return ProfileKeyValueRow(
+      label: label,
+      value: ProfilePalette.cleanValue(value),
+      isMutedValue: ProfilePalette.isUnset(value),
+      showDivider: false,
     );
   }
 }
@@ -562,63 +635,51 @@ class PatientActionButtons extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ElevatedButton.icon(
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (ctx) => PatientEditProfileModal(
-                profile: profile,
-                onSuccess: () {
-                  Navigator.of(ctx).pop();
-                  onProfileUpdated();
+        ProfileSectionLabel(title: 'Account'),
+        ProfileGroupedCard(
+          quiet: true,
+          child: Column(
+            children: [
+              ProfileActionTile(
+                icon: Icons.edit_outlined,
+                title: AppCopy.text('text.update_profile_d44bd129'),
+                onTap: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (ctx) => PatientEditProfileModal(
+                      profile: profile,
+                      onSuccess: () {
+                        Navigator.of(ctx).pop();
+                        onProfileUpdated();
+                      },
+                    ),
+                  );
                 },
               ),
-            );
-          },
-          icon: const Icon(Icons.edit, size: 20),
-          label: Text(AppCopy.text('text.update_profile_d44bd129')),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF6366F1),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            elevation: 2,
+              ProfileActionTile(
+                icon: Icons.lock_outline_rounded,
+                title: AppCopy.text('text.change_password_87f6bf6e'),
+                showDivider: false,
+                onTap: () {
+                  Navigator.of(
+                    context,
+                  ).pushNamed(AppRoutes.changePassword, arguments: false);
+                },
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () {
-            Navigator.of(
-              context,
-            ).pushNamed(AppRoutes.changePassword, arguments: false);
-          },
-          icon: const Icon(Icons.lock_outline, size: 20),
-          label: Text(AppCopy.text('text.change_password_87f6bf6e')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF4338CA),
-            side: const BorderSide(color: Color(0xFFC7D2FE), width: 1.5),
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => _showLogoutConfirmation(context),
-          icon: const Icon(Icons.logout, size: 20),
-          label: Text(AppCopy.text('text.logout_877a6a0b')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.red,
-            side: const BorderSide(color: Colors.red, width: 1.5),
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+        const SizedBox(height: 10),
+        ProfileGroupedCard(
+          quiet: true,
+          child: ProfileActionTile(
+            icon: Icons.logout_rounded,
+            title: AppCopy.text('text.logout_877a6a0b'),
+            isDestructive: true,
+            showDivider: false,
+            onTap: () => _showLogoutConfirmation(context),
           ),
         ),
       ],
@@ -798,7 +859,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
             content: Text(
               AppCopy.text('text.profile_updated_successfully_d53e34c6'),
             ),
-            backgroundColor: const Color(0xFF10B981),
+            backgroundColor: ProfilePalette.emerald,
           ),
         );
         widget.onSuccess();
@@ -825,338 +886,339 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.9,
-      ),
-      margin: EdgeInsets.only(bottom: bottomInset),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Handle bar
-          const SizedBox(height: 12),
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      AppCopy.text('text.update_profile_d44bd129'),
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2937),
-                      ),
+    return PopScope(
+      canPop: !_isLoading,
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+        ),
+        decoration: const BoxDecoration(
+          color: ProfilePalette.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: ProfilePalette.border,
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      AppCopy.text(
-                        'text.keep_your_medical_and_contact_information_curren_92976146',
-                      ),
-                      style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-                    ),
-                    const SizedBox(height: 24),
-                    if (_error != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFECACA)),
-                        ),
-                        child: Text(
-                          _error!,
-                          style: const TextStyle(
-                            color: Color(0xFFDC2626),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    _buildSectionTitle('Demographics'),
-                    _buildTextField(
-                      controller: _nameController,
-                      label: AppCopy.text('text.name_fe07306'),
-                      icon: Icons.person_outline,
-                      validator: (v) =>
-                          (v?.trim().isEmpty ?? true) ? 'Required' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isCompact = constraints.maxWidth < 380;
-
-                        return isCompact
-                            ? Column(
-                                children: [
-                                  _buildTextField(
-                                    controller: _ageController,
-                                    validator: validatePatientAge,
-                                    label: AppCopy.text('text.age_8ecbe13c'),
-                                    icon: Icons.calendar_today_outlined,
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  _buildDropdownField(
-                                    label: AppCopy.text('text.gender_a72c0ba0'),
-                                    value: _selectedGender,
-                                    items: ['Male', 'Female', 'Other'],
-                                    onChanged: (v) =>
-                                        setState(() => _selectedGender = v),
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildTextField(
-                                      controller: _ageController,
-                                      validator: validatePatientAge,
-                                      label: AppCopy.text('text.age_8ecbe13c'),
-                                      icon: Icons.calendar_today_outlined,
-                                      keyboardType: TextInputType.number,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: _buildDropdownField(
-                                      label: AppCopy.text(
-                                        'text.gender_a72c0ba0',
-                                      ),
-                                      value: _selectedGender,
-                                      items: ['Male', 'Female', 'Other'],
-                                      onChanged: (v) =>
-                                          setState(() => _selectedGender = v),
-                                    ),
-                                  ),
-                                ],
-                              );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    _buildTextField(
-                      controller: _phoneController,
-                      label: AppCopy.text('text.phone_number_f25088d8'),
-                      icon: Icons.phone_outlined,
-                      keyboardType: TextInputType.phone,
-                      helperText: AppCopy.text(
-                        'text.91_is_added_automatically_10a7eeeb',
-                      ),
-                      validator: (v) => PhoneUtils.validate(
-                        v,
-                        label: AppCopy.text('text.phone_4930944f'),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _buildSectionTitle('Caregiver & Kin'),
-                    _buildTextField(
-                      controller: _caregiverController,
-                      label: 'Next of Kin / Caregiver Relation',
-                      icon: Icons.handshake_outlined,
-                    ),
-                    const SizedBox(height: 16),
-                    _buildTextField(
-                      controller: _kinNameController,
-                      label: AppCopy.text('text.next_of_kin_name_eedb63ce'),
-                      icon: Icons.family_restroom_outlined,
-                    ),
-                    const SizedBox(height: 16),
-                    _buildTextField(
-                      controller: _kinPhoneController,
-                      label: AppCopy.text('text.kin_phone_number_7fc307d6'),
-                      icon: Icons.contact_phone_outlined,
-                      keyboardType: TextInputType.phone,
-                      helperText: AppCopy.text(
-                        'text.use_a_10_digit_indian_number_a56679a4',
-                      ),
-                      validator: (v) => PhoneUtils.validate(
-                        v,
-                        label: AppCopy.text('text.kin_phone_9521f96d'),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _buildSectionTitle('Therapy Configuration'),
-                    _buildTextField(
-                      controller: _therapyStartController,
-                      label: AppCopy.text(
-                        'text.start_date_dd_mm_yyyy_60ab8a88',
-                      ),
-                      icon: Icons.date_range_outlined,
-                      readOnly: true,
-                      helperText: AppCopy.text(
-                        'text.managed_by_your_doctor_not_editable_here_10f176b0',
-                      ),
-                      suffixIcon: const Icon(
-                        Icons.lock_outline,
-                        color: Color(0xFF9CA3AF),
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isCompact = constraints.maxWidth < 380;
-
-                        return isCompact
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  ElevatedButton(
-                                    onPressed: _isLoading ? null : _saveProfile,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF6366F1),
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 16,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    child: _isLoading
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white,
-                                            ),
-                                          )
-                                        : Text(
-                                            AppCopy.text(
-                                              'text.save_changes_174a0119',
-                                            ),
-                                          ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  OutlinedButton(
-                                    onPressed: _isLoading
-                                        ? null
-                                        : () => Navigator.of(context).pop(),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: const Color(0xFF6B7280),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 16,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      AppCopy.text('text.cancel_35afca3b'),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: _isLoading
-                                          ? null
-                                          : () => Navigator.of(context).pop(),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: const Color(
-                                          0xFF6B7280,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 16,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        AppCopy.text('text.cancel_35afca3b'),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    flex: 2,
-                                    child: ElevatedButton(
-                                      onPressed: _isLoading
-                                          ? null
-                                          : _saveProfile,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF6366F1,
-                                        ),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 16,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                      ),
-                                      child: _isLoading
-                                          ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white,
-                                              ),
-                                            )
-                                          : Text(
-                                              AppCopy.text(
-                                                'text.save_changes_174a0119',
-                                              ),
-                                            ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                      },
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppCopy.text('text.update_profile_d44bd129'),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: ProfilePalette.inkPrimary,
+                              ),
+                            ),
+                            Text(
+                              AppCopy.text(
+                                'text.keep_your_medical_and_contact_information_curren_92976146',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: ProfilePalette.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: AppCopy.text('text.close_cd86acc3'),
+                        onPressed: _isLoading
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.close,
+                          color: ProfilePalette.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: ProfilePalette.divider,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_error != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: ProfilePalette.dangerSoft,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: ProfilePalette.dangerBorder,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    color: ProfilePalette.danger,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: const TextStyle(
+                                        color: ProfilePalette.danger,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          ProfileSectionLabel(title: 'Demographics'),
+                          _buildTextField(
+                            controller: _nameController,
+                            label: AppCopy.text('text.name_fe07306'),
+                            icon: Icons.person_outline,
+                            validator: (v) =>
+                                (v?.trim().isEmpty ?? true) ? 'Required' : null,
+                          ),
+                          const SizedBox(height: 14),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final isCompact = constraints.maxWidth < 380;
+
+                              return isCompact
+                                  ? Column(
+                                      children: [
+                                        _buildTextField(
+                                          controller: _ageController,
+                                          validator: validatePatientAge,
+                                          label: AppCopy.text(
+                                            'text.age_8ecbe13c',
+                                          ),
+                                          icon: Icons.calendar_today_outlined,
+                                          keyboardType: TextInputType.number,
+                                        ),
+                                        const SizedBox(height: 14),
+                                        _buildDropdownField(
+                                          label: AppCopy.text(
+                                            'text.gender_a72c0ba0',
+                                          ),
+                                          value: _selectedGender,
+                                          items: ['Male', 'Female', 'Other'],
+                                          onChanged: (v) => setState(
+                                            () => _selectedGender = v,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Row(
+                                      children: [
+                                        Expanded(
+                                          child: _buildTextField(
+                                            controller: _ageController,
+                                            validator: validatePatientAge,
+                                            label: AppCopy.text(
+                                              'text.age_8ecbe13c',
+                                            ),
+                                            icon: Icons.calendar_today_outlined,
+                                            keyboardType: TextInputType.number,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: _buildDropdownField(
+                                            label: AppCopy.text(
+                                              'text.gender_a72c0ba0',
+                                            ),
+                                            value: _selectedGender,
+                                            items: ['Male', 'Female', 'Other'],
+                                            onChanged: (v) => setState(
+                                              () => _selectedGender = v,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          _buildTextField(
+                            controller: _phoneController,
+                            label: AppCopy.text('text.phone_number_f25088d8'),
+                            icon: Icons.phone_outlined,
+                            keyboardType: TextInputType.phone,
+                            helperText: AppCopy.text(
+                              'text.91_is_added_automatically_10a7eeeb',
+                            ),
+                            validator: (v) => PhoneUtils.validate(
+                              v,
+                              label: AppCopy.text('text.phone_4930944f'),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          ProfileSectionLabel(title: 'Caregiver & kin'),
+                          _buildTextField(
+                            controller: _caregiverController,
+                            label: 'Next of Kin / Caregiver Relation',
+                            icon: Icons.handshake_outlined,
+                          ),
+                          const SizedBox(height: 14),
+                          _buildTextField(
+                            controller: _kinNameController,
+                            label: AppCopy.text(
+                              'text.next_of_kin_name_eedb63ce',
+                            ),
+                            icon: Icons.family_restroom_outlined,
+                          ),
+                          const SizedBox(height: 14),
+                          _buildTextField(
+                            controller: _kinPhoneController,
+                            label: AppCopy.text(
+                              'text.kin_phone_number_7fc307d6',
+                            ),
+                            icon: Icons.contact_phone_outlined,
+                            keyboardType: TextInputType.phone,
+                            helperText: AppCopy.text(
+                              'text.use_a_10_digit_indian_number_a56679a4',
+                            ),
+                            validator: (v) => PhoneUtils.validate(
+                              v,
+                              label: AppCopy.text('text.kin_phone_9521f96d'),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          ProfileSectionLabel(
+                            title: 'Therapy configuration',
+                          ),
+                          _buildTextField(
+                            controller: _therapyStartController,
+                            label: AppCopy.text(
+                              'text.start_date_dd_mm_yyyy_60ab8a88',
+                            ),
+                            icon: Icons.date_range_outlined,
+                            readOnly: true,
+                            helperText: AppCopy.text(
+                              'text.managed_by_your_doctor_not_editable_here_10f176b0',
+                            ),
+                            suffixIcon: const Icon(
+                              Icons.lock_outline,
+                              color: ProfilePalette.inkMuted,
+                              size: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: ProfilePalette.surface,
+                    border: const Border(
+                      top: BorderSide(color: ProfilePalette.border),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, -3),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: ProfilePalette.inkSecondary,
+                            side: const BorderSide(
+                              color: ProfilePalette.border,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(AppCopy.text('text.cancel_35afca3b')),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _saveProfile,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: ProfilePalette.navy,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  AppCopy.text('text.save_changes_174a0119'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        title.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF9CA3AF),
-          letterSpacing: 1,
         ),
       ),
     );
@@ -1179,29 +1241,12 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
       validator: validator,
       readOnly: readOnly,
       onTap: onTap,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, size: 20, color: const Color(0xFF9CA3AF)),
+      style: const TextStyle(fontSize: 15, color: ProfilePalette.inkPrimary),
+      decoration: profileInputDecoration(
+        label: label,
+        icon: icon,
         suffixIcon: suffixIcon,
         helperText: helperText,
-        filled: true,
-        fillColor: const Color(0xFFF9FAFB),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
       ),
     );
   }
@@ -1218,23 +1263,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
           .map((i) => DropdownMenuItem(value: i, child: Text(i)))
           .toList(),
       onChanged: onChanged,
-      decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: const Color(0xFFF9FAFB),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
+      decoration: profileInputDecoration(label: label),
     );
   }
 }

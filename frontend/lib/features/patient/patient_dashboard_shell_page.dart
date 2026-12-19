@@ -245,7 +245,9 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
                 _refreshUnreadUpdates();
                 _refreshNotificationsUnread();
               },
-              bodyDecoration: _portalBodyDecoration,
+              bodyDecoration: _currentNavIndex == 4
+                  ? const BoxDecoration(color: ProfilePalette.canvas)
+                  : _portalBodyDecoration,
               // Instant tab switch — no crossfade/stack (avoids overlapping content).
               body: IndexedStack(
                 index: _currentNavIndex,

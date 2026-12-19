@@ -650,6 +650,122 @@ async function markRetryable(
  * Process one delivery: claim → FCM → terminal or retryable/dead-letter.
  * Safe to call concurrently; claim is atomic. Idempotent for terminal rows.
  */
+export type SafePushPayloadInput = {
+  notificationId: string
+  type?: unknown
+  changeType?: unknown
+  recipientUserType?: unknown
+  copy: (key: string) => string
+}
+
+/**
+ * Build an event-specific, PHI-free lock-screen push payload.
+ * Never embeds patient names, clinician names, drug names, dosages, INR values,
+ * clinical dates, or internal patient identifiers in title, body, or FCM data.
+ */
+export function buildSafePushPayload(input: SafePushPayloadInput): PushPayload {
+  const type = String(input.type ?? '').trim()
+  const changeType = String(input.changeType ?? '').trim()
+  const recipientUserType = String(input.recipientUserType ?? '').trim().toUpperCase()
+  const data = { notification_id: String(input.notificationId) }
+
+  switch (type) {
+    case NotificationType.REPORT_AVAILABLE:
+      return {
+        title: 'New INR Report',
+        body: 'A patient uploaded their INR report.',
+        data,
+      }
+    case NotificationType.DOCTOR_UPDATE:
+      switch (changeType) {
+        case 'NEXT_REVIEW_UPDATED':
+          return {
+            title: 'Review Date Scheduled',
+            body: 'Your review date has been set.',
+            data,
+          }
+        case 'DOSAGE_UPDATED':
+          return {
+            title: 'Dosage Plan Updated',
+            body: 'Your doctor updated your dosage schedule.',
+            data,
+          }
+        case 'REPORT_UPDATED':
+          return {
+            title: 'Report Reviewed',
+            body: 'Your doctor reviewed your INR report.',
+            data,
+          }
+        case 'INSTRUCTIONS_UPDATED':
+          return {
+            title: 'Care Instructions Updated',
+            body: 'Your doctor updated your care instructions.',
+            data,
+          }
+        case 'DOCTOR_REASSIGNED':
+          return {
+            title: 'Care Team Updated',
+            body: 'Your assigned doctor has been updated.',
+            data,
+          }
+        default:
+          return {
+            title: 'Care Plan Update',
+            body: 'Your doctor shared a new care update.',
+            data,
+          }
+      }
+    case NotificationType.PATIENT_REASSIGNED:
+      return {
+        title: 'Patient Assigned',
+        body: 'A patient has been assigned to your roster.',
+        data,
+      }
+    case NotificationType.DOSAGE_REMINDER:
+      return {
+        title: 'Dosage Reminder',
+        body: 'Time to take and log your scheduled dose.',
+        data,
+      }
+    case NotificationType.INR_REMINDER:
+      return {
+        title: 'INR Test Reminder',
+        body: 'Your next INR test is due. Open VitaLink to submit a report.',
+        data,
+      }
+    case NotificationType.APPOINTMENT_REMINDER:
+      return {
+        title: 'Upcoming Review',
+        body: 'You have an upcoming clinic review scheduled.',
+        data,
+      }
+    case NotificationType.CRITICAL_ALERT:
+      return recipientUserType === 'DOCTOR'
+        ? {
+            title: 'Patient Adherence Alert',
+            body: 'A patient on your roster has missed scheduled doses.',
+            data,
+          }
+        : {
+            title: 'Missed Dose Alert',
+            body: 'You have missed scheduled doses. Open VitaLink to check your plan.',
+            data,
+          }
+    case NotificationType.SYSTEM_ANNOUNCEMENT:
+      return {
+        title: 'VitaLink Announcement',
+        body: 'A new system announcement is available.',
+        data,
+      }
+    default:
+      return {
+        title: input.copy('branding.appName'),
+        body: input.copy('notification.push.message'),
+        data,
+      }
+  }
+}
+
 export async function processNotificationDelivery(deliveryId: string): Promise<{
   outcome:
     | 'succeeded'
@@ -686,18 +802,7 @@ export async function processNotificationDelivery(deliveryId: string): Promise<{
   }
 
   incrementDeliveryMetric('processed')
-  // Lock-screen / FCM provider surfaces must not carry clinical details
-  // (medication names, doses, patient names, patientId, reminderType). In-app
-  // records keep full content; push only carries a generic prompt plus an
-  // opaque notification id so the app fetches details after auth.
   const copy = await getServerCopy()
-  const payload: PushPayload = {
-    title: copy('branding.appName'),
-    body: copy('notification.push.message'),
-    data: {
-      notification_id: String(delivery.notification_id),
-    },
-  }
   const staleLease = () => {
     incrementDeliveryMetric('stale_lease')
     logger.warn('notification_delivery.stale_lease', {
@@ -772,6 +877,17 @@ export async function processNotificationDelivery(deliveryId: string): Promise<{
       if (!await releasePausedClaim(deliveryId, delivery.processing_lease_id)) return staleLease()
       return { outcome: 'paused' }
     }
+    const parentDataRecord =
+      parent.data && typeof parent.data === 'object'
+        ? (parent.data as Record<string, unknown>)
+        : undefined
+    const payload = buildSafePushPayload({
+      notificationId: String(delivery.notification_id),
+      type: parent.type,
+      changeType: parentDataRecord?.change_type,
+      recipientUserType: recipient.user_type,
+      copy,
+    })
     const result = await sendPushToUser(
       String(delivery.user_id),
       payload,

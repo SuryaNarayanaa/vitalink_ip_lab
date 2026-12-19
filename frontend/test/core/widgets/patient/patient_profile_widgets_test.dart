@@ -35,8 +35,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('keeps the standard two-column layout at 320px content width',
-      (tester) async {
+  testWidgets('keeps the standard two-column layout at 320px content width', (
+    tester,
+  ) async {
     await pumpProfile(tester, 320);
 
     final avatarCenter = tester.getCenter(find.text('TF'));
@@ -50,8 +51,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('uses full-width stacked cards only when genuinely narrow',
-      (tester) async {
+  testWidgets('uses full-width stacked cards only when genuinely narrow', (
+    tester,
+  ) async {
     await pumpProfile(tester, 280);
 
     final ageCenter = tester.getCenter(find.text('Age'));
@@ -66,4 +68,40 @@ void main() {
     expect(ageCard.left, closeTo(genderCard.left, 1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'orders clinical updates above account actions and formats empty fields cleanly',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PatientProfileContent(
+                profile: const {
+                  'name': 'Asha Menon',
+                  'opNumber': 'OP4100',
+                  'targetINR': '2.0 - 3.0',
+                  'age': 46,
+                  'gender': 'Female',
+                  'therapyDrug': 'Warfarin 5mg',
+                  'doctorName': 'Dr. Meera',
+                  'phone': 'N/A',
+                },
+                onProfileUpdated: () {},
+                doctorUpdatesSection: const Text('Recent updates slot'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Not set'), findsWidgets);
+      expect(find.text('N/A'), findsNothing);
+      final updatesY = tester.getTopLeft(find.text('Recent updates slot')).dy;
+      final logoutY = tester.getTopLeft(find.text('Logout')).dy;
+      expect(updatesY, lessThan(logoutY));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -1,13 +1,13 @@
-import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
+import 'package:frontend/app/routers.dart';
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
 import 'package:frontend/core/query/doctor_query_keys.dart';
-import 'package:frontend/app/routers.dart';
 import 'package:frontend/core/utils/phone_utils.dart';
+import 'package:frontend/core/widgets/index.dart';
 import 'package:frontend/features/doctor/data/doctor_repository.dart';
 import 'package:frontend/features/doctor/models/doctor_profile_model.dart';
-import 'package:frontend/core/widgets/index.dart';
 
 class DoctorProfileContent extends StatelessWidget {
   final DoctorProfileModel profile;
@@ -31,103 +31,206 @@ class DoctorProfileContent extends StatelessWidget {
         uri.host.isNotEmpty;
   }
 
+  void _openEditModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => DoctorEditProfileModal(
+        profile: profile,
+        repository: repository,
+        onSuccess: () {
+          Navigator.of(ctx).pop();
+          onProfileUpdated();
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
     final hasValidAvatar = _hasValidPictureUrl(profile.profilePictureUrl);
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Profile Avatar
-        Container(
-          width: 120,
-          height: 120,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFF7643), Color(0xFFFF9F88)],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 12,
-                offset: const Offset(0, 6),
+        // Tier 1: Elevated Primary Focal Card (Clinician Identity + Roster KPI)
+        ProfileFocalCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: ProfilePalette.inkDark,
+                    ),
+                    child: hasValidAvatar
+                        ? ClipOval(
+                            child: Image.network(
+                              profile.profilePictureUrl!.trim(),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  DoctorAvatarPlaceholder(name: profile.name),
+                            ),
+                          )
+                        : DoctorAvatarPlaceholder(name: profile.name),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          profile.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: ProfilePalette.inkPrimary,
+                            letterSpacing: -0.5,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          profile.department,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: ProfilePalette.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => _openEditModal(context),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ProfilePalette.accentSoft,
+                      foregroundColor: ProfilePalette.accent,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Text(
+                      'Edit',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              // Crisp neutral KPI well — anchors roster count & clinic contact
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: ProfilePalette.surfaceMuted,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: ProfilePalette.border),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppCopy.text('text.patients_7364b4f7'),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: ProfilePalette.inkMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            profile.patientsCount.toString(),
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              color: ProfilePalette.inkPrimary,
+                              height: 1.1,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 1,
+                      height: 38,
+                      margin: const EdgeInsets.symmetric(horizontal: 14),
+                      color: ProfilePalette.border,
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppCopy.text('text.contact_73ac94c3'),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: ProfilePalette.inkMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            ProfilePalette.cleanValue(profile.contactNumber),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight:
+                                  ProfilePalette.isUnset(profile.contactNumber)
+                                  ? FontWeight.w400
+                                  : FontWeight.w700,
+                              color:
+                                  ProfilePalette.isUnset(profile.contactNumber)
+                                  ? ProfilePalette.inkMuted
+                                  : ProfilePalette.inkPrimary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          child: hasValidAvatar
-              ? ClipOval(
-                  child: Image.network(
-                    profile.profilePictureUrl!.trim(),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        DoctorAvatarPlaceholder(name: profile.name),
-                  ),
-                )
-              : DoctorAvatarPlaceholder(name: profile.name),
         ),
-        PortalLayout.sectionSpacerTight,
 
-        // Doctor Name
-        Text(
-          profile.name,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            color: Colors.black87,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        PortalLayout.labelSpacer,
+        const SizedBox(height: 24),
 
-        // Department Badge
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: PortalLayout.cardPadding,
-            vertical: AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFF7643).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFFF7643), width: 1.5),
-          ),
-          child: Text(
-            profile.department,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFFFF7643),
-            ),
-          ),
-        ),
-        PortalLayout.sectionSpacer,
-
-        // Info Cards — tight group
-        DoctorInfoCard(
-          icon: Icons.people,
-          label: AppCopy.text('text.patients_7364b4f7'),
-          value: profile.patientsCount.toString(),
-          color: const Color(0xFF6366F1),
-        ),
-        PortalLayout.itemSpacer,
-
-        if (profile.contactNumber != null) ...[
-          DoctorInfoCard(
-            icon: Icons.phone,
-            label: AppCopy.text('text.contact_73ac94c3'),
-            value: profile.contactNumber!,
-            color: const Color(0xFF10B981),
-          ),
-          PortalLayout.itemSpacer,
-        ],
-
-        // Profile Details Section
-        DoctorProfileDetails(profile: profile),
-        PortalLayout.sectionSpacer,
-
-        // Action Buttons
+        // Tier 2: Quiet Account Utilities (recedes visually beneath focal card)
         DoctorActionButtons(
           profile: profile,
           onProfileUpdated: onProfileUpdated,
@@ -140,28 +243,44 @@ class DoctorProfileContent extends StatelessWidget {
 
 class DoctorAvatarPlaceholder extends StatelessWidget {
   final String name;
+  final double fontSize;
 
-  const DoctorAvatarPlaceholder({super.key, required this.name});
+  const DoctorAvatarPlaceholder({
+    super.key,
+    required this.name,
+    this.fontSize = 24,
+  });
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    final parts = name.trim().split(' ').where((e) => e.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(' ')
+        .where((e) => e.isNotEmpty && !e.toLowerCase().startsWith('dr'))
+        .toList();
+    final fallbackParts = name
+        .trim()
+        .split(' ')
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final source = parts.isNotEmpty ? parts : fallbackParts;
     String initials;
-    if (parts.isEmpty) {
+    if (source.isEmpty) {
       initials = '?';
-    } else if (parts.length == 1) {
-      initials = parts[0][0].toUpperCase();
+    } else if (source.length == 1) {
+      initials = source[0][0].toUpperCase();
     } else {
-      initials = '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+      initials = '${source[0][0]}${source[1][0]}'.toUpperCase();
     }
     return Center(
       child: Text(
         initials,
-        style: const TextStyle(
-          fontSize: 48,
-          fontWeight: FontWeight.w700,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
           color: Colors.white,
+          letterSpacing: 0.5,
         ),
       ),
     );
@@ -185,30 +304,19 @@ class DoctorInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+    return ProfileGroupedCard(
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,17 +325,17 @@ class DoctorInfoCard extends StatelessWidget {
                   label,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Colors.black54,
-                    fontWeight: FontWeight.w500,
+                    color: ProfilePalette.inkMuted,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   value,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black87,
+                    color: ProfilePalette.inkPrimary,
                   ),
                 ),
               ],
@@ -247,54 +355,22 @@ class DoctorProfileDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProfileSectionLabel(
+          title: AppCopy.text('text.profile_information_8209ba9c'),
+        ),
+        ProfileGroupedCard(
+          child: ProfileKeyValueRow(
+            label: AppCopy.text('text.contact_73ac94c3'),
+            value: ProfilePalette.cleanValue(profile.contactNumber),
+            isMutedValue: ProfilePalette.isUnset(profile.contactNumber),
+            tabular: true,
+            showDivider: false,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            AppCopy.text('text.profile_information_8209ba9c'),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 14),
-          DoctorDetailRow(
-            label: AppCopy.text('text.name_fe07306'),
-            value: profile.name,
-          ),
-          const SizedBox(height: 12),
-          DoctorDetailRow(
-            label: AppCopy.text('text.department_90770c67'),
-            value: profile.department,
-          ),
-          if (profile.contactNumber != null) ...[
-            const SizedBox(height: 12),
-            DoctorDetailRow(
-              label: AppCopy.text('text.contact_73ac94c3'),
-              value: profile.contactNumber!,
-            ),
-          ],
-          const SizedBox(height: 12),
-          DoctorDetailRow(
-            label: AppCopy.text('text.total_patients_170282a9'),
-            value: profile.patientsCount.toString(),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -308,31 +384,11 @@ class DoctorDetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 14,
-            color: Colors.black54,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-        ),
-      ],
+    return ProfileKeyValueRow(
+      label: label,
+      value: ProfilePalette.cleanValue(value),
+      isMutedValue: ProfilePalette.isUnset(value),
+      showDivider: false,
     );
   }
 }
@@ -355,45 +411,52 @@ class DoctorActionButtons extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ElevatedButton.icon(
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (ctx) => DoctorEditProfileModal(
-                profile: profile,
-                repository: repository,
-                onSuccess: () {
-                  Navigator.of(ctx).pop();
-                  onProfileUpdated();
+        ProfileSectionLabel(title: 'Account'),
+        ProfileGroupedCard(
+          quiet: true,
+          child: Column(
+            children: [
+              ProfileActionTile(
+                icon: Icons.edit_outlined,
+                title: AppCopy.text('text.edit_profile_44227f2c'),
+                onTap: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (ctx) => DoctorEditProfileModal(
+                      profile: profile,
+                      repository: repository,
+                      onSuccess: () {
+                        Navigator.of(ctx).pop();
+                        onProfileUpdated();
+                      },
+                    ),
+                  );
                 },
               ),
-            );
-          },
-          icon: const Icon(Icons.edit),
-          label: Text(AppCopy.text('text.edit_profile_44227f2c')),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFFF7643),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+              ProfileActionTile(
+                icon: Icons.lock_outline_rounded,
+                title: AppCopy.text('text.change_password_87f6bf6e'),
+                showDivider: false,
+                onTap: () {
+                  Navigator.of(
+                    context,
+                  ).pushNamed(AppRoutes.changePassword, arguments: false);
+                },
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => _showLogoutConfirmation(context),
-          icon: const Icon(Icons.logout),
-          label: Text(AppCopy.text('text.logout_877a6a0b')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.red,
-            side: const BorderSide(color: Colors.red, width: 1.5),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+        const SizedBox(height: 10),
+        ProfileGroupedCard(
+          quiet: true,
+          child: ProfileActionTile(
+            icon: Icons.logout_rounded,
+            title: AppCopy.text('text.logout_877a6a0b'),
+            isDestructive: true,
+            showDivider: false,
+            onTap: () => _showLogoutConfirmation(context),
           ),
         ),
       ],
@@ -530,7 +593,7 @@ class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
             content: Text(
               AppCopy.text('text.profile_updated_successfully_d53e34c6'),
             ),
-            backgroundColor: Color(0xFF10B981),
+            backgroundColor: ProfilePalette.emerald,
           ),
         );
         widget.onSuccess();
@@ -548,214 +611,238 @@ class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return PopScope(
       canPop: !_isLoading,
       child: Container(
-        margin: EdgeInsets.only(bottom: bottomInset),
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: ProfilePalette.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
+        clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-          child: Form(
-            key: _formKey,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Handle bar
+                const SizedBox(height: 10),
                 Center(
                   child: Container(
-                    width: 40,
+                    width: 38,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
-                      borderRadius: BorderRadius.circular(2),
+                      color: ProfilePalette.border,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
-                const SizedBox(height: 20),
-
-                // Header
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF7643).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppCopy.text('text.edit_profile_44227f2c'),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: ProfilePalette.inkPrimary,
+                              ),
+                            ),
+                            Text(
+                              AppCopy.text(
+                                'text.update_your_profile_information_bcf9318c',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: ProfilePalette.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.edit,
-                        color: Color(0xFFFF7643),
-                        size: 24,
+                      IconButton(
+                        tooltip: AppCopy.text('text.close_cd86acc3'),
+                        onPressed: _isLoading
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.close,
+                          color: ProfilePalette.inkMuted,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
+                    ],
+                  ),
+                ),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: ProfilePalette.divider,
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                    child: Form(
+                      key: _formKey,
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            AppCopy.text('text.edit_profile_44227f2c'),
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1F2937),
+                          if (_error != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: ProfilePalette.dangerSoft,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: ProfilePalette.dangerBorder,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    color: ProfilePalette.danger,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: const TextStyle(
+                                        color: ProfilePalette.danger,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                            const SizedBox(height: 16),
+                          ],
+                          _buildTextField(
+                            controller: _nameController,
+                            label: AppCopy.text('text.name_fe07306'),
+                            icon: Icons.person_outline,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return AppCopy.text(
+                                  'text.name_is_required_446a223b',
+                                );
+                              }
+                              return null;
+                            },
                           ),
-                          SizedBox(height: 4),
-                          Text(
-                            AppCopy.text(
-                              'text.update_your_profile_information_bcf9318c',
+                          const SizedBox(height: 14),
+                          _buildTextField(
+                            controller: _departmentController,
+                            label: AppCopy.text('text.department_90770c67'),
+                            icon: Icons.local_hospital_outlined,
+                          ),
+                          const SizedBox(height: 14),
+                          _buildTextField(
+                            controller: _contactController,
+                            label: AppCopy.text('text.contact_number_b7360224'),
+                            icon: Icons.phone_outlined,
+                            keyboardType: TextInputType.phone,
+                            helperText: AppCopy.text(
+                              'text.91_is_added_automatically_10a7eeeb',
                             ),
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF6B7280),
+                            validator: (value) => PhoneUtils.validate(
+                              value,
+                              label: AppCopy.text('text.contact_73ac94c3'),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: AppCopy.text('text.close_cd86acc3'),
-                      onPressed: _isLoading
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, color: Color(0xFF6B7280)),
-                    ),
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 24),
-
-                // Error message
-                if (_error != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFECACA)),
+                Container(
+                  decoration: BoxDecoration(
+                    color: ProfilePalette.surface,
+                    border: const Border(
+                      top: BorderSide(color: ProfilePalette.border),
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: Color(0xFFDC2626),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                              color: Color(0xFFDC2626),
-                              fontSize: 13,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, -3),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: ProfilePalette.inkSecondary,
+                            side: const BorderSide(
+                              color: ProfilePalette.border,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
+                          child: Text(AppCopy.text('text.cancel_35afca3b')),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-
-                // Name field
-                _buildTextField(
-                  controller: _nameController,
-                  label: AppCopy.text('text.name_fe07306'),
-                  icon: Icons.person_outline,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return AppCopy.text('text.name_is_required_446a223b');
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Department field
-                _buildTextField(
-                  controller: _departmentController,
-                  label: AppCopy.text('text.department_90770c67'),
-                  icon: Icons.business_outlined,
-                ),
-                const SizedBox(height: 16),
-
-                // Contact field
-                _buildTextField(
-                  controller: _contactController,
-                  label: AppCopy.text('text.contact_number_b7360224'),
-                  icon: Icons.phone_outlined,
-                  keyboardType: TextInputType.phone,
-                  helperText: AppCopy.text(
-                    'text.91_is_added_automatically_10a7eeeb',
-                  ),
-                  validator: (value) => PhoneUtils.validate(
-                    value,
-                    label: AppCopy.text('text.contact_73ac94c3'),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Action buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _isLoading
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF6B7280),
-                          side: const BorderSide(color: Color(0xFFE5E7EB)),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(AppCopy.text('text.cancel_35afca3b')),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _saveProfile,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF7643),
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFFFFB99A),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _saveProfile,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: ProfilePalette.navy,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: ProfilePalette.navy
+                                .withValues(alpha: 0.55),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  AppCopy.text('text.save_changes_174a0119'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              )
-                            : Text(AppCopy.text('text.save_changes_174a0119')),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
         ),
       ),
     );
@@ -773,38 +860,11 @@ class _DoctorEditProfileModalState extends State<DoctorEditProfileModal> {
       controller: controller,
       keyboardType: keyboardType,
       validator: validator,
-      style: const TextStyle(fontSize: 15, color: Color(0xFF1F2937)),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
-        prefixIcon: Icon(icon, color: const Color(0xFF9CA3AF), size: 22),
+      style: const TextStyle(fontSize: 15, color: ProfilePalette.inkPrimary),
+      decoration: profileInputDecoration(
+        label: label,
+        icon: icon,
         helperText: helperText,
-        filled: true,
-        fillColor: const Color(0xFFF9FAFB),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFFF7643), width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFDC2626)),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
       ),
     );
   }

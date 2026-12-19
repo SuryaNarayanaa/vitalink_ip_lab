@@ -1,10 +1,10 @@
-import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
-import 'package:frontend/core/widgets/index.dart';
+import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/app/routers.dart';
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
 import 'package:frontend/core/query/patient_query_keys.dart';
-import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
+import 'package:frontend/core/widgets/index.dart';
 
 class PatientProfilePage extends StatefulWidget {
   final bool embedInShell;
@@ -32,7 +32,6 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
         refetchOnWindowFocus: false,
         queryFn: () async {
           // Profile UI only needs profile + recent doctor updates.
-          // History/latest INR were previously fetched but never rendered.
           final repo = AppDependencies.patientRepository;
           final results = await Future.wait([
             repo.getProfile(),
@@ -71,36 +70,29 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
           body = KeyedSubtree(
             key: const ValueKey('patient-profile-ready'),
             child: RefreshIndicator(
+              color: ProfilePalette.emerald,
               onRefresh: () async => query.refetch(),
               child: SingleChildScrollView(
                 padding: PortalLayout.pagePadding(
                   embedInShell: widget.embedInShell,
-                  top: PortalLayout.pageTopComfortable,
+                  top: PortalLayout.pageTop,
                 ),
                 physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PatientProfileContent(
-                      profile: profile,
-                      onProfileUpdated: () {
-                        final queryClient = QueryClientProvider.of(context);
-                        queryClient.invalidateQueries(
-                          PatientQueryKeys.homeData(),
-                        );
-                        query.refetch();
-                      },
-                    ),
-                    PortalLayout.sectionSpacer,
-                    _DoctorUpdatesCard(
-                      updates: doctorUpdates,
-                      unreadCount: unreadCount,
-                      onMarkRead: (eventId) =>
-                          _markDoctorUpdateRead(eventId, query),
-                      onMarkAllRead: () => _markAllDoctorUpdatesRead(query),
-                      onViewAll: () => _openNotificationCenter(query),
-                    ),
-                  ],
+                child: PatientProfileContent(
+                  profile: profile,
+                  onProfileUpdated: () {
+                    final queryClient = QueryClientProvider.of(context);
+                    queryClient.invalidateQueries(PatientQueryKeys.homeData());
+                    query.refetch();
+                  },
+                  doctorUpdatesSection: _DoctorUpdatesSection(
+                    updates: doctorUpdates,
+                    unreadCount: unreadCount,
+                    onMarkRead: (eventId) =>
+                        _markDoctorUpdateRead(eventId, query),
+                    onMarkAllRead: () => _markAllDoctorUpdatesRead(query),
+                    onViewAll: () => _openNotificationCenter(query),
+                  ),
                 ),
               ),
             ),
@@ -108,13 +100,7 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
         }
 
         return _buildPageContainer(
-          bodyDecoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFC0C9FA), Color(0xFFFDC5DF)],
-            ),
-          ),
+          bodyDecoration: const BoxDecoration(color: ProfilePalette.canvas),
           body: body,
         );
       },
@@ -126,7 +112,7 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
     Decoration? bodyDecoration,
   }) {
     if (widget.embedInShell) {
-      return body;
+      return ColoredBox(color: ProfilePalette.canvas, child: body);
     }
 
     return PatientScaffold(
@@ -157,7 +143,10 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: ProfilePalette.danger,
+        ),
       );
     }
   }
@@ -176,7 +165,10 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: ProfilePalette.danger,
+        ),
       );
     }
   }
@@ -220,8 +212,8 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
   }
 }
 
-class _DoctorUpdatesCard extends StatelessWidget {
-  const _DoctorUpdatesCard({
+class _DoctorUpdatesSection extends StatelessWidget {
+  const _DoctorUpdatesSection({
     required this.updates,
     required this.unreadCount,
     required this.onMarkRead,
@@ -235,188 +227,239 @@ class _DoctorUpdatesCard extends StatelessWidget {
   final VoidCallback onMarkAllRead;
   final VoidCallback onViewAll;
   static const int _maxVisibleUpdates = 3;
-  static const double _updateTileHeight = 112;
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    final visibleCount = updates.length.clamp(1, _maxVisibleUpdates);
-    final listHeight =
-        (visibleCount * _updateTileHeight) + ((visibleCount - 1) * 10);
+    final shown = updates.take(_maxVisibleUpdates).toList();
 
-    return Container(
-      padding: PortalLayout.cardInsets,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(PortalLayout.cardRadius),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProfileSectionLabel(
+          title: AppCopy.text('text.doctor_updates_d43a65a4'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    const Icon(
-                      Icons.notifications_active_outlined,
-                      size: 20,
-                      color: Color(0xFF2563EB),
-                    ),
-                    Text(
-                      AppCopy.text('text.doctor_updates_d43a65a4'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (unreadCount > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: AppSpacing.xxs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444),
-                          borderRadius: BorderRadius.circular(
-                            PortalLayout.pillRadius,
-                          ),
-                        ),
-                        child: Text(
-                          AppCopy.text(
-                            'text.value1_new_333e3213',
-                            arguments: {'value1': (unreadCount).toString()},
-                          ),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (unreadCount > 0)
-                TextButton(
-                  onPressed: onMarkAllRead,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+              if (unreadCount > 0) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
                   ),
-                  child: const Text('Mark all read'),
+                  decoration: BoxDecoration(
+                    color: ProfilePalette.emeraldSoft,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: ProfilePalette.emeraldBorder),
+                  ),
+                  child: Text(
+                    AppCopy.text(
+                      'text.value1_new_333e3213',
+                      arguments: {'value1': unreadCount.toString()},
+                    ),
+                    style: const TextStyle(
+                      color: ProfilePalette.emerald,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
-              TextButton(
-                onPressed: onViewAll,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: onMarkAllRead,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Text(
+                      'Mark all read',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: ProfilePalette.navy,
+                      ),
+                    ),
+                  ),
                 ),
-                child: const Text('View all'),
+              ],
+              const SizedBox(width: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: onViewAll,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Text(
+                    'View all',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: ProfilePalette.emerald,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
-          PortalLayout.itemSpacer,
-          if (updates.isEmpty)
-            Text(
-              AppCopy.text('text.no_recent_doctor_changes_d6024971'),
-              style: const TextStyle(color: Color(0xFF6B7280)),
-            )
-          else
-            SizedBox(
-              height: listHeight,
-              child: Scrollbar(
-                thumbVisibility: updates.length > _maxVisibleUpdates,
-                child: ListView.separated(
-                  primary: false,
-                  itemCount: updates.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.sm - 2),
-                  itemBuilder: (context, index) {
-                    final event = updates[index];
-                    final isRead = event['isRead'] == true;
-                    final id = event['id']?.toString() ?? '';
-                    return _DoctorUpdateTile(
-                      event: event,
-                      onTap: isRead ? onViewAll : () => onMarkRead(id),
-                    );
-                  },
+        ),
+        ProfileGroupedCard(
+          child: shown.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: ProfilePalette.surfaceMuted,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: ProfilePalette.border),
+                        ),
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 18,
+                          color: ProfilePalette.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          AppCopy.text(
+                            'text.no_recent_doctor_changes_d6024971',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: ProfilePalette.inkMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < shown.length; i++)
+                      _DoctorUpdateTile(
+                        event: shown[i],
+                        showDivider: i < shown.length - 1,
+                        onTap: shown[i]['isRead'] == true
+                            ? onViewAll
+                            : () =>
+                                  onMarkRead(shown[i]['id']?.toString() ?? ''),
+                      ),
+                  ],
                 ),
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _DoctorUpdateTile extends StatelessWidget {
-  const _DoctorUpdateTile({required this.event, required this.onTap});
+  const _DoctorUpdateTile({
+    required this.event,
+    required this.onTap,
+    required this.showDivider,
+  });
 
   final Map<String, dynamic> event;
   final VoidCallback onTap;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
     final isRead = event['isRead'] == true;
-    return Material(
-      color: isRead ? const Color(0xFFF9FAFB) : const Color(0xFFEEF2FF),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 112),
-          padding: const EdgeInsets.all(PortalLayout.itemGap),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: isRead
+              ? ProfilePalette.surface
+              : ProfilePalette.emeraldSoft.withValues(alpha: 0.42),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      event['title']?.toString() ??
-                          AppCopy.text('text.doctor_update_b984551f'),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(top: 6, right: 12),
+                    decoration: BoxDecoration(
+                      color: isRead
+                          ? ProfilePalette.border
+                          : ProfilePalette.emerald,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  if (!isRead)
-                    Container(
-                      width: 8,
-                      height: 8,
-                      margin: const EdgeInsets.only(left: 8),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF2563EB),
-                        shape: BoxShape.circle,
-                      ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          event['title']?.toString() ??
+                              AppCopy.text('text.doctor_update_b984551f'),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: isRead
+                                ? FontWeight.w600
+                                : FontWeight.w700,
+                            color: ProfilePalette.inkPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          event['message']?.toString() ?? '',
+                          style: const TextStyle(
+                            color: ProfilePalette.inkSecondary,
+                            fontSize: 13,
+                            height: 1.35,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          event['createdAt']?.toString() ?? '',
+                          style: const TextStyle(
+                            color: ProfilePalette.inkMuted,
+                            fontSize: 11.5,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: ProfilePalette.inkMuted,
+                  ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                event['message']?.toString() ?? '',
-                style: const TextStyle(color: Color(0xFF374151), fontSize: 13),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                event['createdAt']?.toString() ?? '',
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        if (showDivider)
+          const Divider(
+            height: 1,
+            thickness: 1,
+            indent: 36,
+            endIndent: 16,
+            color: ProfilePalette.divider,
+          ),
+      ],
     );
   }
 }

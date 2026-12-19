@@ -203,13 +203,15 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
             ).pushNamed(AppRoutes.doctorNotifications);
             _refreshNotificationsUnread();
           },
-          bodyDecoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFC8B5E1), Color(0xFFF8C7D7)],
-            ),
-          ),
+          bodyDecoration: _currentNavIndex == 3
+              ? const BoxDecoration(color: ProfilePalette.canvas)
+              : const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFC8B5E1), Color(0xFFF8C7D7)],
+                  ),
+                ),
           body: SafeArea(
             top: false,
             // Instant tab switch — no crossfade/stack (avoids overlapping content).

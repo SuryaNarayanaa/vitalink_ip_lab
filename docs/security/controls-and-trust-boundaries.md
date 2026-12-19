@@ -30,7 +30,7 @@ flowchart LR
     API -->|"jobs, counters, pub/sub, ticket state"| Redis
     API -->|"phone and code"| Twilio
     API -->|"authorized file bytes/objects"| S3
-    API -->|"generic push payload"| Firebase
+    API -->|"event-specific PHI-free push"| Firebase
     API <-->|"checkout and signed webhook"| Payment
     API -->|"file bytes when enabled"| Scanner
     API -->|"sanitized logs when configured"| Loki
@@ -48,7 +48,7 @@ flowchart LR
 | File attack | MIME allowlists (including `image/jpg` for reports/avatars), size/field/file count limits, magic-byte validation, SHA-256, UUID keys, fail-closed scanner in prod/staging (`422` infected / `503` unavailable), presigned PHI download URLs tightened to 900s (15 min) with `ResponseContentDisposition`/`ResponseContentType`, provider-checked bucket parity (`checkedBucket`), GCS soft-delete purge guard, compensation | Local/dev scanner defaults off; live GCS soft-delete must be explicitly disabled by bucket owner before permanent purge succeeds |
 | Metrics exposure | Optional Prometheus endpoint (`METRICS_ENABLED=true`) binds loopback `127.0.0.1:8080/metrics` only (separate from API port `3000`) and exports only `status_class` histogram labels | Live Managed Prometheus ingestion and Grafana authentication are configured outside application code |
 | SSE token leakage/replay | 30-second `HS256`-pinned ticket, single-use JTI, session/token/security binding, Bearer-path hospital-access check, immediate eviction on logout/revocation/password change (with Redis pub/sub cross-replica close), configurable `MAX_STREAMS_PER_IP` (default 50), query redaction | Process-local degraded ticket registry and stream close are per replica if Redis is unavailable |
-| Notification privacy | Recipient eligibility checks, validity deadline, durable cancellation, generic push copy, session-bound `DeviceToken` ownership and cleanup | Firebase remains an external processor; formal data-processing terms are not in source |
+| Notification privacy | Recipient eligibility checks, validity deadline, durable cancellation, event-specific PHI-free push copy (`buildSafePushPayload`, opaque `notification_id` data only), session-bound `DeviceToken` ownership and cleanup | Firebase remains an external processor; formal data-processing terms are not in source |
 | Payment forgery/replay | HTTPS provider URL requirement, server-owned amount/currency, HMAC payload, timing-safe compare, five-minute skew, provider event/session checks, idempotent settlement | Provider identity, key rotation, reconciliation job, and dispute process are unconfirmed |
 | Audit/log leakage | Audit body allowlists, minimized tenant-scoped `AuditLog` coverage across mutating doctor portal endpoints (patient create, reassign, dosage, report review/update, review-date config, instructions, profile, profile-pic), sanitized errors, structured log-key/text redaction, access-log route templates with only numeric page/limit values, no raw Nginx query string | Audit rows are written after most mutations; failure is surfaced as `audit_recorded:false`, so monitoring must detect gaps |
 | Multi-instance races | Mongo transactions, unique/partial indexes, optimistic policy versions, leases/fences, Redis atomic Lua, idempotency keys | Mongo transactions require replica-set capability; live topology is unconfirmed |

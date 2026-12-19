@@ -15,6 +15,7 @@ export 'common/info_card.dart';
 export 'common/inr_reports_section.dart';
 export 'common/section_header.dart';
 export 'common/logout_dialog.dart';
+export 'common/profile_surface.dart';
 
 // Doctor widgets
 export 'doctor/doctor_bottom_nav.dart';
