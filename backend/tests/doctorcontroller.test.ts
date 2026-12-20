@@ -1068,34 +1068,54 @@ describe('Doctor Routes', () => {
         });
 
         test('skips notification when report notes are unchanged without mark_reviewed and labels notes-only updates accurately', async () => {
-            await Notification.deleteMany({ user_id: patientUser._id, type: NotificationType.DOCTOR_UPDATE });
+            const patient = await PatientProfile.findById(patientProfile._id);
+            patient.inr_history.push({
+                test_date: new Date('2024-01-16'),
+                inr_value: 2.6,
+                is_critical: false,
+                review_status: 'pending',
+                uploaded_at: new Date('2024-01-16T00:00:00.000Z'),
+                file_url: 'test-pending-file-url',
+                notes: 'Initial pending note',
+            });
+            await patient.save();
+            const pendingReportId = patient.inr_history[patient.inr_history.length - 1]._id.toString();
 
-            // Sending identical notes without mark_reviewed must be a no-op with no patient notification.
-            const noopRes = await api.put(`/api/doctors/patients/PAT001/reports/${reportId}`, {
-                notes: 'Initial test'
-            }, { headers: { Authorization: `Bearer ${doctorToken}` } });
-            expect(noopRes.status).toBe(200);
-            expect(noopRes.data.data.report.review_status).not.toBe('reviewed');
-            expect(await Notification.countDocuments({
-                user_id: patientUser._id,
-                type: NotificationType.DOCTOR_UPDATE,
-            })).toBe(0);
+            try {
+                await Notification.deleteMany({ user_id: patientUser._id, type: NotificationType.DOCTOR_UPDATE });
 
-            // Saving modified notes without mark_reviewed keeps report pending and emits notes_updated metadata.
-            const notesOnlyRes = await api.put(`/api/doctors/patients/PAT001/reports/${reportId}`, {
-                notes: 'Pending follow-up observation'
-            }, { headers: { Authorization: `Bearer ${doctorToken}` } });
-            expect(notesOnlyRes.status).toBe(200);
-            expect(notesOnlyRes.data.data.report.review_status).not.toBe('reviewed');
-            const notesNotification = await Notification.findOne({
-                user_id: patientUser._id,
-                type: NotificationType.DOCTOR_UPDATE,
-                'data.report_id': reportId,
-            }).lean();
-            expect(notesNotification).not.toBeNull();
-            expect((notesNotification as any).data.template_key).toBe('reportUpdated');
-            expect((notesNotification as any).data.review_outcome).toBe('notes_updated');
-            expect((notesNotification as any).title).toBe('Doctor note added');
+                // Sending identical notes without mark_reviewed must be a no-op with no patient notification.
+                const noopRes = await api.put(`/api/doctors/patients/PAT001/reports/${pendingReportId}`, {
+                    notes: 'Initial pending note'
+                }, { headers: { Authorization: `Bearer ${doctorToken}` } });
+                expect(noopRes.status).toBe(200);
+                expect(noopRes.data.data.report.review_status).toBe('pending');
+                expect(await Notification.countDocuments({
+                    user_id: patientUser._id,
+                    type: NotificationType.DOCTOR_UPDATE,
+                })).toBe(0);
+
+                // Saving modified notes without mark_reviewed keeps report pending and emits notes_updated metadata.
+                const notesOnlyRes = await api.put(`/api/doctors/patients/PAT001/reports/${pendingReportId}`, {
+                    notes: 'Pending follow-up observation'
+                }, { headers: { Authorization: `Bearer ${doctorToken}` } });
+                expect(notesOnlyRes.status).toBe(200);
+                expect(notesOnlyRes.data.data.report.review_status).toBe('pending');
+                const notesNotification = await Notification.findOne({
+                    user_id: patientUser._id,
+                    type: NotificationType.DOCTOR_UPDATE,
+                    'data.report_id': pendingReportId,
+                }).lean();
+                expect(notesNotification).not.toBeNull();
+                expect((notesNotification as any).data.template_key).toBe('reportUpdated');
+                expect((notesNotification as any).data.review_outcome).toBe('notes_updated');
+                expect((notesNotification as any).title).toBe('Doctor note added');
+            } finally {
+                await PatientProfile.updateOne(
+                    { _id: patientProfile._id },
+                    { $pull: { inr_history: { _id: new mongoose.Types.ObjectId(pendingReportId) } } },
+                );
+            }
         });
 
         test('should update report notes', async () => {
