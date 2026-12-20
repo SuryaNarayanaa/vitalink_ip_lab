@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/core/constants/layout.dart';
 
@@ -22,7 +23,7 @@ class DosageDateCard extends StatelessWidget {
         return Semantics(
           button: true,
           enabled: isClickable,
-          label: 'Mark missed dose for $date as taken',
+          label: AppCopy.label('Mark missed dose for {value1} as taken', {'value1': (date).toString()}),
           child: Material(
             color: isClickable ? Colors.white : Colors.grey.shade100,
             borderRadius: BorderRadius.circular(AppSpacing.xs),

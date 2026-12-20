@@ -52,3 +52,7 @@ Deploy all audit writers and readers together and ensure the new `{ event_hospit
 ## Runtime presentation properties
 
 AppProperties and BrandAsset are additive collections with string primary keys and MongoDB's built-in unique `_id` index. No existing hospital, user or clinical records are rewritten. Public reads are read-only; first management access lazily creates `_id=global`. Publish operations use a version-conditioned update and retain at most 20 history entries; a 256 KiB override-map limit bounds the embedded history below MongoDB's document limit. Deploy the backend/catalogue before the first supporting Flutter release. Reverting the client does not delete properties or public images. Published-property rollback is an explicit new revision, separate from application rollback.
+
+## Localization persistence
+
+`User.preferred_locale`, embedded `HealthLog.symptom_codes`, and `Notification.data.template_key` (with template arguments) are additive optional fields requiring no database backfill or new indexes. Accounts without `preferred_locale` default to English (`en`). Legacy side-effect logs without `symptom_codes` and older notifications without `template_key` continue to display their stored descriptions/text verbatim. Deploy the backend before releasing Flutter clients that call `PUT /api/v1/auth/me/language` or submit `symptom_codes`; rolling back the frontend leaves stored fields compatible and intact.

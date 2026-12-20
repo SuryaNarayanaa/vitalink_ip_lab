@@ -1,3 +1,5 @@
+import 'package:frontend/core/config/symptoms.dart';
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:dio/dio.dart';
 import 'package:frontend/core/constants/strings.dart';
 import 'package:frontend/core/network/api_client.dart';
@@ -56,7 +58,7 @@ class PatientRepository {
         rethrow;
       }
       if (session != _sessionGeneration) {
-        throw StateError('Patient session changed');
+        throw StateError(AppCopy.label('Patient session changed'));
       }
       if (generation != _reportGeneration) continue;
 
@@ -76,10 +78,9 @@ class PatientRepository {
   }
 
   Map<String, dynamic> _parseProfile(Map<String, dynamic> data) {
-
     final patient = _asStringKeyMap(data['patient']);
     if (patient == null || patient['profile_id'] == null) {
-      throw Exception('Profile data is incomplete');
+      throw Exception(AppCopy.label('Profile data is incomplete'));
     }
 
     final profile =
@@ -91,13 +92,13 @@ class PatientRepository {
     final targetInr =
         _asStringKeyMap(medicalConfig['target_inr']) ?? <String, dynamic>{};
 
-    String doctorName = 'Unassigned';
+    String doctorName = AppCopy.label('Unassigned');
     String doctorPhone = 'N/A';
     final doctorUser = _asStringKeyMap(profile['assigned_doctor_id']);
     if (doctorUser != null) {
       final doctorProfile = _asStringKeyMap(doctorUser['profile_id']);
       if (doctorProfile != null) {
-        doctorName = doctorProfile['name']?.toString() ?? 'Unassigned';
+        doctorName = doctorProfile['name']?.toString() ?? AppCopy.label('Unassigned');
         doctorPhone = doctorProfile['contact_number']?.toString() ?? 'N/A';
       }
     }
@@ -110,7 +111,7 @@ class PatientRepository {
     final healthLogs = normalizeHealthLogs(profile['health_logs']);
 
     return {
-      'name': demographics['name'] ?? 'Patient',
+      'name': demographics['name'] ?? AppCopy.label('Patient'),
       'opNumber': patient['login_id'] ?? patient['_id'] ?? 'N/A',
       'age': demographics['age'] ?? 0,
       'gender': demographics['gender'] ?? 'N/A',
@@ -133,13 +134,13 @@ class PatientRepository {
       'healthLogs': healthLogs,
       // Flatten latest log per type for home / monitoring cards.
       'sideEffects':
-          healthLogDescription(healthLogs, 'SIDE_EFFECT') ?? 'None Reported',
+          healthLogDescription(healthLogs, 'SIDE_EFFECT') ?? AppCopy.label('None Reported'),
       'lifestyleChanges':
-          healthLogDescription(healthLogs, 'LIFESTYLE') ?? 'Not recorded',
+          healthLogDescription(healthLogs, 'LIFESTYLE') ?? AppCopy.label('Not recorded'),
       'otherMedication':
-          healthLogDescription(healthLogs, 'OTHER_MEDS') ?? 'Not recorded',
+          healthLogDescription(healthLogs, 'OTHER_MEDS') ?? AppCopy.label('Not recorded'),
       'prolongedIllness':
-          healthLogDescription(healthLogs, 'ILLNESS') ?? 'Not recorded',
+          healthLogDescription(healthLogs, 'ILLNESS') ?? AppCopy.label('Not recorded'),
       'medicalHistory': profile['medical_history'] ?? [],
       'doctorUpdatesUnreadCount': doctorUpdates?['unread_count'] ?? 0,
       'latestDoctorUpdate': doctorUpdates?['latest'],
@@ -181,7 +182,7 @@ class PatientRepository {
       if (map['type']?.toString() != type) continue;
       final description = map['description']?.toString().trim();
       if (description != null && description.isNotEmpty) {
-        return description;
+        return healthDescription(map,description);
       }
     }
     return null;
@@ -211,7 +212,7 @@ class PatientRepository {
     final hasFileName = fileName != null && fileName.trim().isNotEmpty;
     if (hasFileName && (fileBytes == null || fileBytes.isEmpty)) {
       throw ApiException(
-        'Selected file could not be read. Please choose another file or remove the attachment.',
+        AppCopy.label('Selected file could not be read. Please choose another file or remove the attachment.'),
         kind: ApiErrorKind.badRequest,
       );
     }
@@ -243,10 +244,11 @@ class PatientRepository {
   Future<void> submitHealthLog({
     required String type,
     required String description,
+    List<String>? symptomCodes,
   }) async {
     await _apiClient.post(
       '$_patientBasePath/health-logs',
-      data: {'type': type, 'description': description},
+      data: {'type': type, 'description': description, if (symptomCodes != null) 'symptom_codes': symptomCodes},
     );
   }
 
@@ -492,11 +494,11 @@ class PatientRepository {
       prescriptions.add({
         'drug': therapyDrug,
         'dosage': '${weeklyDosage['monday'] ?? 5}mg',
-        'frequency': 'As per schedule',
+        'frequency': AppCopy.label('As per schedule'),
         'startDate': formatDate(medicalConfig['therapy_start_date']),
         'instructions':
             (medicalConfig['instructions'] as List?)?.join(', ') ??
-            'Follow doctor instructions',
+            AppCopy.label('Follow doctor instructions'),
       });
     }
 
@@ -589,7 +591,8 @@ class PatientRepository {
       if (item == null) continue;
       parsed.add({
         'id': item['_id']?.toString() ?? '',
-        'title': item['title']?.toString() ?? 'Doctor update',
+        'data': item['data'],
+        'title': item['title']?.toString() ?? AppCopy.label('Doctor update'),
         'message': item['message']?.toString() ?? '',
         'changeType': item['change_type']?.toString() ?? '',
         'createdAt': formatDate(item['created_at']),
@@ -631,7 +634,8 @@ class PatientRepository {
       if (row == null) continue;
       notifications.add({
         'id': row['_id']?.toString() ?? '',
-        'title': row['title']?.toString() ?? 'Notification',
+        'data': row['data'],
+        'title': row['title']?.toString() ?? AppCopy.label('Notification'),
         'message': row['message']?.toString() ?? '',
         'type': row['type']?.toString() ?? 'GENERAL',
         'priority': row['priority']?.toString() ?? 'MEDIUM',

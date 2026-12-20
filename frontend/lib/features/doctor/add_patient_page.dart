@@ -208,7 +208,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
       initialDate: initial,
       firstDate: DateTime(1950),
       lastDate: DateTime(now.year + 5),
-      helpText: 'Select therapy start date',
+      helpText: AppCopy.label('Select therapy start date'),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -269,7 +269,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                       children: [
                         Expanded(child: SelectableText(temporaryPassword)),
                         IconButton(
-                          tooltip: 'Copy password',
+                          tooltip: AppCopy.label('Copy password'),
                           icon: const Icon(Icons.copy_rounded, size: 20),
                           onPressed: () async {
                             await Clipboard.setData(
@@ -277,9 +277,9 @@ class _AddPatientFormState extends State<AddPatientForm> {
                             );
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
-                                    'Temporary password copied to clipboard',
+                                    AppCopy.label('Temporary password copied to clipboard'),
                                   ),
                                   duration: Duration(seconds: 2),
                                 ),
@@ -299,9 +299,9 @@ class _AddPatientFormState extends State<AddPatientForm> {
                       );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
+                          SnackBar(
                             content: Text(
-                              'Temporary password copied to clipboard',
+                              AppCopy.label('Temporary password copied to clipboard'),
                             ),
                             duration: Duration(seconds: 2),
                           ),
@@ -309,7 +309,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                       }
                     },
                     icon: const Icon(Icons.copy_rounded, size: 18),
-                    label: const Text('Copy password'),
+                    label: Text(AppCopy.label('Copy password')),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
@@ -380,17 +380,17 @@ class _AddPatientFormState extends State<AddPatientForm> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _sectionTitle('Patient Details'),
+                            _sectionTitle(AppCopy.label('Patient Details')),
                             _buildTextField(
                               _nameCtrl,
-                              'Name',
-                              hint: 'Enter patient name',
+                              AppCopy.label('Name'),
+                              hint: AppCopy.label('Enter patient name'),
                               isRequired: true,
                             ),
                             _buildTextField(
                               _opCtrl,
-                              'OP Number',
-                              hint: 'Enter OP number',
+                              AppCopy.label('OP Number'),
+                              hint: AppCopy.label('Enter OP number'),
                               isRequired: true,
                             ),
                             Row(
@@ -398,8 +398,8 @@ class _AddPatientFormState extends State<AddPatientForm> {
                                 Expanded(
                                   child: _buildTextField(
                                     _ageCtrl,
-                                    'Age',
-                                    hint: 'Enter patient age',
+                                    AppCopy.label('Age'),
+                                    hint: AppCopy.label('Enter patient age'),
                                     keyboard: TextInputType.number,
                                     numeric: true,
                                     integerOnly: true,
@@ -410,7 +410,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                                 PortalLayout.columnSpacer,
                                 Expanded(
                                   child: _buildDropdown(
-                                    'Gender',
+                                    AppCopy.label('Gender'),
                                     _gender,
                                     ['Male', 'Female', 'Other'],
                                     (v) => setState(() => _gender = v),
@@ -424,8 +424,8 @@ class _AddPatientFormState extends State<AddPatientForm> {
                                 Expanded(
                                   child: _buildTextField(
                                     _targetMinCtrl,
-                                    'Target INR Min',
-                                    hint: 'Min',
+                                    AppCopy.label('Target INR Min'),
+                                    hint: AppCopy.label('Min'),
                                     isRequired: true,
                                     numeric: true,
                                     min: 0,
@@ -440,8 +440,8 @@ class _AddPatientFormState extends State<AddPatientForm> {
                                 Expanded(
                                   child: _buildTextField(
                                     _targetMaxCtrl,
-                                    'Target INR Max',
-                                    hint: 'Max',
+                                    AppCopy.label('Target INR Max'),
+                                    hint: AppCopy.label('Max'),
                                     isRequired: true,
                                     numeric: true,
                                     min: 0,
@@ -456,7 +456,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                               ],
                             ),
                             _buildDropdown(
-                              'Therapy',
+                              AppCopy.label('Therapy'),
                               _therapy,
                               _therapyOptions,
                               (v) => setState(() => _therapy = v),
@@ -475,13 +475,13 @@ class _AddPatientFormState extends State<AddPatientForm> {
                               onTap: _pickTherapyDate,
                             ),
                             PortalLayout.itemSpacer,
-                            _sectionTitle('Prescription (Optional)'),
+                            _sectionTitle(AppCopy.label('Prescription (Optional)')),
                             _dosageList(),
                             PortalLayout.sectionSpacerTight,
                             _buildTextField(
                               _contactCtrl,
-                              'Contact',
-                              hint: '10-digit Indian number (+91 automatic)',
+                              AppCopy.label('Contact'),
+                              hint: AppCopy.label('10-digit Indian number (+91 automatic)'),
                               isRequired: true,
                               keyboard: TextInputType.phone,
                               validator: (value) => PhoneUtils.validate(
@@ -492,14 +492,14 @@ class _AddPatientFormState extends State<AddPatientForm> {
                             ),
                             _buildTextField(
                               _kinNameCtrl,
-                              'Kin Name',
-                              hint: 'Enter Kin name',
+                              AppCopy.label('Kin Name'),
+                              hint: AppCopy.label('Enter Kin name'),
                               isRequired: true,
                             ),
                             _buildTextField(
                               _kinContactCtrl,
-                              'Kin Contact',
-                              hint: '10-digit Indian number',
+                              AppCopy.label('Kin Contact'),
+                              hint: AppCopy.label('10-digit Indian number'),
                               isRequired: true,
                               keyboard: TextInputType.phone,
                               validator: (value) => PhoneUtils.validate(
@@ -619,7 +619,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                     alignment: Alignment.centerRight,
                     child: IconButton(
                       tooltip:
-                          'Remove medical history ${_medicalHistories.indexOf(entry) + 1}',
+                          AppCopy.label('Remove medical history {value1}', {'value1': (_medicalHistories.indexOf(entry) + 1).toString()}),
                       onPressed: () {
                         setState(() => _medicalHistories.remove(entry));
                         entry.dispose();
@@ -629,16 +629,16 @@ class _AddPatientFormState extends State<AddPatientForm> {
                   ),
                 _buildTextField(
                   entry.diagnosis,
-                  'Diagnosis',
-                  hint: 'Enter diagnosis',
+                  AppCopy.label('Diagnosis'),
+                  hint: AppCopy.label('Enter diagnosis'),
                 ),
                 Row(
                   children: [
                     Expanded(
                       child: _buildTextField(
                         entry.duration,
-                        'Duration',
-                        hint: 'Duration',
+                        AppCopy.label('Duration'),
+                        hint: AppCopy.label('Duration'),
                         keyboard: TextInputType.number,
                         numeric: true,
                         min: 0,
@@ -648,7 +648,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _buildDropdown(
-                        'Unit',
+                        AppCopy.label('Unit'),
                         entry.unit,
                         _durationUnits,
                         (v) => setState(() => entry.unit = v),
@@ -940,7 +940,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
                 (e) => DropdownMenuItem<String>(
                   value: e,
                   child: Text(
-                    e,
+                    AppCopy.label(e),
                     style: const TextStyle(
                       color: Colors.black87,
                       fontSize: 14,
@@ -982,7 +982,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
       child: Row(
         children: [
           Semantics(
-            label: 'Enable $day dosage',
+            label: AppCopy.label('Enable {value1} dosage', {'value1': (AppCopy.label(day)).toString()}),
             toggled: enabled,
             child: Switch(
               value: enabled,
@@ -996,7 +996,7 @@ class _AddPatientFormState extends State<AddPatientForm> {
           SizedBox(
             width: 48,
             child: Text(
-              day,
+              AppCopy.label(day),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),

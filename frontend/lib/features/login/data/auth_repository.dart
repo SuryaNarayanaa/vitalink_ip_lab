@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 import 'dart:async';
 
 import 'package:frontend/core/constants/strings.dart';
@@ -44,7 +45,7 @@ class AuthRepository {
           : null;
       if (challenge == null) {
         throw ApiException(
-          'Malformed OTP challenge response',
+          AppCopy.label('Malformed OTP challenge response'),
           kind: ApiErrorKind.malformedResponse,
         );
       }
@@ -52,7 +53,7 @@ class AuthRepository {
       final otpChallenge = LoginOtpChallenge.fromJson(challenge);
       if (otpChallenge.challengeId.isEmpty) {
         throw ApiException(
-          'Malformed OTP challenge response',
+          AppCopy.label('Malformed OTP challenge response'),
           kind: ApiErrorKind.malformedResponse,
         );
       }
@@ -64,7 +65,7 @@ class AuthRepository {
       return LoginResult.totpRequired(
         _readTotpChallenge(
           body,
-          'Malformed authenticator challenge response',
+          AppCopy.label('Malformed authenticator challenge response'),
         ),
       );
     }
@@ -73,7 +74,7 @@ class AuthRepository {
       return LoginResult.enrollmentRequired(
         _readTotpChallenge(
           body,
-          'Malformed authenticator enrollment challenge response',
+          AppCopy.label('Malformed authenticator enrollment challenge response'),
         ),
       );
     }
@@ -95,7 +96,7 @@ class AuthRepository {
         material.secret.isEmpty ||
         material.otpauthUrl.isEmpty) {
       throw ApiException(
-        'Malformed authenticator enrollment setup response',
+        AppCopy.label('Malformed authenticator enrollment setup response'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -149,7 +150,7 @@ class AuthRepository {
         : null;
     if (body['auth_status'] != 'OTP_REQUIRED' || challenge == null) {
       throw ApiException(
-        'Malformed OTP resend response',
+        AppCopy.label('Malformed OTP resend response'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -157,7 +158,7 @@ class AuthRepository {
     final otpChallenge = LoginOtpChallenge.fromJson(challenge);
     if (otpChallenge.challengeId.isEmpty) {
       throw ApiException(
-        'Malformed OTP resend response',
+        AppCopy.label('Malformed OTP resend response'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -211,7 +212,7 @@ class AuthRepository {
             : null;
     if (userJson == null) {
       throw ApiException(
-        'Malformed /auth/me response',
+        AppCopy.label('Malformed /auth/me response'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -311,7 +312,7 @@ class AuthRepository {
             : null;
 
     if (token == null || refreshToken == null || userJson == null) {
-      throw ApiException('Malformed login response');
+      throw ApiException(AppCopy.label('Malformed login response'));
     }
 
     await _secureStorage.saveToken(token);
@@ -321,7 +322,22 @@ class AuthRepository {
     } else {
       await _secureStorage.clearAuthSession();
     }
+    final userModel = UserModel.fromJson(userJson);
+    final settings = AppProperties.instance;
+    final preferred = userJson['preferred_locale'];
+    if (!userModel.isAdmin && (settings.explicitChoice ||
+        (preferred == null && settings.language != 'en'))) {
+      final language = settings.language;
+      try {
+        await _apiClient.put(AppStrings.languagePath, data: {'preferred_locale': language});
+        userJson['preferred_locale'] = language;
+      } catch (_) {
+        // A preference failure must not prevent sign-in or password recovery.
+      }
+    }
     await _secureStorage.saveUser(userJson);
+    settings.beginSession(admin: userModel.isAdmin,
+      preferred: userJson['preferred_locale'] as String?);
     final pushNotifications = _pushNotifications;
     if (pushNotifications != null) {
       unawaited(pushNotifications.registerCurrentDevice());

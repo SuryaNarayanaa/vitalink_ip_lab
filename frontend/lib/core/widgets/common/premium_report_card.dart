@@ -1,3 +1,4 @@
+import 'package:frontend/core/di/theme.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -111,10 +112,10 @@ class PremiumReportCard extends StatelessWidget {
     const bool isCritical = false;
     final notes = report['notes']?.toString();
     final reviewLabel = report['review_status'] == 'reviewed'
-        ? 'Reviewed'
+        ? AppCopy.label('Reviewed')
         : report['review_status'] == 'pending'
-        ? 'Awaiting review'
-        : 'Review status unknown';
+        ? AppCopy.label('Awaiting review')
+        : AppCopy.label('Review status unknown');
 
     final reportMap = report is Map ? Map<dynamic, dynamic>.from(report) : null;
     final targets = InrTargetRange.resolve(reportMap);
@@ -134,11 +135,11 @@ class PremiumReportCard extends StatelessWidget {
       _ => const Color(0xFF6B7280),
     };
     final statusHeadline = switch (statusLabel) {
-      'CRITICAL' => 'CRITICAL ATTENTION REQUIRED',
-      'LOW' => 'BELOW PATIENT TARGET',
-      'HIGH' => 'ABOVE PATIENT TARGET',
-      'NORMAL' => 'WITHIN PATIENT TARGET',
-      _ => 'STATUS UNAVAILABLE',
+      'CRITICAL' => AppCopy.label('CRITICAL ATTENTION REQUIRED'),
+      'LOW' => AppCopy.label('BELOW PATIENT TARGET'),
+      'HIGH' => AppCopy.label('ABOVE PATIENT TARGET'),
+      'NORMAL' => AppCopy.label('WITHIN PATIENT TARGET'),
+      _ => AppCopy.label('STATUS UNAVAILABLE'),
     };
     final statusIcon = switch (statusLabel) {
       'CRITICAL' => Icons.report_problem_rounded,
@@ -192,7 +193,7 @@ class PremiumReportCard extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 fontSize: 18,
                                 color: const Color(0xFF1F2937),
-                              ),
+                              ).withIndicFallback(),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],
@@ -225,7 +226,7 @@ class PremiumReportCard extends StatelessWidget {
                               color: statusColor,
                               fontWeight: FontWeight.w900,
                               fontSize: 22,
-                            ),
+                            ).withIndicFallback(),
                           ),
                         ),
                       ),
@@ -251,7 +252,7 @@ class PremiumReportCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             color: statusColor,
                             letterSpacing: 0.5,
-                          ),
+                          ).withIndicFallback(),
                         ),
                       ),
                     ],
@@ -284,7 +285,7 @@ class PremiumReportCard extends StatelessWidget {
                                   fontSize: 11,
                                   color: const Color(0xFF6B7280),
                                   letterSpacing: 0.8,
-                                ),
+                                ).withIndicFallback(),
                               ),
                             ],
                           ),
@@ -295,14 +296,14 @@ class PremiumReportCard extends StatelessWidget {
                               fontSize: 14,
                               color: const Color(0xFF374151),
                               height: 1.5,
-                            ),
+                            ).withIndicFallback(),
                           ),
                         ],
                       ),
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Text(reviewLabel, style: GoogleFonts.outfit(fontSize: 13)),
+                  Text(reviewLabel, style: GoogleFonts.outfit(fontSize: 13).withIndicFallback()),
                   if (hasViewFileAction || shouldShowUpdateAction) ...[
                     const SizedBox(height: 24),
                     Row(
@@ -376,7 +377,7 @@ class _ActionButton extends StatelessWidget {
             fontWeight: FontWeight.w800,
             fontSize: 13,
             letterSpacing: 0.5,
-          ),
+          ).withIndicFallback(),
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: isPrimary ? Colors.white : color,

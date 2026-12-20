@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/constants/strings.dart';
 
 class LoginRequest {
@@ -355,7 +356,7 @@ class LoginOtpChallenge with LoginChallengeState {
   }
 
   String get maskedPhone =>
-      phone.masked.isNotEmpty ? phone.masked : 'your registered phone';
+      phone.masked.isNotEmpty ? phone.masked : AppCopy.label('your registered phone');
 }
 
 class LoginTotpChallenge with LoginChallengeState {

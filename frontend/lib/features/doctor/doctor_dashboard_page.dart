@@ -120,14 +120,14 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     if (!_seenAnnouncementIds.add(id)) return;
 
     final title = notification['title']?.toString().trim().isNotEmpty == true
-        ? notification['title']!.toString()
+        ? AppCopy.notification(notification,'title')
         : type == 'CRITICAL_ALERT'
-        ? 'Critical alert'
-        : 'System announcement';
+        ? AppCopy.label('Critical alert')
+        : AppCopy.label('System announcement');
     final message =
         notification['message']?.toString().trim().isNotEmpty == true
-        ? notification['message']!.toString()
-        : 'You have a new notification.';
+        ? AppCopy.notification(notification,'message')
+        : AppCopy.label('You have a new notification.');
 
     _pendingPopups.add({'title': title, 'message': message});
     _drainPopupQueue();
@@ -641,14 +641,14 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
             const SizedBox(width: 8),
             Tooltip(
               message: onlyAttention
-                  ? 'Showing needs attention. Show all patients'
-                  : 'Showing all patients. Show needs attention',
+                  ? AppCopy.label('Showing needs attention. Show all patients')
+                  : AppCopy.label('Showing all patients. Show needs attention'),
               child: Semantics(
                 button: true,
                 toggled: onlyAttention,
                 label: onlyAttention
-                    ? 'Attention filter active ($filteredCount)'
-                    : 'Showing all patients ($totalCount)',
+                    ? AppCopy.label('Attention filter active ({value1})', {'value1': (filteredCount).toString()})
+                    : AppCopy.label('Showing all patients ({value1})', {'value1': (totalCount).toString()}),
                 child: Material(
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
@@ -696,7 +696,7 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
                           if (surfaceT > 0.35) ...[
                             const SizedBox(width: 6),
                             Text(
-                              onlyAttention ? '$filteredCount' : 'All',
+                              onlyAttention ? '$filteredCount' : AppCopy.label('All'),
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -775,7 +775,7 @@ class _SearchBar extends StatelessWidget {
           ),
           suffixIcon: controller.text.isNotEmpty
               ? IconButton(
-                  tooltip: 'Clear search',
+                  tooltip: AppCopy.label('Clear search'),
                   icon: const Icon(
                     Icons.clear,
                     size: 18,
@@ -785,7 +785,7 @@ class _SearchBar extends StatelessWidget {
                 )
               : null,
           hintText: MediaQuery.sizeOf(context).width < 540
-              ? 'Name or OP number'
+              ? AppCopy.label('Name or OP number')
               : AppCopy.text(
                   'text.search_value1_patients_by_name_or_op_number_89e85dcc',
                   arguments: {'value1': (count).toString()},

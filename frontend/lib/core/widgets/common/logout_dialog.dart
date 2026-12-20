@@ -115,7 +115,7 @@ class _LogoutDialogState extends State<LogoutDialog> {
                 : const Icon(Icons.logout, color: Colors.white),
             label: Text(
               _isLoggingOut
-                  ? 'Logging out...'
+                  ? AppCopy.label('Logging out...')
                   : AppCopy.text('text.logout_877a6a0b'),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),

@@ -1,3 +1,7 @@
+import 'package:frontend/l10n/app_localizations.dart';
+import 'package:frontend/l10n/property_lookup.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -32,7 +36,80 @@ class AppProperties extends ChangeNotifier with WidgetsBindingObserver {
   String? _etag;
   DateTime? _lastAttempt;
 
+  static const languageNames = {
+    'en': 'English', 'ta': 'தமிழ்', 'kn': 'ಕನ್ನಡ',
+    'ml': 'മലയാളം', 'te': 'తెలుగు', 'hi': 'हिन्दी',
+  };
+  static const fontFallback = [
+    'NotoSansTamil','NotoSansKannada','NotoSansMalayalam',
+    'NotoSansTelugu','NotoSansDevanagari',
+  ];
+  static const _languageKey = 'vitalink.loginLanguage';
+  String _deviceLanguage = 'en';
+  String? _accountLanguage;
+  bool _admin = false;
+  bool _explicitChoice = false;
+  bool get isAdmin => _admin;
+  bool get hasAccount => _accountLanguage != null;
+  String get language => _admin ? 'en' : _accountLanguage ?? _deviceLanguage;
+  Locale get locale => Locale(language);
+  AppLocalizations get strings => lookupAppLocalizations(locale);
+
+  static Future<void>? _dateSymbolsReady;
+
+  static Future<void> ensureDateFormattingInitialized() {
+    return _dateSymbolsReady ??= Future.wait([
+      for (final code in languageNames.keys) initializeDateFormatting(code),
+    ]).then((_) {});
+  }
+
+  void _changed() {
+    Intl.defaultLocale = language;
+    notifyListeners();
+  }
+
+  Future<void> selectLanguage(String code) async {
+    if (_admin || !languageNames.containsKey(code)) return;
+    if (hasAccount) {
+      _accountLanguage = code;
+    } else {
+      _deviceLanguage = code;
+      _explicitChoice = true;
+    }
+    _changed();
+    if (!hasAccount) {
+      try {
+        await _preferences?.setString(_languageKey, code);
+      } catch (_) { /* Device storage can be disabled on web. */ }
+    }
+  }
+
+  void setAdminChallenge(bool active) {
+    _admin = active;
+    _changed();
+  }
+
+  void beginSession({required bool admin, required String? preferred}) {
+    _admin = admin;
+    _accountLanguage = languageNames.containsKey(preferred) ? preferred : _deviceLanguage;
+    _explicitChoice = false;
+    _changed();
+  }
+
+  bool get explicitChoice => _explicitChoice;
+
+  void endSession() {
+    _admin = false;
+    _accountLanguage = null;
+    _explicitChoice = false;
+    _changed();
+  }
+
   String text(String key, {Map<String, String> arguments = const {}}) {
+    if (language != 'en') {
+      final translated = localizedProperty(strings, key, arguments);
+      if (translated != null) return translated;
+    }
     final value = _properties[key] ?? propertyDefaults[key] ?? key;
     return value.replaceAllMapped(
       RegExp(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}'),
@@ -47,8 +124,14 @@ class AppProperties extends ChangeNotifier with WidgetsBindingObserver {
     if (_initialized) return;
     _initialized = true;
     WidgetsBinding.instance.addObserver(this);
+    await ensureDateFormattingInitialized();
     try {
       _preferences = await SharedPreferences.getInstance();
+      final saved = _preferences!.getString(_languageKey);
+      if (languageNames.containsKey(saved)) {
+        _deviceLanguage = saved!;
+        _changed();
+      }
       final cached = _preferences!.getString(cacheKey);
       if (cached != null) {
         final payload = jsonDecode(cached);
@@ -175,6 +258,48 @@ class AppPropertyScope extends InheritedNotifier<AppProperties> {
 }
 
 class AppCopy {
+  static String notification(Map item, String field) {
+    final fallback = item[field]?.toString() ?? '';
+    final data = item['data'];
+    if (data is! Map || AppProperties.instance.isAdmin) return fallback;
+    final template = data['template_key'];
+    final title = field == 'title';
+    final args = {for (final entry in data.entries)
+      if (entry.value != null) entry.key.toString(): entry.value.toString()};
+    switch (template) {
+      case 'report':
+        if (title) return label('New INR report submitted');
+        if (!args.containsKey('patient') || !args.containsKey('inr_value')) return fallback;
+        return label('{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.',
+            {'patient':args['patient']!, 'value':args['inr_value']!});
+      case 'assignment':
+        return label(title ? 'Patient assigned to your roster' : 'A patient case has been reassigned to your roster.');
+      case 'missed.patient':
+      case 'missed.doctor':
+        final key = title ? 'notification.missed.title' : 'notification.$template';
+        final required = RegExp(r'\{(\w+)\}').allMatches(propertyDefaults[key] ?? '');
+        if (required.any((m) => !args.containsKey(m[1]))) return fallback;
+        return text(key, arguments: args);
+      case 'dosage':
+      case 'review':
+      case 'inr':
+      case 'reassigned':
+      case 'dosageUpdated':
+      case 'reportUpdated':
+      case 'reviewUpdated':
+      case 'instructionsUpdated':
+        final key = 'notification.$template.$field';
+        final required = RegExp(r'\{(\w+)\}').allMatches(propertyDefaults[key] ?? '');
+        if (required.any((m) => !args.containsKey(m[1]))) return fallback;
+        return text(key, arguments: args);
+      default: return fallback;
+    }
+  }
+
+  // English literals here are presentation labels, never API values.
+  static String label(String english, [Map<String, String> args = const {}]) =>
+      AppProperties.instance.text(english, arguments: args);
+
   static String text(String key, {Map<String, String> arguments = const {}}) =>
       AppProperties.instance.text(key, arguments: arguments);
 }

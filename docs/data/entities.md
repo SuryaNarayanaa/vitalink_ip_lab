@@ -7,7 +7,7 @@ The catalog covers every Mongoose model exported by `backend/src/models/index.ts
 <!-- model: User -->
 ### `User` / `users`
 
-Authentication identity for every role. Key fields are unique `login_id`, hashed `password` and per-user `salt`, `user_type`, unique role-specific `profile_id`, active/security/password/lockout state, doctor-operation lease/fence, password history, and encrypted administrator TOTP state. The TOTP subdocument tracks separate login and sensitive-action replay time steps. Timestamps are enabled. Indexes cover login/profile uniqueness and `locked_until`.
+Authentication identity for every role. Key fields are unique `login_id`, hashed `password` and per-user `salt`, `user_type`, unique role-specific `profile_id`, optional `preferred_locale` (`en`, `ta`, `kn`, `ml`, `te`, `hi` for non-admin accounts), active/security/password/lockout state, doctor-operation lease/fence, password history, and encrypted administrator TOTP state. The TOTP subdocument tracks separate login and sensitive-action replay time steps. Timestamps are enabled. Indexes cover login/profile uniqueness and `locked_until`.
 
 <!-- model: AdminProfile -->
 ### `AdminProfile` / `adminprofiles`
@@ -72,7 +72,7 @@ Hospital billing document with unique invoice number, `YYYY-MM` billing period, 
 <!-- model: Notification -->
 ### `Notification` / `notifications`
 
-In-app user notification with type, priority, title/message/data, read state, action URL, optional idempotent `reminder_key`, push intent/cancellation markers, clinical delivery validity, and optional expiry (`expires_at`, set to 90 days by scheduled `DOSAGE_REMINDER` and clinical reminder jobs). TTL (`{ expires_at: 1 }`), user inbox (`{ user_id: 1, createdAt: -1 }`, `{ user_id: 1, type: 1, createdAt: -1 }`, `{ user_id: 1, is_read: 1, createdAt: -1 }`), reminder uniqueness, and outbox-repair indexes are defined.
+In-app user notification with type, priority, title/message/data (including optional `template_key` and template parameters for client re-rendering when users switch languages), read state, action URL, optional idempotent `reminder_key`, push intent/cancellation markers, clinical delivery validity, and optional expiry (`expires_at`, set to 90 days by scheduled `DOSAGE_REMINDER` and clinical reminder jobs). TTL (`{ expires_at: 1 }`), user inbox (`{ user_id: 1, createdAt: -1 }`, `{ user_id: 1, type: 1, createdAt: -1 }`, `{ user_id: 1, is_read: 1, createdAt: -1 }`), reminder uniqueness, and outbox-repair indexes are defined.
 
 <!-- model: NotificationDelivery -->
 ### `NotificationDelivery` / `notificationdeliveries`
@@ -121,7 +121,7 @@ One active runtime configuration with INR critical thresholds, session timeout, 
 | Medical history | diagnosis and duration value/unit |
 | Weekly dosage | Monday through Sunday finite numbers bounded to 0..100 mg/day |
 | INR history | test/upload dates, INR value, critical flag, storage key/FileAsset, notes |
-| Health logs | date, enumerated type, description, feedback |
+| Health logs | date, enumerated type, optional canonical `symptom_codes` (for `SIDE_EFFECT`), description, feedback |
 | Assignment conflict | detected time, attempted/previous doctor and bounded reason |
 | File lifecycle | short upload leases and durable purge state/execution/lease/error |
 

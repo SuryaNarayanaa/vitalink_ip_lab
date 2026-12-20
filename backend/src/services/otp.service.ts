@@ -299,6 +299,7 @@ export async function buildOtpResendUpdate(
 }
 
 export async function issuePhoneVerificationOtp(input: {
+  language?: string
   userId: string | mongoose.Types.ObjectId
   userType: UserType.DOCTOR | UserType.PATIENT
   phoneNumber: string
@@ -309,7 +310,7 @@ export async function issuePhoneVerificationOtp(input: {
 }) {
   const policy = input.policy || getDefaultOtpPolicy()
   const provider = input.provider || twilioVerifyService
-  const verification = await provider.startVerification(input.phoneNumber, config.twilioVerifyChannel)
+  const verification = await provider.startVerification(input.phoneNumber, config.twilioVerifyChannel, input.language)
   const { challenge } = await buildOtpChallengeValues({
     userId: input.userId,
     userType: input.userType,
@@ -328,7 +329,8 @@ export async function resendPhoneVerificationOtp(
   challengeId: string,
   phoneNumber: string,
   provider: TwilioVerifyClient = twilioVerifyService,
-  now = new Date()
+  now = new Date(),
+  language?: string,
 ) {
   const policy = getDefaultOtpPolicy()
   const resendAvailableAt = new Date(now.getTime() + policy.resendCooldownSeconds * 1000)
@@ -435,7 +437,7 @@ export async function resendPhoneVerificationOtp(
 
   let verification: Awaited<ReturnType<TwilioVerifyClient['startVerification']>>
   try {
-    verification = await provider.startVerification(phoneNumber, config.twilioVerifyChannel)
+    verification = await provider.startVerification(phoneNumber, config.twilioVerifyChannel, language)
   } catch (error) {
     await OtpChallenge.findOneAndUpdate(
       {

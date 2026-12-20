@@ -22,6 +22,7 @@ type CreateDoctorUpdateNotificationInput = {
   changeType: DoctorChangeType
   title: string
   message: string
+  templateParams?: Record<string, string>
   changedFields?: string[]
   priority?: NotificationPriority
   idempotencyKey?: string
@@ -48,6 +49,14 @@ export async function createDoctorUpdateNotification(input: CreateDoctorUpdateNo
       message: input.message,
       data: {
         change_type: input.changeType,
+        template_key: {
+          DOCTOR_REASSIGNED: 'reassigned',
+          DOSAGE_UPDATED: 'dosageUpdated',
+          REPORT_UPDATED: 'reportUpdated',
+          NEXT_REVIEW_UPDATED: 'reviewUpdated',
+          INSTRUCTIONS_UPDATED: 'instructionsUpdated',
+        }[input.changeType],
+        ...input.templateParams,
         // Persist as string[] so patient mappers (Array.isArray) surface fields.
         // Push payloads that need a scalar can join at enqueue time.
         changed_fields: [...(input.changedFields ?? [])],

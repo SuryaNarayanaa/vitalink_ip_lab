@@ -60,7 +60,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
   ) {
     if (!hasValidTarget) {
       return (
-        label: 'Recorded',
+        label: AppCopy.label('Recorded'),
         color: fallback,
         bg: fallback.withValues(alpha: 0.1),
         icon: Icons.circle,
@@ -68,7 +68,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
     }
     if (value < widget.targetMin!) {
       return (
-        label: 'Below target',
+        label: AppCopy.label('Below target'),
         color: const Color(0xFFB45309),
         bg: const Color(0xFFFEF3C7),
         icon: Icons.south_east_rounded,
@@ -76,14 +76,14 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
     }
     if (value > widget.targetMax!) {
       return (
-        label: 'Above target',
+        label: AppCopy.label('Above target'),
         color: const Color(0xFFB91C1C),
         bg: const Color(0xFFFEE2E2),
         icon: Icons.north_east_rounded,
       );
     }
     return (
-      label: 'In target',
+      label: AppCopy.label('In target'),
       color: const Color(0xFF047857),
       bg: const Color(0xFFD1FAE5),
       icon: Icons.check_circle_rounded,
@@ -172,7 +172,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
               if (hasValidTarget) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Therapeutic target: ${widget.targetMin!.toStringAsFixed(1)} – ${widget.targetMax!.toStringAsFixed(1)}',
+                  AppCopy.label('Therapeutic target: {value1} – {value2}', {'value1': (widget.targetMin!.toStringAsFixed(1)).toString(), 'value2': (widget.targetMax!.toStringAsFixed(1)).toString()}),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: const Color(0xFF4B5563),
                   ),
@@ -183,7 +183,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                   uploaded != 'N/A') ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Uploaded $uploaded',
+                  AppCopy.label('Uploaded {value1}', {'value1': (uploaded).toString()}),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: const Color(0xFF6B7280),
                   ),
@@ -200,8 +200,8 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Clinical notes',
+                    Text(
+                      AppCopy.label('Clinical notes'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -210,7 +210,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      notes.isEmpty ? 'No doctor notes for this test.' : notes,
+                      notes.isEmpty ? AppCopy.label('No doctor notes for this test.') : notes,
                       style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF4B5563),
@@ -530,7 +530,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                                       minHeight: 34,
                                     ),
                                     padding: EdgeInsets.zero,
-                                    tooltip: 'Previous test',
+                                    tooltip: AppCopy.label('Previous test'),
                                     onPressed: selected > 0
                                         ? () => select(selected - 1)
                                         : null,
@@ -551,7 +551,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                                       minHeight: 34,
                                     ),
                                     padding: EdgeInsets.zero,
-                                    tooltip: 'Next test',
+                                    tooltip: AppCopy.label('Next test'),
                                     onPressed: selected < points.length - 1
                                         ? () => select(selected + 1)
                                         : null,
@@ -610,7 +610,7 @@ class _InrHistoryTrendState extends State<InrHistoryTrend> {
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      'Test details',
+                                      AppCopy.label('Test details'),
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,

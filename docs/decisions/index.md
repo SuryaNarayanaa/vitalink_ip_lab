@@ -24,5 +24,6 @@ These records use MADR headings. They document important decisions already embod
 | [0017](0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md) | Accepted for local implementation | Dual-provider GCS/S3 file storage, separated Cloud Run identities, and loopback Managed Prometheus sidecar |
 | [0018](0018-private-android-downloads.md) | Accepted | Private Android test releases |
 | [0019](0019-android-push.md) | Accepted | Push-triggered private Android builds |
+| [0020](0020-patient-and-doctor-localization.md) | Accepted for local implementation | Patient and doctor localization in English and five Indian languages |
 
 Future architecture changes should add a new decision or explicitly supersede an existing record. Historical accepted records should not be rewritten to imply a decision was never made.

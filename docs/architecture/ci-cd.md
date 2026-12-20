@@ -75,4 +75,4 @@ The 2026-10-28 lockfile refresh addresses the production audit failure in run `4
 
 ## Runtime property catalogue check
 
-Frontend CI also runs `python3 ../scripts/properties/sync.py --check` after dependency installation. The workflow triggers for frontend code, the backend property-default JSON copy, and property scripts. This checks identical default catalogues, the generated Dart map, and static property-key references before Flutter analysis/tests.
+Frontend CI runs both `python3 ../scripts/properties/sync.py --check` and `python3 ../scripts/properties/locales.py --check` after dependency installation. The workflow triggers for frontend code, `backend/src/config/app-properties.defaults.json`, `backend/src/config/localized-copy.json`, and property/localization scripts. These checks verify identical property defaults, generated Dart maps, static property-key references, ARB key/placeholder/glossary parity across all locales, and synchronized server notification templates before Flutter analysis and tests.

@@ -1,3 +1,4 @@
+import 'package:frontend/core/widgets/common/language_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/app/routers.dart';
@@ -100,7 +101,7 @@ class PatientProfileContent extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            'Edit',
+                            AppCopy.label('Edit'),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -142,7 +143,7 @@ class PatientProfileContent extends StatelessWidget {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      'Target INR',
+                                      AppCopy.label('Target INR'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -180,7 +181,7 @@ class PatientProfileContent extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Assigned doctor',
+                                  AppCopy.label('Assigned doctor'),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
@@ -226,7 +227,7 @@ class PatientProfileContent extends StatelessWidget {
                   PatientInfoSmallCard(
                     icon: _genderIcon(profile['gender']),
                     label: AppCopy.text('text.gender_a72c0ba0'),
-                    value: ProfilePalette.cleanValue(profile['gender']),
+                    value: AppCopy.label(profile['gender']?.toString() ?? 'Not set'),
                     color: ProfilePalette.inkSecondary,
                   ),
                 ],
@@ -247,7 +248,7 @@ class PatientProfileContent extends StatelessWidget {
                     child: PatientInfoSmallCard(
                       icon: _genderIcon(profile['gender']),
                       label: AppCopy.text('text.gender_a72c0ba0'),
-                      value: ProfilePalette.cleanValue(profile['gender']),
+                      value: AppCopy.label(profile['gender']?.toString() ?? 'Not set'),
                       color: ProfilePalette.inkSecondary,
                     ),
                   ),
@@ -328,7 +329,7 @@ class PatientProfileContent extends StatelessWidget {
 
   static String _displayTherapyDrug(dynamic raw) {
     final text = raw?.toString().trim() ?? '';
-    if (text.isEmpty || text.toUpperCase() == 'N/A') return 'Not recorded';
+    if (text.isEmpty || text.toUpperCase() == 'N/A') return AppCopy.label('Not recorded');
     return text;
   }
 
@@ -635,7 +636,7 @@ class PatientActionButtons extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ProfileSectionLabel(title: 'Account'),
+        ProfileSectionLabel(title: AppCopy.label('Account')),
         ProfileGroupedCard(
           quiet: true,
           child: Column(
@@ -658,6 +659,7 @@ class PatientActionButtons extends StatelessWidget {
                   );
                 },
               ),
+              const LanguagePicker(),
               ProfileActionTile(
                 icon: Icons.lock_outline_rounded,
                 title: AppCopy.text('text.change_password_87f6bf6e'),
@@ -1009,13 +1011,13 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
                             ),
                             const SizedBox(height: 16),
                           ],
-                          ProfileSectionLabel(title: 'Demographics'),
+                          ProfileSectionLabel(title: AppCopy.label('Demographics')),
                           _buildTextField(
                             controller: _nameController,
                             label: AppCopy.text('text.name_fe07306'),
                             icon: Icons.person_outline,
                             validator: (v) =>
-                                (v?.trim().isEmpty ?? true) ? 'Required' : null,
+                                (v?.trim().isEmpty ?? true) ? AppCopy.label('Required') : null,
                           ),
                           const SizedBox(height: 14),
                           LayoutBuilder(
@@ -1092,10 +1094,10 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
                             ),
                           ),
                           const SizedBox(height: 22),
-                          ProfileSectionLabel(title: 'Caregiver & kin'),
+                          ProfileSectionLabel(title: AppCopy.label('Caregiver & kin')),
                           _buildTextField(
                             controller: _caregiverController,
-                            label: 'Next of Kin / Caregiver Relation',
+                            label: AppCopy.label('Next of Kin / Caregiver Relation'),
                             icon: Icons.handshake_outlined,
                           ),
                           const SizedBox(height: 14),
@@ -1124,7 +1126,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
                           ),
                           const SizedBox(height: 22),
                           ProfileSectionLabel(
-                            title: 'Therapy configuration',
+                            title: AppCopy.label('Therapy configuration'),
                           ),
                           _buildTextField(
                             controller: _therapyStartController,
@@ -1260,7 +1262,7 @@ class _PatientEditProfileModalState extends State<PatientEditProfileModal> {
     return DropdownButtonFormField<String>(
       initialValue: value,
       items: items
-          .map((i) => DropdownMenuItem(value: i, child: Text(i)))
+          .map((i) => DropdownMenuItem(value: i, child: Text(AppCopy.label(i))))
           .toList(),
       onChanged: onChanged,
       decoration: profileInputDecoration(label: label),
@@ -1273,7 +1275,7 @@ String? validatePatientAge(String? value) {
   if (value == null || value.trim().isEmpty) return null;
   final age = int.tryParse(value.trim());
   if (age == null || age < 1 || age > 120) {
-    return 'Enter a whole-number age between 1 and 120';
+    return AppCopy.label('Enter a whole-number age between 1 and 120');
   }
   return null;
 }

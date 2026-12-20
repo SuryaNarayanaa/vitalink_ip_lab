@@ -719,7 +719,7 @@ class _QuickActionsCard extends StatelessWidget {
                     leading: const Icon(Icons.calendar_today),
                     title: Text(
                       selectedDate != null
-                          ? DateFormat('dd-MM-yyyy').format(selectedDate!)
+                          ? DateFormat('dd-MM-yyyy', 'en_US').format(selectedDate!)
                           : AppCopy.text('text.select_date_8c838bf3'),
                     ),
                     onTap: isSaving
@@ -775,6 +775,7 @@ class _QuickActionsCard extends StatelessWidget {
                           });
                           final dateStr = DateFormat(
                             'dd-MM-yyyy',
+                            'en_US',
                           ).format(selectedDate!);
                           try {
                             await repository.updateNextReview(
@@ -980,15 +981,15 @@ class _ReassignDialogState extends State<_ReassignDialog> {
                     OutlinedButton.icon(
                       onPressed: _loadDoctors,
                       icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Retry'),
+                      label: Text(AppCopy.label('Retry')),
                     ),
                   ],
                 )
               : _doctors.isEmpty
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    'No other doctors are available for reassignment.',
+                    AppCopy.label('No other doctors are available for reassignment.'),
                     style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
                   ),
                 )
@@ -1022,7 +1023,7 @@ class _ReassignDialogState extends State<_ReassignDialog> {
                           final name =
                               profile?['name']?.toString() ??
                               loginId ??
-                              'Unknown';
+                              AppCopy.label('Unknown');
                           final doctorId = loginId ?? '';
                           final selected = _selectedDoctorId == doctorId;
 
@@ -1202,7 +1203,7 @@ class _MedicalConfigCard extends StatelessWidget {
           InfoRow(
             icon: Icons.medication,
             label: AppCopy.text('text.therapy_drug_5d5334d0'),
-            value: config?['therapy_drug']?.toString() ?? 'Not specified',
+            value: config?['therapy_drug']?.toString() ?? AppCopy.label('Not specified'),
           ),
           InfoRow(
             icon: Icons.play_arrow,
@@ -1479,22 +1480,22 @@ class _MonitoringLogsCard extends StatelessWidget {
         (
           type: 'SIDE_EFFECT',
           label: AppCopy.text('text.side_effects_f5502c5c'),
-          fallback: 'None reported',
+          fallback: AppCopy.label('None reported'),
         ),
         (
           type: 'ILLNESS',
           label: AppCopy.text('text.illness_e44308a7'),
-          fallback: 'None reported',
+          fallback: AppCopy.label('None reported'),
         ),
         (
           type: 'LIFESTYLE',
           label: AppCopy.text('text.lifestyle_ae65f0a0'),
-          fallback: 'Stable',
+          fallback: AppCopy.label('Stable'),
         ),
         (
           type: 'OTHER_MEDS',
           label: AppCopy.text('text.other_medications_41658fc9'),
-          fallback: 'None reported',
+          fallback: AppCopy.label('None reported'),
         ),
       ];
 

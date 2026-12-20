@@ -233,7 +233,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                                       Icons.description_outlined,
                                       size: 16,
                                     ),
-                                    label: const Text('View attachment'),
+                                    label: Text(AppCopy.label('View attachment')),
                                     onPressed: _saving
                                         ? null
                                         : () => FilePreviewModal.show(
@@ -318,7 +318,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                               ),
                               title: Text(
                                 widget.isAlreadyReviewed
-                                    ? 'Report already reviewed'
+                                    ? AppCopy.label('Report already reviewed')
                                     : AppCopy.text(
                                         'text.record_report_review_d6af738a',
                                       ),
@@ -334,7 +334,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                                   ? null
                                   : Text(
                                       widget.isAlreadyReviewed
-                                          ? 'This report has already been recorded as reviewed.'
+                                          ? AppCopy.label('This report has already been recorded as reviewed.')
                                           : AppCopy.text(
                                               'text.confirms_you_have_reviewed_this_report_6e215a6a',
                                             ),

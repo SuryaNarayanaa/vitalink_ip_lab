@@ -1,3 +1,4 @@
+import { symptomCodes } from '@alias/constants/localization'
 import { Schema } from "mongoose";
 import { HealthLog } from "@alias/validators";
 
@@ -31,6 +32,7 @@ export const HealthLogSchema = new Schema({
     enum: Object.values(HealthLog) as Array<HealthLog | `${HealthLog}`>,
     required: true
   },
+  symptom_codes: { type: [{ type: String, enum: symptomCodes }], default: undefined },
   description: { type: String, required: true, maxlength: 2000 },
   feedback: { type: String }
 });

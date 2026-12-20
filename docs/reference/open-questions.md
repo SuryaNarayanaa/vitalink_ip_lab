@@ -199,3 +199,12 @@ Current-month, six-calendar-month and twelve-calendar-month trend views were ver
 ## QA follow-up acceptance, 2026-11-14
 
 The local follow-up implementation resolves the previously unconfirmed post-INR destination by keeping the patient on the INR screen, clearing the draft and refreshing Previous Reports. This is a reversible workflow choice for fewer screen changes; hosted clinical acceptance remains pending. Authenticated deep-link restoration is role-scoped; retaining an intended route through a new login or forced password change is not implemented by this fix. Full external integration, physical-device and screen-reader acceptance remain separate from local regression checks.
+
+## Patient and doctor localization rollout, 2026-12-20
+
+Localization across Tamil (`ta`), Kannada (`kn`), Malayalam (`ml`), Telugu (`te`), and Hindi (`hi`) is implemented locally for patient, doctor, onboarding, authentication, and notification workflows while locking administrator portals to English ([ADR-0020](../decisions/0020-patient-and-doctor-localization.md)). Several release gates remain unconfirmed and are required before production hospital rollout:
+
+- **Bilingual clinical sign-off:** Draft `.arb` translations were machine-generated locally with targeted manual corrections on critical auth, symptom, and reminder strings. Native clinical reviewers must approve all patient-facing medical wording across all five Indian languages before release.
+- **Regional OTP SMS provider & TRAI DLT approval:** `TwilioVerifyService` now forwards `Locale` on SMS requests and falls back once without `Locale` on `404` or `400` (`60200`) responses. Live regional-script SMS delivery requires verified Twilio Verify template locales and Indian TRAI DLT template registration for each script.
+- **Installed-device visual & accessibility checks:** Bundled Noto Sans Indic font rendering, long-string wrapping (especially Tamil and Malayalam), and TalkBack/VoiceOver announcements on physical Android/iOS devices and deployed Flutter Web remain to be verified after rollout.
+- **Container-backed backend suites:** Docker runtime was unavailable on this Windows host, so container-dependent backend integration tests (`authcontroller`, `notificationdelivery`, `patientcontroller`, `doctorcontroller`, etc.) were not executed locally and must pass in Backend CI.

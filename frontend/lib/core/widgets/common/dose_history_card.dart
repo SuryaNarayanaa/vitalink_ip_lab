@@ -33,13 +33,13 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
   int? _window;
   String? _selected;
 
-  static const labels = {
-    'taken': 'Taken',
-    'not_recorded': 'Not recorded',
-    'not_scheduled': 'Not scheduled',
-    'pending': 'Today pending',
-    'upcoming': 'Upcoming',
-    'unknown': 'Schedule unknown',
+  static Map<String, String> get labels => {
+    'taken': AppCopy.label('Taken'),
+    'not_recorded': AppCopy.label('Not recorded'),
+    'not_scheduled': AppCopy.label('Not scheduled'),
+    'pending': AppCopy.label('Today pending'),
+    'upcoming': AppCopy.label('Upcoming'),
+    'unknown': AppCopy.label('Schedule unknown'),
   };
 
   Color _color(String state) => switch (state) {
@@ -128,7 +128,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
     final end = _window == null
         ? DateTime(month.year, month.month + 1, 0)
         : today;
-    final key = DateFormat('yyyy-MM-dd');
+    final key = DateFormat('yyyy-MM-dd', 'en_US');
     final todayKey = key.format(today);
     final shown = days
         .where(
@@ -151,7 +151,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
     final rawTimezone = data?['timezone']?.toString().trim();
     final timezoneLabel = (rawTimezone != null && rawTimezone.isNotEmpty)
         ? rawTimezone
-        : 'Clinic time';
+        : AppCopy.label('Clinic time');
     final firstShownDate = shown.isNotEmpty
         ? (DateTime.tryParse(shown.first['date']?.toString() ?? '') ?? start)
         : start;
@@ -172,7 +172,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
 
     Widget weekdayHeader() => Row(
       children: [
-        for (final day in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+        for (final day in DateFormat.E().dateSymbols.STANDALONENARROWWEEKDAYS.skip(1).followedBy(DateFormat.E().dateSymbols.STANDALONENARROWWEEKDAYS.take(1)))
           Expanded(
             child: Center(
               child: Text(
@@ -432,18 +432,18 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
             spacing: 24,
             runSpacing: 12,
             children: [
-              _count(context, taken, 'Taken', AppColors.success, reduce),
+              _count(context, taken, AppCopy.label('Taken'), AppColors.success, reduce),
               _count(
                 context,
                 gaps,
-                'Not recorded',
+                AppCopy.label('Not recorded'),
                 const Color(0xFF925000),
                 reduce,
               ),
               _count(
                 context,
                 elapsed,
-                'Scheduled days to date',
+                AppCopy.label('Scheduled days to date'),
                 const Color(0xFF374151),
                 reduce,
               ),
@@ -519,7 +519,7 @@ class _DoseHistoryCardState extends State<DoseHistoryCard> {
                 },
                 itemBuilder: (context, index) {
                   final page = pageDate(index);
-                  final prefix = DateFormat('yyyy-MM-').format(page);
+                  final prefix = DateFormat('yyyy-MM-', 'en_US').format(page);
                   final entries = days
                       .where((d) => d['date'].toString().startsWith(prefix))
                       .toList();

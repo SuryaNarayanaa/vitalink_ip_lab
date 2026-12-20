@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 import 'dart:async';
 
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
@@ -53,6 +54,7 @@ class AppDependencies {
   }
 
   static void _resetSessionState() {
+    AppProperties.instance.endSession();
     patientRepository.resetSessionState();
     adminAccessController.clear();
   }

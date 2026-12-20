@@ -73,7 +73,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                     child: Image.memory(
                       bytes,
                       errorBuilder: (_, _, _) =>
-                          const Text('Image preview unavailable'),
+                          Text(AppCopy.label('Image preview unavailable')),
                     ),
                   ),
                 ),
@@ -89,7 +89,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
   @override
   void initState() {
     super.initState();
-    _testDateController.text = DateFormat('dd-MM-yyyy').format(_selectedDate);
+    _testDateController.text = DateFormat('dd-MM-yyyy', 'en_US').format(_selectedDate);
   }
 
   @override
@@ -131,7 +131,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
 
       final fileSize = bytes?.length ?? file.size;
       if (fileSize > maxInrAttachmentBytes) {
-        _showErrorSnackBar('File is too large. Maximum allowed size is 10 MB.');
+        _showErrorSnackBar(AppCopy.label('File is too large. Maximum allowed size is 10 MB.'));
         return;
       }
 
@@ -142,7 +142,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
         _selectedFileBytes = bytes;
       });
     } catch (e) {
-      _showErrorSnackBar('Could not select file: $e');
+      _showErrorSnackBar(AppCopy.label('Could not select file: {value1}', {'value1': (e).toString()}));
     }
   }
 
@@ -173,13 +173,13 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
 
         if (bytes == null || bytes.isEmpty) {
           _showErrorSnackBar(
-            'Unable to read the selected file. Please choose another file or remove the attachment.',
+            AppCopy.label('Unable to read the selected file. Please choose another file or remove the attachment.'),
           );
           return;
         }
         if (bytes.length > maxInrAttachmentBytes) {
           _showErrorSnackBar(
-            'File is too large. Maximum allowed size is 10 MB.',
+            AppCopy.label('File is too large. Maximum allowed size is 10 MB.'),
           );
           return;
         }
@@ -233,7 +233,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     if (picked != null && picked != _selectedDate) {
       setState(() {
         _selectedDate = picked;
-        _testDateController.text = DateFormat('dd-MM-yyyy').format(picked);
+        _testDateController.text = DateFormat('dd-MM-yyyy', 'en_US').format(picked);
       });
     }
   }
@@ -277,6 +277,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
             _selectedDate = DateTime.now();
             _testDateController.text = DateFormat(
               'dd-MM-yyyy',
+              'en_US',
             ).format(_selectedDate);
           });
         },
@@ -286,7 +287,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
             _progress = null;
             _failure = error is ApiException
                 ? error.message
-                : 'Could not confirm submission. Check previous reports before retrying.';
+                : AppCopy.label('Could not confirm submission. Check previous reports before retrying.');
           });
         },
       ),
@@ -301,12 +302,12 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
         final progressValue = (_progress ?? 0.0).clamp(0.0, 1.0);
         final progressPct = (progressValue * 100).floor();
         final busyLabel = _selectedFile == null
-            ? 'Submitting report…'
+            ? AppCopy.label('Submitting report…')
             : _progress == null
-            ? 'Preparing upload…'
+            ? AppCopy.label('Preparing upload…')
             : _progress == 1
-            ? 'Saving report…'
-            : 'Uploading $progressPct%…';
+            ? AppCopy.label('Saving report…')
+            : AppCopy.label('Uploading {value1}%…', {'value1': (progressPct).toString()});
 
         final submit = SizedBox(
           width: double.infinity,
@@ -367,7 +368,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                       Flexible(
                         child: Text(
                           _failure != null
-                              ? 'Retry submission'
+                              ? AppCopy.label('Retry submission')
                               : AppCopy.text('text.submit_inr_report_fa005c04'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -448,7 +449,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                         decimal: true,
                                       ),
                                   decoration: _inputDecoration(
-                                    'Enter INR value',
+                                    AppCopy.label('Enter INR value'),
                                   ),
                                   validator: validateUpdateInrValue,
                                 ),
@@ -493,7 +494,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                 Semantics(
                                   button: true,
                                   label: _selectedFile != null
-                                      ? 'Selected file ${_selectedFile!.name}. Tap to change.'
+                                      ? AppCopy.label('Selected file {value1}. Tap to change.', {'value1': (_selectedFile!.name).toString()})
                                       : AppCopy.text(
                                           'text.select_a_file_60669be0',
                                         ),
@@ -692,7 +693,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                                                   width: 4,
                                                                 ),
                                                                 Text(
-                                                                  'Preview · ${(bytes.length / 1024).ceil()} KB',
+                                                                  AppCopy.label('Preview · {value1} KB', {'value1': ((bytes.length / 1024).ceil()).toString()}),
                                                                   style: const TextStyle(
                                                                     fontSize:
                                                                         11.5,
@@ -720,7 +721,7 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                                     key: const ValueKey(
                                                       'clear-selected-file',
                                                     ),
-                                                    tooltip: 'Remove file',
+                                                    tooltip: AppCopy.label('Remove file'),
                                                     visualDensity:
                                                         VisualDensity.compact,
                                                     icon: const Icon(
@@ -766,11 +767,11 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                                               Expanded(
                                                                 child: Text(
                                                                   _progress == 1
-                                                                      ? 'Upload sent · Saving report…'
+                                                                      ? AppCopy.label('Upload sent · Saving report…')
                                                                       : _progress ==
                                                                             null
-                                                                      ? 'Preparing upload…'
-                                                                      : 'Uploading attachment…',
+                                                                      ? AppCopy.label('Preparing upload…')
+                                                                      : AppCopy.label('Uploading attachment…'),
                                                                   style: const TextStyle(
                                                                     fontSize:
                                                                         12,
@@ -1314,12 +1315,12 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                             children: [
                               Text(
                                 expanded
-                                    ? 'Hide details'
+                                    ? AppCopy.label('Hide details')
                                     : hasNotes && hasFile
-                                    ? 'Notes and attachment'
+                                    ? AppCopy.label('Notes and attachment')
                                     : hasNotes
-                                    ? 'Doctor notes'
-                                    : 'Attachment',
+                                    ? AppCopy.label('Doctor notes')
+                                    : AppCopy.label('Attachment'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,

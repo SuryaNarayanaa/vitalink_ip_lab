@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/symptoms.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/index.dart';
@@ -36,16 +37,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
 
   // Side effects checkboxes
   final Map<String, bool> _sideEffects = {
-    'Heavy Menstrual Bleeding': false,
-    'Black or Bloody Stool': false,
-    'Severe Headache': false,
-    'Severe Stomach Pain': false,
-    'Joint Pain, Discomfort or Swelling': false,
-    'Vomiting of Blood': false,
-    'Coughing up Blood': false,
-    'Bruising without Injury': false,
-    'Dizziness or Weakness': false,
-    'Vision Changes': false,
+    for (final code in symptomLabels.keys) code: false,
   };
 
   @override
@@ -162,10 +154,10 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            _buildTabItem(0, 'Side Effects'),
-            _buildTabItem(1, 'Illness'),
-            _buildTabItem(2, 'Lifestyle'),
-            _buildTabItem(3, 'Other Meds'),
+            _buildTabItem(0, AppCopy.label('Side Effects')),
+            _buildTabItem(1, AppCopy.label('Illness')),
+            _buildTabItem(2, AppCopy.label('Lifestyle')),
+            _buildTabItem(3, AppCopy.label('Other Meds')),
           ],
         ),
       ),
@@ -223,7 +215,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
             // Checkboxes
             ..._sideEffects.keys.map((effect) {
               return CheckboxListTile(
-                title: Text(effect, style: const TextStyle(fontSize: 14)),
+                title: Text(AppCopy.label(symptomLabels[effect]!), style: const TextStyle(fontSize: 14)),
                 value: _sideEffects[effect],
                 onChanged: (value) {
                   setState(() {
@@ -313,8 +305,8 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
     return _buildTextInputTab(
       'ILLNESS',
       _illnessController,
-      'Report any illness or health condition',
-      'Describe your illness, symptoms, and when they started...',
+      AppCopy.label('Report any illness or health condition'),
+      AppCopy.label('Describe your illness, symptoms, and when they started...'),
     );
   }
 
@@ -322,8 +314,8 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
     return _buildTextInputTab(
       'LIFESTYLE',
       _lifestyleController,
-      'Report lifestyle changes',
-      'Describe any changes in diet, exercise, sleep patterns, stress levels, etc...',
+      AppCopy.label('Report lifestyle changes'),
+      AppCopy.label('Describe any changes in diet, exercise, sleep patterns, stress levels, etc...'),
     );
   }
 
@@ -331,8 +323,8 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
     return _buildTextInputTab(
       'OTHER_MEDS',
       _otherMedsController,
-      'Report other medications',
-      'List any new medications, supplements, or over-the-counter drugs you are taking...',
+      AppCopy.label('Report other medications'),
+      AppCopy.label('List any new medications, supplements, or over-the-counter drugs you are taking...'),
     );
   }
 
@@ -471,7 +463,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
 
     String description = '';
     if (selectedEffects.isNotEmpty) {
-      description = selectedEffects.join(', ');
+      description = selectedEffects.map((code) => symptomLabels[code]!).join(', ');
     }
     if (_sideEffectsController.text.trim().isNotEmpty) {
       if (description.isNotEmpty) {
@@ -496,7 +488,8 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
       return;
     }
 
-    mutation.mutate({'type': 'SIDE_EFFECT', 'description': description});
+    mutation.mutate({'type': 'SIDE_EFFECT', 'description': description,
+      if (selectedEffects.isNotEmpty) 'symptom_codes': selectedEffects});
   }
 
   Future<void> _submitHealthLog(Map<String, dynamic> variables) async {
@@ -504,6 +497,7 @@ class _PatientHealthReportsPageState extends State<PatientHealthReportsPage> {
         .submitHealthLog(
           type: variables['type'] as String,
           description: variables['description'] as String,
+          symptomCodes: variables['symptom_codes'] as List<String>?,
         );
   }
 

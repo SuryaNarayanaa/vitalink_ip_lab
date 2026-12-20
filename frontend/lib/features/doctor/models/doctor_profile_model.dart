@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 class DoctorProfileModel {
   final String id;
   final String name;
@@ -35,11 +36,11 @@ class DoctorProfileModel {
       id: (profileId?['_id'] ?? doctor?['_id'] ?? '').toString(),
       name: (profileId?['name']?.toString().trim().isNotEmpty == true)
           ? profileId!['name'].toString().trim()
-          : 'Unknown',
+          : AppCopy.label('Unknown'),
       department:
           (profileId?['department']?.toString().trim().isNotEmpty == true)
           ? profileId!['department'].toString().trim()
-          : 'General',
+          : AppCopy.label('General'),
       contactNumber: (contact != null && contact.isNotEmpty) ? contact : null,
       profilePictureUrl:
           (picture != null && picture.isNotEmpty) ? picture : null,

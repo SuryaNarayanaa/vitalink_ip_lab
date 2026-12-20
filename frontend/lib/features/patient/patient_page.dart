@@ -134,7 +134,7 @@ class _PatientPageState extends State<PatientPage> {
                               'text.age_value1_gender_value2_35f49993',
                               arguments: {
                                 'value1': (profile['age']).toString(),
-                                'value2': (profile['gender']).toString(),
+                                'value2': AppCopy.label((profile['gender']).toString()),
                               },
                             ),
                             style: TextStyle(
@@ -349,15 +349,15 @@ class _PatientPageState extends State<PatientPage> {
                     _buildSectionCard(
                       child: _buildSummaryTable([
                         {
-                          'label': 'Assigned Doctor',
-                          'value': profile['doctorName'] ?? 'Unassigned',
+                          'label': AppCopy.label('Assigned Doctor'),
+                          'value': profile['doctorName'] ?? AppCopy.label('Unassigned'),
                         },
                         {
-                          'label': 'Primary Caregiver',
+                          'label': AppCopy.label('Primary Caregiver'),
                           'value': profile['caregiver'] ?? 'N/A',
                         },
                         {
-                          'label': 'Assigned Therapy',
+                          'label': AppCopy.label('Assigned Therapy'),
                           'value': _displayTherapyDrug(profile['therapyDrug']),
                         },
                       ]),
@@ -413,39 +413,39 @@ class _PatientPageState extends State<PatientPage> {
                           ),
                           PortalLayout.sectionSpacerTight,
                           _buildHealthNote(
-                            'Side Effects',
+                            AppCopy.label('Side Effects'),
                             _monitoringValue(
                               profile,
                               type: 'SIDE_EFFECT',
                               mappedKey: 'sideEffects',
-                              fallback: 'None Reported',
+                              fallback: AppCopy.label('None Reported'),
                             ),
                           ),
                           _buildHealthNote(
-                            'Lifestyle',
+                            AppCopy.label('Lifestyle'),
                             _monitoringValue(
                               profile,
                               type: 'LIFESTYLE',
                               mappedKey: 'lifestyleChanges',
-                              fallback: 'Not recorded',
+                              fallback: AppCopy.label('Not recorded'),
                             ),
                           ),
                           _buildHealthNote(
-                            'Other Meds',
+                            AppCopy.label('Other Meds'),
                             _monitoringValue(
                               profile,
                               type: 'OTHER_MEDS',
                               mappedKey: 'otherMedication',
-                              fallback: 'Not recorded',
+                              fallback: AppCopy.label('Not recorded'),
                             ),
                           ),
                           _buildHealthNote(
-                            'Illness',
+                            AppCopy.label('Illness'),
                             _monitoringValue(
                               profile,
                               type: 'ILLNESS',
                               mappedKey: 'prolongedIllness',
-                              fallback: 'Not recorded',
+                              fallback: AppCopy.label('Not recorded'),
                             ),
                           ),
                         ],
@@ -457,15 +457,15 @@ class _PatientPageState extends State<PatientPage> {
                     _buildSectionCard(
                       child: _buildSummaryTable([
                         {
-                          'label': 'Patient Phone',
+                          'label': AppCopy.label('Patient Phone'),
                           'value': profile['phone'] ?? 'N/A',
                         },
                         {
-                          'label': 'Emergency Kin',
+                          'label': AppCopy.label('Emergency Kin'),
                           'value': profile['kinName'] ?? 'N/A',
                         },
                         {
-                          'label': 'Kin Contact',
+                          'label': AppCopy.label('Kin Contact'),
                           'value': profile['kinPhone'] ?? 'N/A',
                         },
                       ]),
@@ -812,7 +812,7 @@ class _PatientPageState extends State<PatientPage> {
                         ),
                       ),
                       child: Text(
-                        day,
+                        AppCopy.label(day[0]+day.substring(1).toLowerCase()),
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14,
@@ -846,7 +846,7 @@ class _PatientPageState extends State<PatientPage> {
 
   String _displayTherapyDrug(dynamic raw) {
     final text = raw?.toString().trim() ?? '';
-    if (text.isEmpty || text.toUpperCase() == 'N/A') return 'Not recorded';
+    if (text.isEmpty || text.toUpperCase() == 'N/A') return AppCopy.label('Not recorded');
     return text;
   }
 
@@ -970,20 +970,20 @@ class PatientInrContext extends StatelessWidget {
   final num? max;
   @override
   Widget build(BuildContext context) {
-    final validTarget = patientTargetDisplay(min, max) != 'Not recorded';
+    final validTarget = patientTargetDisplay(min, max) != AppCopy.label('Not recorded');
     final hasReading = reading != null && reading!.isFinite && reading! > 0;
     final within =
         hasReading && validTarget && reading! >= min! && reading! <= max!;
     final outOfRange = hasReading && validTarget && !within;
     final label = !hasReading
-        ? 'No INR recorded'
+        ? AppCopy.label('No INR recorded')
         : !validTarget
-        ? 'INR target not available'
+        ? AppCopy.label('INR target not available')
         : reading! < min!
-        ? 'Latest INR: Below target'
+        ? AppCopy.label('Latest INR: Below target')
         : reading! > max!
-        ? 'Latest INR: Above target'
-        : 'Latest INR: Within target';
+        ? AppCopy.label('Latest INR: Above target')
+        : AppCopy.label('Latest INR: Within target');
     final bgColor = within
         ? const Color(0xFFDCFCE7)
         : outOfRange
@@ -1025,7 +1025,7 @@ String patientTargetDisplay(num? min, num? max) {
       !max.isFinite ||
       min <= 0 ||
       min >= max) {
-    return 'Not recorded';
+    return AppCopy.label('Not recorded');
   }
   return '$min - $max';
 }

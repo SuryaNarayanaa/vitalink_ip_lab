@@ -213,7 +213,8 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
         final fetchedUnread = updatesQuery.data;
         final unreadDoctorUpdates =
             fetchedUnread ?? _lastObservedUnreadCount ?? 0;
-        if (fetchedUnread != null && fetchedUnread != _lastObservedUnreadCount) {
+        if (fetchedUnread != null &&
+            fetchedUnread != _lastObservedUnreadCount) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             _maybeShowUnreadPopup(fetchedUnread);
@@ -310,9 +311,7 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
           title: Text(AppCopy.text('text.new_doctor_updates_9bf78676')),
           content: Text(
             unreadCount == 1
-                ? AppCopy.text(
-                    'text.you_have_1_unread_doctor_update_9c99f3be',
-                  )
+                ? AppCopy.text('text.you_have_1_unread_doctor_update_9c99f3be')
                 : AppCopy.text(
                     'text.you_have_value1_unread_doctor_updates_dc0fdf58',
                     arguments: {'value1': (unreadCount).toString()},
@@ -394,12 +393,12 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
     _seenAnnouncementIds.add(id!);
 
     final title = notification['title']?.toString().trim().isNotEmpty == true
-        ? notification['title']!.toString()
-        : 'System announcement';
+        ? AppCopy.notification(notification,'title')
+        : AppCopy.label('System announcement');
     final message =
         notification['message']?.toString().trim().isNotEmpty == true
-        ? notification['message']!.toString()
-        : 'You have a new system notification.';
+        ? AppCopy.notification(notification,'message')
+        : AppCopy.label('You have a new system notification.');
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

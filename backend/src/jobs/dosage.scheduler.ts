@@ -102,7 +102,7 @@ export async function runDosageReminderPass(
           user_type: 'PATIENT',
           is_active: true,
         })
-          .select('_id profile_id user_type is_active')
+          .select('_id profile_id user_type is_active preferred_locale')
           .lean(),
       ])
 
@@ -141,12 +141,13 @@ export async function runDosageReminderPass(
           const reminderKey = `dosage:${userId}:${dueWindow}`
           // In-app notification may include therapy details; push delivery is
           // sanitized separately in notification-delivery.service.
-          const title = copy('notification.dosage.title')
-          const message = copy('notification.dosage.message', { drugName, dose })
+          const title = copy('notification.dosage.title', {}, user.preferred_locale)
+          const message = copy('notification.dosage.message', { drugName, dose }, user.preferred_locale)
           const data = {
             route: 'patient-take-dosage',
             patientId: String(patient._id),
             reminderType: 'dosage',
+            template_key: 'dosage', drugName, dose: String(dose),
             dueWindow,
           }
 

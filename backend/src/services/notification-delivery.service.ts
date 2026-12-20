@@ -1,4 +1,4 @@
-import { getServerCopy } from '@alias/services/presentation-copy.service'
+import { getServerCopy, translateTemplate } from '@alias/services/presentation-copy.service'
 import { config } from '@alias/config'
 import crypto from 'crypto'
 import NotificationDelivery, {
@@ -655,6 +655,7 @@ export type SafePushPayloadInput = {
   type?: unknown
   changeType?: unknown
   recipientUserType?: unknown
+  language?: string
   copy: (key: string) => string
 }
 
@@ -668,93 +669,96 @@ export function buildSafePushPayload(input: SafePushPayloadInput): PushPayload {
   const changeType = String(input.changeType ?? '').trim()
   const recipientUserType = String(input.recipientUserType ?? '').trim().toUpperCase()
   const data = { notification_id: String(input.notificationId) }
+  const translate = (text: string) => translateTemplate(
+    recipientUserType === 'ADMIN' ? 'en' : input.language, text, text,
+  )
 
   switch (type) {
     case NotificationType.REPORT_AVAILABLE:
       return {
-        title: 'New INR Report',
-        body: 'A patient uploaded their INR report.',
+        title: translate('New INR Report'),
+        body: translate('A patient uploaded their INR report.'),
         data,
       }
     case NotificationType.DOCTOR_UPDATE:
       switch (changeType) {
         case 'NEXT_REVIEW_UPDATED':
           return {
-            title: 'Review Date Scheduled',
-            body: 'Your review date has been set.',
+            title: translate('Review Date Scheduled'),
+            body: translate('Your review date has been set.'),
             data,
           }
         case 'DOSAGE_UPDATED':
           return {
-            title: 'Dosage Plan Updated',
-            body: 'Your doctor updated your dosage schedule.',
+            title: translate('Dosage Plan Updated'),
+            body: translate('Your doctor updated your dosage schedule.'),
             data,
           }
         case 'REPORT_UPDATED':
           return {
-            title: 'Report Reviewed',
-            body: 'Your doctor reviewed your INR report.',
+            title: translate('Report Reviewed'),
+            body: translate('Your doctor reviewed your INR report.'),
             data,
           }
         case 'INSTRUCTIONS_UPDATED':
           return {
-            title: 'Care Instructions Updated',
-            body: 'Your doctor updated your care instructions.',
+            title: translate('Care Instructions Updated'),
+            body: translate('Your doctor updated your care instructions.'),
             data,
           }
         case 'DOCTOR_REASSIGNED':
           return {
-            title: 'Care Team Updated',
-            body: 'Your assigned doctor has been updated.',
+            title: translate('Care Team Updated'),
+            body: translate('Your assigned doctor has been updated.'),
             data,
           }
         default:
           return {
-            title: 'Care Plan Update',
-            body: 'Your doctor shared a new care update.',
+            title: translate('Care Plan Update'),
+            body: translate('Your doctor shared a new care update.'),
             data,
           }
       }
     case NotificationType.PATIENT_REASSIGNED:
       return {
-        title: 'Patient Assigned',
-        body: 'A patient has been assigned to your roster.',
+        title: translate('Patient Assigned'),
+        body: translate('A patient has been assigned to your roster.'),
         data,
       }
     case NotificationType.DOSAGE_REMINDER:
       return {
-        title: 'Dosage Reminder',
-        body: 'Time to take and log your scheduled dose.',
+        title: translate('Dosage Reminder'),
+        body: translate('Time to take and log your scheduled dose.'),
         data,
       }
     case NotificationType.INR_REMINDER:
       return {
-        title: 'INR Test Reminder',
-        body: 'Your next INR test is due. Open VitaLink to submit a report.',
+        title: translate('INR Test Reminder'),
+        body: translate('Your next INR test is due. Open VitaLink to submit a report.'),
         data,
       }
     case NotificationType.APPOINTMENT_REMINDER:
       return {
-        title: 'Upcoming Review',
-        body: 'You have an upcoming clinic review scheduled.',
+        title: translate('Upcoming Review'),
+        body: translate('You have an upcoming clinic review scheduled.'),
         data,
       }
     case NotificationType.CRITICAL_ALERT:
       return recipientUserType === 'DOCTOR'
         ? {
-            title: 'Patient Adherence Alert',
-            body: 'A patient on your roster has missed scheduled doses.',
+            title: translate('Patient Adherence Alert'),
+            body: translate('A patient on your roster has missed scheduled doses.'),
             data,
           }
         : {
-            title: 'Missed Dose Alert',
-            body: 'You have missed scheduled doses. Open VitaLink to check your plan.',
+            title: translate('Missed Dose Alert'),
+            body: translate('You have missed scheduled doses. Open VitaLink to check your plan.'),
             data,
           }
     case NotificationType.SYSTEM_ANNOUNCEMENT:
       return {
-        title: 'VitaLink Announcement',
-        body: 'A new system announcement is available.',
+        title: translate('VitaLink Announcement'),
+        body: translate('A new system announcement is available.'),
         data,
       }
     default:
@@ -854,7 +858,7 @@ export async function processNotificationDelivery(deliveryId: string): Promise<{
       return { outcome: 'skipped' }
     }
     const recipient = await User.findById(delivery.user_id)
-      .select('is_active user_type profile_id')
+      .select('is_active user_type profile_id preferred_locale')
       .lean()
     if (!recipient || !recipient.is_active || !await hasActiveHospitalAccess(recipient)) {
       const previouslyDelivered = (delivery.delivered_device_token_ids ?? []).length > 0
@@ -886,7 +890,8 @@ export async function processNotificationDelivery(deliveryId: string): Promise<{
       type: parent.type,
       changeType: parentDataRecord?.change_type,
       recipientUserType: recipient.user_type,
-      copy,
+      language: recipient.preferred_locale,
+      copy: key => translateTemplate(recipient.user_type === 'ADMIN' ? 'en' : recipient.preferred_locale, key, copy(key)),
     })
     const result = await sendPushToUser(
       String(delivery.user_id),

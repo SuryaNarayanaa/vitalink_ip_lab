@@ -94,12 +94,12 @@ class _DosageEditorState extends State<DosageEditor> {
         final text = _controllers[key]?.text.trim() ?? '';
         final parsed = double.tryParse(text);
         if (parsed == null || !parsed.isFinite || parsed <= 0) {
-          return 'Enter a valid positive dose (> 0 mg) for $label.';
+          return AppCopy.label('Enter a valid positive dose (> 0 mg) for {value1}.', {'value1': (AppCopy.label(label)).toString()});
         }
       }
     }
     if (enabledCount == 0) {
-      return 'Enable at least one day with a positive dose.';
+      return AppCopy.label('Enable at least one day with a positive dose.');
     }
     return null;
   }
@@ -221,7 +221,7 @@ class _DosageEditorState extends State<DosageEditor> {
         ..._days.map((day) {
           final (key, label) = day;
           return _DosageRow(
-            label: label,
+            label: AppCopy.label(label),
             dayKey: key,
             controller: _controllers[key]!,
             enabled: _enabled[key] ?? false,
@@ -339,7 +339,7 @@ class _DosageRow extends StatelessWidget {
         children: [
           // Toggle switch
           Semantics(
-            label: 'Enable $label dosage',
+            label: AppCopy.label('Enable {value1} dosage', {'value1': (AppCopy.label(label)).toString()}),
             toggled: enabled,
             child: Switch(
               value: enabled,
@@ -600,7 +600,7 @@ class DosageDisplay extends StatelessWidget {
               SizedBox(
                 width: 45,
                 child: Text(
-                  label,
+                  AppCopy.label(label),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,

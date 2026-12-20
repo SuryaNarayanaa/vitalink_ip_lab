@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/app/routers.dart';
@@ -50,6 +51,9 @@ class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
         return const _BootstrapDestination(AppRoutes.login);
       }
 
+      AppProperties.instance.beginSession(
+        admin: user.isAdmin, preferred: userJson['preferred_locale'] as String?,
+      );
       // Password policy gate: only /auth/change-password is usable until
       // the temporary or expired password is replaced.
       if (user.mustChangePassword) {
@@ -84,6 +88,7 @@ class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
   }
 
   Future<void> _cleanupSession() async {
+    AppProperties.instance.endSession();
     try {
       await _storage.clearAuthData();
     } catch (_) {

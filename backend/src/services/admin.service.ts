@@ -2355,8 +2355,9 @@ export async function reassignPatient(patientLoginId: string, newDoctorId: strin
     patientUserId: patientUser._id,
     changedByDoctorId: actorUserId(actor) || doctorUser._id,
     changeType: 'DOCTOR_REASSIGNED',
-    title: (await getServerCopy())('notification.reassigned.title'),
-    message: (await getServerCopy())('notification.reassigned.message', { doctor: doctorProfile.name || doctorUser.login_id }),
+    templateParams: { doctor: doctorProfile.name || doctorUser.login_id },
+    title: (await getServerCopy(patientUser.preferred_locale))('notification.reassigned.title'),
+    message: (await getServerCopy(patientUser.preferred_locale))('notification.reassigned.message', { doctor: doctorProfile.name || doctorUser.login_id }),
     changedFields: ['assigned_doctor_id'],
   })
 

@@ -75,8 +75,8 @@ class ApiException implements Exception {
 
   String get actionLabel {
     if (shouldReturnToLogin) return AppCopy.text('text.back_to_login_78247cd6');
-    if (canRetry) return 'Retry';
-    return 'Dismiss';
+    if (canRetry) return AppCopy.label('Retry');
+    return AppCopy.label('Dismiss');
   }
 
   static String _defaultTitle(ApiErrorKind kind) {
@@ -210,6 +210,15 @@ class ApiClient {
   void _configureInterceptors() {
     _dio.interceptors.add(
       InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final settings = AppProperties.instance;
+          if (settings.hasAccount ||
+              settings.explicitChoice ||
+              settings.language != 'en') {
+            options.headers['Accept-Language'] = settings.language;
+          }
+          handler.next(options);
+        },
         onError: (error, handler) async {
           if (_shouldHandleUnauthorized(error)) {
             try {
@@ -695,11 +704,19 @@ class ApiClient {
     Map<String, dynamic> body,
   ) {
     final statusCode = response.statusCode ?? 500;
-    final serverMessage = _firstString([
+    final originalMessage = _firstString([
       body['message'],
       body['error'],
       body['detail'],
     ]);
+    final details = _safeStructuredDetails(body);
+    final serverMessage = AppProperties.instance.language == 'en'
+        ? originalMessage
+        : switch (details?['code'] ?? body['code']) {
+            'INVALID_CREDENTIALS' => AppCopy.label('Invalid login ID or password.'),
+            'INVALID_OTP' => AppCopy.label('Invalid verification code.'),
+            _ => originalMessage == null ? null : AppCopy.label(originalMessage),
+          };
     final isDeprecated = response.headers.value('deprecation') == 'true';
     final sunset = response.headers.value('sunset');
     final apiVersion = response.headers.value('x-api-version');
@@ -714,7 +731,7 @@ class ApiClient {
 
     if (isDeprecated && statusCode < 400) {
       return ApiException(
-        'This app is using an older API path. Please update the app or contact support.',
+        AppCopy.label('This app is using an older API path. Please update the app or contact support.'),
         statusCode: statusCode,
         kind: ApiErrorKind.deprecatedApi,
         isDeprecatedApi: true,
@@ -728,7 +745,7 @@ class ApiClient {
       case 400:
         return ApiException(
           _sanitizeServerMessage(
-            serverMessage ?? 'The request has invalid or missing details.',
+            serverMessage ?? AppCopy.label('The request has invalid or missing details.'),
           ),
           statusCode: statusCode,
           kind: ApiErrorKind.badRequest,
@@ -738,7 +755,7 @@ class ApiClient {
       case 401:
         return ApiException(
           _sanitizeServerMessage(
-            serverMessage ?? 'Your session has expired. Please sign in again.',
+            serverMessage ?? AppCopy.label('Your session has expired. Please sign in again.'),
           ),
           statusCode: statusCode,
           kind: ApiErrorKind.unauthorized,
@@ -748,7 +765,7 @@ class ApiClient {
         );
       case 403:
         final sanitized = _sanitizeServerMessage(
-          serverMessage ?? 'You do not have access to this action.',
+          serverMessage ?? AppCopy.label('You do not have access to this action.'),
         );
         final exception = ApiException(
           sanitized,
@@ -757,7 +774,7 @@ class ApiClient {
           apiVersion: apiVersion,
           supportedVersions: supportedVersions,
         );
-        if (isPasswordChangeRequiredMessage(serverMessage) ||
+        if (isPasswordChangeRequiredMessage(originalMessage) ||
             isPasswordChangeRequiredMessage(sanitized)) {
           if (!_isPasswordChangeRecoveryPath(response.requestOptions.path)) {
             _notifyPasswordChangeRequired();
@@ -770,7 +787,7 @@ class ApiClient {
         return ApiException(
           _sanitizeServerMessage(
             serverMessage ??
-                'This sign-in step expired. Return to login and try again.',
+                AppCopy.label('This sign-in step expired. Return to login and try again.'),
           ),
           statusCode: statusCode,
           kind: ApiErrorKind.gone,
@@ -781,7 +798,7 @@ class ApiClient {
         return ApiConflictException(
           _sanitizeServerMessage(
             serverMessage ??
-                'This record changed after you opened it. Review the latest version and try again.',
+                AppCopy.label('This record changed after you opened it. Review the latest version and try again.'),
           ),
           statusCode: statusCode,
           apiVersion: apiVersion,
@@ -791,10 +808,10 @@ class ApiClient {
       case 404:
         return ApiException(
           hasApiRouteHint
-              ? 'This screen is calling an API route that is not available. Please update the app or contact support.'
+              ? AppCopy.label('This screen is calling an API route that is not available. Please update the app or contact support.')
               : _sanitizeServerMessage(
                   serverMessage ??
-                      'The requested record or service was not found.',
+                      AppCopy.label('The requested record or service was not found.'),
                 ),
           statusCode: statusCode,
           kind: ApiErrorKind.notFound,
@@ -808,7 +825,7 @@ class ApiClient {
         return ApiException(
           _sanitizeServerMessage(
             serverMessage ??
-                'The selected file or request is larger than allowed.',
+                AppCopy.label('The selected file or request is larger than allowed.'),
           ),
           statusCode: statusCode,
           kind: ApiErrorKind.requestTooLarge,
@@ -819,7 +836,7 @@ class ApiClient {
         return ApiException(
           _sanitizeServerMessage(
             serverMessage ??
-                'This account is temporarily locked because of repeated failed login attempts. Try again later or contact an administrator.',
+                AppCopy.label('This account is temporarily locked because of repeated failed login attempts. Try again later or contact an administrator.'),
           ),
           statusCode: statusCode,
           kind: ApiErrorKind.locked,
@@ -831,7 +848,7 @@ class ApiClient {
         return ApiException(
           _sanitizeServerMessage(
             serverMessage ??
-                'Too many attempts. Please wait before trying again.',
+                AppCopy.label('Too many attempts. Please wait before trying again.'),
           ),
           statusCode: statusCode,
           kind: ApiErrorKind.rateLimited,
@@ -844,7 +861,7 @@ class ApiClient {
           return ApiException(
             _sanitizeServerMessage(
               serverMessage ??
-                  'The server could not complete the request. Please try again in a moment.',
+                  AppCopy.label('The server could not complete the request. Please try again in a moment.'),
             ),
             statusCode: statusCode,
             kind: ApiErrorKind.server,
@@ -853,7 +870,7 @@ class ApiClient {
           );
         }
         return ApiException(
-          _sanitizeServerMessage(serverMessage ?? 'Request failed'),
+          _sanitizeServerMessage(serverMessage ?? AppCopy.label('Request failed')),
           statusCode: statusCode,
           kind: ApiErrorKind.unknown,
           apiVersion: apiVersion,
@@ -934,7 +951,7 @@ class ApiClient {
 
     if (_isConnectionFailure(e)) {
       return _sanitizeServerMessage(
-        'Unable to reach the server. Check your internet connection and try again.',
+        AppCopy.label('Unable to reach the server. Check your internet connection and try again.'),
       );
     }
 
@@ -1008,7 +1025,7 @@ class ApiClient {
 
   String _sanitizeServerMessage(String? raw) {
     final message = (raw == null || raw.trim().isEmpty)
-        ? 'Request failed'
+        ? AppCopy.label('Request failed')
         : raw;
 
     // Flutter Web often wraps CORS/TLS/DNS failures in this XHR onError text.

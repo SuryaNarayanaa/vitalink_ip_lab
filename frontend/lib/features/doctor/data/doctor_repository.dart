@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/constants/strings.dart';
 import 'package:frontend/core/network/api_client.dart';
 import 'package:frontend/features/doctor/models/doctor_profile_model.dart';
@@ -16,7 +17,7 @@ class DoctorRepository {
     final patients = response['patients'];
     if (patients is! List) {
       throw ApiException(
-        'Patients payload is malformed',
+        AppCopy.label('Patients payload is malformed'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -43,7 +44,7 @@ class DoctorRepository {
     final patient = response['patient'];
     if (patient is! Map) {
       throw ApiException(
-        'Patient detail payload is incomplete',
+        AppCopy.label('Patient detail payload is incomplete'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -82,7 +83,7 @@ class DoctorRepository {
     final inrHistory = response['inr_history'];
     if (inrHistory is! List) {
       throw ApiException(
-        'Patient reports payload is malformed',
+        AppCopy.label('Patient reports payload is malformed'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -117,7 +118,7 @@ class DoctorRepository {
     final doctors = response['doctors'];
     if (doctors is! List) {
       throw ApiException(
-        'Doctors list payload is malformed',
+        AppCopy.label('Doctors list payload is malformed'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -147,7 +148,7 @@ class DoctorRepository {
     final rawData = raw['data'];
     if (rawData is! Map) {
       throw ApiException(
-        'Notifications payload is malformed',
+        AppCopy.label('Notifications payload is malformed'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -155,7 +156,7 @@ class DoctorRepository {
     final rawList = data['notifications'];
     if (rawList is! List) {
       throw ApiException(
-        'Notifications list payload is malformed',
+        AppCopy.label('Notifications list payload is malformed'),
         kind: ApiErrorKind.malformedResponse,
       );
     }
@@ -163,7 +164,8 @@ class DoctorRepository {
       final row = Map<String, dynamic>.from(item);
       return {
         'id': row['_id']?.toString() ?? '',
-        'title': row['title']?.toString() ?? 'Notification',
+        'data': row['data'],
+        'title': row['title']?.toString() ?? AppCopy.label('Notification'),
         'message': row['message']?.toString() ?? '',
         'type': row['type']?.toString() ?? 'GENERAL',
         'priority': row['priority']?.toString() ?? 'MEDIUM',

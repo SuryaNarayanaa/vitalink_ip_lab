@@ -1,3 +1,4 @@
+import 'package:frontend/core/config/app_properties.dart';
 class PatientModel {
   final String id;
   final String name;
@@ -31,14 +32,14 @@ class PatientModel {
         ? Map<String, dynamic>.from(json['attention'] as Map)
         : <String, dynamic>{};
     final condition = attention['outside_target'] == true
-        ? 'Outside patient target'
+        ? AppCopy.label('Outside patient target')
         : attention['outside_target'] == false
-        ? 'Within patient target'
-        : 'Target comparison unavailable';
+        ? AppCopy.label('Within patient target')
+        : AppCopy.label('Target comparison unavailable');
     final rawName = demographics?['name']?.toString().trim();
     return PatientModel(
       id: json['_id']?.toString() ?? '',
-      name: (rawName != null && rawName.isNotEmpty) ? rawName : 'Unknown',
+      name: (rawName != null && rawName.isNotEmpty) ? rawName : AppCopy.label('Unknown'),
       age: age,
       gender: demographics?['gender']?.toString(),
       opNumber: json['login_id']?.toString(),
@@ -50,13 +51,13 @@ class PatientModel {
   List<String> get attentionReasons =>
       (attention['reasons'] as List? ?? []).map((e) => e.toString()).toList();
 
-  static const reasonLabels = {
-    'reports_pending': 'Reports awaiting review',
-    'review_overdue': 'Review overdue',
-    'review_today': 'Review due today',
-    'inr_monitoring_gap': 'INR monitoring gap',
-    'dose_recording_gap': 'Dose recording gaps',
-    'no_inr': 'No INR recorded',
-    'review_unknown': 'Review status unknown',
+  static Map<String, String> get reasonLabels => {
+    'reports_pending': AppCopy.label('Reports awaiting review'),
+    'review_overdue': AppCopy.label('Review overdue'),
+    'review_today': AppCopy.label('Review due today'),
+    'inr_monitoring_gap': AppCopy.label('INR monitoring gap'),
+    'dose_recording_gap': AppCopy.label('Dose recording gaps'),
+    'no_inr': AppCopy.label('No INR recorded'),
+    'review_unknown': AppCopy.label('Review status unknown'),
   };
 }

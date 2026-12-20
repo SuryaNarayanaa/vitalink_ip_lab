@@ -1,22 +1,22 @@
 [
   {
     "file": "frontend/lib/app/app.dart",
-    "line": 22,
+    "line": 32,
     "key": "branding.appName"
   },
   {
     "file": "frontend/lib/app/app.dart",
-    "line": 25,
+    "line": 35,
     "key": "theme.primary"
   },
   {
     "file": "frontend/lib/app/app.dart",
-    "line": 26,
+    "line": 36,
     "key": "theme.secondary"
   },
   {
     "file": "frontend/lib/app/app.dart",
-    "line": 27,
+    "line": 37,
     "key": "theme.accent"
   },
   {
@@ -116,37 +116,37 @@
   },
   {
     "file": "frontend/lib/core/network/api_client.dart",
-    "line": 304,
+    "line": 308,
     "key": "text.refresh_response_did_not_contain_valid_tokens_17a36bb9"
   },
   {
     "file": "frontend/lib/core/network/api_client.dart",
-    "line": 365,
+    "line": 369,
     "key": "text.access_token_refresh_failed_value1_b40cbc9f"
   },
   {
     "file": "frontend/lib/core/network/api_client.dart",
-    "line": 686,
+    "line": 692,
     "key": "text.request_timed_out_819ad5"
   },
   {
     "file": "frontend/lib/core/network/api_client.dart",
-    "line": 687,
+    "line": 693,
     "key": "text.cannot_reach_vitalink_eaed2779"
   },
   {
     "file": "frontend/lib/core/network/api_client.dart",
-    "line": 800,
+    "line": 814,
     "key": "text.api_route_not_found_c07f157f"
   },
   {
     "file": "frontend/lib/core/network/api_client.dart",
-    "line": 1014,
+    "line": 1028,
     "key": "text.unable_to_reach_the_server_please_try_again_in_a_10ab68bb"
   },
   {
     "file": "frontend/lib/core/network/api_client.dart",
-    "line": 1020,
+    "line": 1034,
     "key": "text.server_configuration_error_please_contact_suppor_90c935fd"
   },
   {
@@ -785,16 +785,6 @@
     "key": "text.retry_8036af59"
   },
   {
-    "file": "frontend/lib/core/widgets/common/api_error_state.dart",
-    "line": 187,
-    "key": "text.value1_minute_value2_cf7bb02c"
-  },
-  {
-    "file": "frontend/lib/core/widgets/common/api_error_state.dart",
-    "line": 195,
-    "key": "text.value1_second_value2_cc21bbc"
-  },
-  {
     "file": "frontend/lib/core/widgets/common/app_navbar.dart",
     "line": 70,
     "key": "asset.instituteLogo"
@@ -811,162 +801,167 @@
   },
   {
     "file": "frontend/lib/core/widgets/common/dosage_editor.dart",
-    "line": 120,
+    "line": 180,
     "key": "text.edit_c2c76cb1"
   },
   {
     "file": "frontend/lib/core/widgets/common/dosage_editor.dart",
-    "line": 167,
+    "line": 268,
     "key": "text.cancel_35afca3b"
   },
   {
     "file": "frontend/lib/core/widgets/common/dosage_editor.dart",
-    "line": 191,
+    "line": 293,
     "key": "text.save_changes_174a0119"
   },
   {
     "file": "frontend/lib/core/widgets/common/dosage_editor.dart",
-    "line": 357,
+    "line": 461,
     "key": "text.mg_6a2e2dcd"
   },
   {
     "file": "frontend/lib/core/widgets/common/dosage_editor.dart",
-    "line": 408,
+    "line": 513,
     "key": "text.no_dosage_prescribed_e15d704"
   },
   {
     "file": "frontend/lib/core/widgets/common/dosage_editor.dart",
-    "line": 446,
+    "line": 553,
     "key": "text.no_dosage_prescribed_e15d704"
   },
   {
     "file": "frontend/lib/core/widgets/common/dosage_editor.dart",
-    "line": 508,
+    "line": 616,
     "key": "text.value1_mg_ec8b8037"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 56,
+    "line": 73,
     "key": "text.dose_history_unavailable_refresh_the_patient_rec_b011c6fc"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 115,
+    "line": 327,
     "key": "text.dose_history_3df58db8"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 124,
+    "line": 337,
     "key": "text.dose_recording_by_day_value1_2963fc16"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 139,
+    "line": 352,
     "key": "text.month_a8761ba5"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 140,
+    "line": 353,
     "key": "text.last_value1_days_d2fb672a"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 158,
+    "line": 375,
     "key": "text.previous_month_d6437b6"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 172,
+    "line": 421,
     "key": "text.next_month_711101f6"
   },
   {
     "file": "frontend/lib/core/widgets/common/dose_history_card.dart",
-    "line": 201,
+    "line": 455,
     "key": "text.value1_taken_and_value2_not_recorded_2a342581"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 121,
+    "line": 146,
     "key": "text.report_file_b91e0fd7"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 133,
+    "line": 158,
     "key": "text.cannot_open_this_file_externally_e4152cb0"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 146,
+    "line": 171,
     "key": "text.error_opening_file_value1_348be11b"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 171,
+    "line": 196,
     "key": "text.close_cd86acc3"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 179,
+    "line": 204,
     "key": "text.pdf_report_7fc33bf1"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 180,
+    "line": 205,
     "key": "text.file_preview_db75cdb3"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 202,
+    "line": 227,
     "key": "text.zoom_out_8570fe3a"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 211,
+    "line": 236,
     "key": "text.zoom_in_a3583899"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 219,
+    "line": 244,
     "key": "text.open_externally_6c6bbb3f"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 243,
+    "line": 266,
     "key": "text.this_report_link_is_invalid_or_expired_df867650"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 253,
+    "line": 275,
     "key": "text.could_not_load_this_pdf_in_the_app_the_link_may__abb77d3"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 297,
+    "line": 321,
     "key": "text.loading_pdf_c87f749b"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 298,
+    "line": 322,
     "key": "text.loading_pdf_value1_ae98c980"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 320,
+    "line": 344,
     "key": "text.could_not_load_this_pdf_in_the_app_the_link_may__abb77d3"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 366,
+    "line": 392,
+    "key": "text.this_report_link_is_invalid_or_expired_df867650"
+  },
+  {
+    "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
+    "line": 404,
     "key": "text.could_not_load_this_image_in_the_app_the_link_ma_b0e005c6"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 387,
+    "line": 428,
     "key": "text.failed_to_load_image_eaf8ce9c"
   },
   {
     "file": "frontend/lib/core/widgets/common/file_preview_modal.dart",
-    "line": 472,
+    "line": 531,
     "key": "text.open_externally_6c6bbb3f"
   },
   {
@@ -986,657 +981,392 @@
   },
   {
     "file": "frontend/lib/core/widgets/common/logout_dialog.dart",
-    "line": 42,
+    "line": 70,
     "key": "text.logout_877a6a0b"
   },
   {
     "file": "frontend/lib/core/widgets/common/logout_dialog.dart",
-    "line": 66,
+    "line": 75,
+    "key": "text.close_cd86acc3"
+  },
+  {
+    "file": "frontend/lib/core/widgets/common/logout_dialog.dart",
+    "line": 97,
     "key": "text.are_you_sure_you_want_to_logout_ef0b4f08"
   },
   {
     "file": "frontend/lib/core/widgets/common/logout_dialog.dart",
-    "line": 80,
+    "line": 119,
     "key": "text.logout_877a6a0b"
   },
   {
     "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 45,
+    "line": 44,
     "key": "text.no_file_url_available_c71ad1a2"
   },
   {
     "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 66,
+    "line": 63,
     "key": "text.invalid_url_format_value1_916abf8e"
   },
   {
     "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 87,
+    "line": 91,
     "key": "text.error_opening_file_value1_348be11b"
   },
   {
     "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 194,
-    "key": "text.recorded_at_value1_443c286e"
-  },
-  {
-    "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 230,
+    "line": 217,
     "key": "text.inr_value1_e8fc32c4"
   },
   {
     "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 291,
+    "line": 281,
     "key": "text.clinical_notes_5498eb1d"
   },
   {
     "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 324,
+    "line": 314,
     "key": "text.view_pdf_a0211886"
   },
   {
     "file": "frontend/lib/core/widgets/common/premium_report_card.dart",
-    "line": 338,
+    "line": 328,
     "key": "text.review_report_9457244d"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_bottom_nav.dart",
-    "line": 70,
+    "line": 39,
     "key": "text.home_52f50eae"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_bottom_nav.dart",
-    "line": 76,
+    "line": 43,
     "key": "text.add_9dc3aa14"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_bottom_nav.dart",
-    "line": 83,
+    "line": 47,
     "key": "text.reports_769d4ae8"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_bottom_nav.dart",
-    "line": 89,
+    "line": 49,
+    "key": "text.reports_769d4ae8"
+  },
+  {
+    "file": "frontend/lib/core/widgets/doctor/doctor_bottom_nav.dart",
+    "line": 55,
     "key": "text.profile_cd17328e"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 96,
+    "line": 162,
     "key": "text.patients_7364b4f7"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 105,
+    "line": 195,
     "key": "text.contact_73ac94c3"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 252,
+    "line": 363,
     "key": "text.profile_information_8209ba9c"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 261,
-    "key": "text.name_fe07306"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 266,
-    "key": "text.department_90770c67"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 272,
+    "line": 367,
     "key": "text.contact_73ac94c3"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 278,
-    "key": "text.total_patients_170282a9"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 352,
+    "line": 422,
     "key": "text.edit_profile_44227f2c"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 366,
+    "line": 442,
+    "key": "text.change_password_87f6bf6e"
+  },
+  {
+    "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
+    "line": 458,
     "key": "text.logout_877a6a0b"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 482,
+    "line": 596,
     "key": "text.profile_updated_successfully_d53e34c6"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 553,
+    "line": 653,
     "key": "text.edit_profile_44227f2c"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 562,
+    "line": 661,
     "key": "text.update_your_profile_information_bcf9318c"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 616,
+    "line": 675,
+    "key": "text.close_cd86acc3"
+  },
+  {
+    "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
+    "line": 738,
     "key": "text.name_fe07306"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 620,
+    "line": 742,
     "key": "text.name_is_required_446a223b"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 630,
+    "line": 752,
     "key": "text.department_90770c67"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 638,
+    "line": 758,
     "key": "text.contact_number_b7360224"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 641,
+    "line": 761,
     "key": "text.91_is_added_automatically_10a7eeeb"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 646,
+    "line": 766,
     "key": "text.contact_73ac94c3"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 667,
+    "line": 806,
     "key": "text.cancel_35afca3b"
   },
   {
     "file": "frontend/lib/core/widgets/doctor/doctor_profile_widgets.dart",
-    "line": 693,
+    "line": 835,
     "key": "text.save_changes_174a0119"
   },
   {
-    "file": "frontend/lib/core/widgets/doctor/report_action_modal.dart",
-    "line": 110,
-    "key": "text.view_details_e2c15a0e"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_action_modal.dart",
-    "line": 118,
-    "key": "text.update_notes_2259b6c1"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 82,
-    "key": "text.inr_value_e1178645"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 107,
-    "key": "text.date_n_a_61cfb7b3"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 136,
-    "key": "text.critical_23405508"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 187,
-    "key": "text.notes_ff01b6a"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 214,
-    "key": "text.view_5e4baa18"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 224,
-    "key": "text.update_6e230e94"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 362,
-    "key": "text.error_loading_reports_bd004f06"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 377,
-    "key": "text.retry_8036af59"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 392,
-    "key": "text.no_reports_yet_6d674c9b"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 397,
-    "key": "text.reports_will_appear_here_once_uploaded_e816f0e6"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/report_cards_widget.dart",
-    "line": 409,
-    "key": "text.upload_report_704c35f6"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 106,
-    "key": "text.loading_report_78ab2a27"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 120,
-    "key": "text.error_loading_report_e9d570d1"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 127,
-    "key": "text.close_cd86acc3"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 146,
-    "key": "text.no_report_data_a6aa36bc"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 153,
-    "key": "text.close_cd86acc3"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 175,
-    "key": "text.update_report_7cd6170e"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 182,
-    "key": "text.inr_value1_value2_4b732249"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 241,
-    "key": "text.report_reference_b27fc26e"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 262,
-    "key": "text.doctor_s_notes_2512e421"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 273,
-    "key": "text.add_or_update_notes_about_this_report_ff47e46"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 316,
-    "key": "text.mark_as_critical_12577a41"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 325,
-    "key": "text.flag_this_report_for_immediate_attention_1777c4c1"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 354,
-    "key": "text.cancel_35afca3b"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 377,
-    "key": "text.update_report_7cd6170e"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 405,
-    "key": "text.report_updated_successfully_2aea82b9"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/update_report_instructions_widget.dart",
-    "line": 418,
-    "key": "text.error_value1_caf169bf"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 99,
-    "key": "text.loading_report_78ab2a27"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 113,
-    "key": "text.error_loading_report_e9d570d1"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 131,
-    "key": "text.go_back_e2baa6be"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 150,
-    "key": "text.no_report_data_a6aa36bc"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 157,
-    "key": "text.go_back_e2baa6be"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 184,
-    "key": "text.report_details_5be3aa89"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 232,
-    "key": "text.inr_value_e1178645"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 277,
-    "key": "text.test_date_4b94a33b"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 307,
-    "key": "text.critical_immediate_attention_required_5d818585"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 320,
-    "key": "text.status_5ef20f"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 334,
-    "key": "text.notes_ff01b6a"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 362,
-    "key": "text.preview_report_845efefb"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 376,
-    "key": "text.download_6964bb19"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 412,
-    "key": "text.report_preview_76ceadab"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 441,
-    "key": "text.inr_test_report_e89a9b82"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 467,
-    "key": "text.inr_dac398a4"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 519,
-    "key": "text.doctor_s_notes_2512e421"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 606,
-    "key": "text.no_file_url_available_c71ad1a2"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 624,
-    "key": "text.invalid_url_format_value1_916abf8e"
-  },
-  {
-    "file": "frontend/lib/core/widgets/doctor/view_report_widget.dart",
-    "line": 650,
-    "key": "text.error_opening_file_value1_348be11b"
-  },
-  {
     "file": "frontend/lib/core/widgets/patient/patient_bottom_nav.dart",
-    "line": 69,
+    "line": 26,
     "key": "text.home_52f50eae"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_bottom_nav.dart",
-    "line": 75,
+    "line": 30,
     "key": "text.update_inr_6061f393"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_bottom_nav.dart",
-    "line": 81,
+    "line": 34,
     "key": "text.dosage_4817189c"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_bottom_nav.dart",
-    "line": 87,
+    "line": 38,
     "key": "text.notes_ff01b6a"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_bottom_nav.dart",
-    "line": 93,
+    "line": 42,
     "key": "text.profile_cd17328e"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 63,
+    "line": 222,
     "key": "text.age_8ecbe13c"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 72,
+    "line": 229,
     "key": "text.gender_a72c0ba0"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 84,
+    "line": 241,
     "key": "text.age_8ecbe13c"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 95,
+    "line": 250,
     "key": "text.gender_a72c0ba0"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 106,
-    "key": "text.therapy_drug_5d5334d0"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 115,
-    "key": "text.assigned_doctor_2c77d0e4"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 176,
-    "key": "text.patient_name_1d86ace1"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 194,
-    "key": "text.op_value1_38c57f2b"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 216,
-    "key": "text.target_inr_value1_8126a029"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 421,
-    "key": "text.personal_details_1687a8ff"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 430,
-    "key": "text.phone_4930944f"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 435,
-    "key": "text.caregiver_ae2c28ad"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 440,
-    "key": "text.kin_name_6cf8bbcc"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 445,
-    "key": "text.kin_phone_9521f96d"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 450,
+    "line": 262,
     "key": "text.therapy_details_488741e8"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 459,
+    "line": 268,
+    "key": "text.therapy_drug_5d5334d0"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 275,
     "key": "text.start_date_1a637601"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 464,
+    "line": 285,
     "key": "text.next_review_fbb4bd7c"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 570,
-    "key": "text.update_profile_d44bd129"
+    "line": 370,
+    "key": "text.patient_name_1d86ace1"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 589,
-    "key": "text.change_password_87f6bf6e"
+    "line": 385,
+    "key": "text.op_value1_38c57f2b"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 603,
-    "key": "text.logout_877a6a0b"
+    "line": 569,
+    "key": "text.personal_details_1687a8ff"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 768,
-    "key": "text.profile_updated_successfully_d53e34c6"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 826,
-    "key": "text.update_profile_d44bd129"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 835,
-    "key": "text.keep_your_medical_and_contact_information_curren_92976146"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 862,
-    "key": "text.name_fe07306"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 876,
-    "key": "text.age_8ecbe13c"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 882,
-    "key": "text.gender_a72c0ba0"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 895,
-    "key": "text.age_8ecbe13c"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 903,
-    "key": "text.gender_a72c0ba0"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 919,
-    "key": "text.phone_number_f25088d8"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 922,
-    "key": "text.91_is_added_automatically_10a7eeeb"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 927,
+    "line": 575,
     "key": "text.phone_4930944f"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 934,
-    "key": "text.caregiver_name_e148e694"
+    "line": 581,
+    "key": "text.caregiver_ae2c28ad"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 940,
-    "key": "text.next_of_kin_name_eedb63ce"
+    "line": 586,
+    "key": "text.kin_name_6cf8bbcc"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 946,
-    "key": "text.kin_phone_number_7fc307d6"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 949,
-    "key": "text.use_a_10_digit_indian_number_a56679a4"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 954,
+    "line": 591,
     "key": "text.kin_phone_9521f96d"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 961,
+    "line": 646,
+    "key": "text.update_profile_d44bd129"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 665,
+    "key": "text.change_password_87f6bf6e"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 681,
+    "key": "text.logout_877a6a0b"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 862,
+    "key": "text.profile_updated_successfully_d53e34c6"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 931,
+    "key": "text.update_profile_d44bd129"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 939,
+    "key": "text.keep_your_medical_and_contact_information_curren_92976146"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 953,
+    "key": "text.close_cd86acc3"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1017,
+    "key": "text.name_fe07306"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1033,
+    "key": "text.age_8ecbe13c"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1041,
+    "key": "text.gender_a72c0ba0"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1058,
+    "key": "text.age_8ecbe13c"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1068,
+    "key": "text.gender_a72c0ba0"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1085,
+    "key": "text.phone_number_f25088d8"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1088,
+    "key": "text.91_is_added_automatically_10a7eeeb"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1093,
+    "key": "text.phone_4930944f"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1106,
+    "key": "text.next_of_kin_name_eedb63ce"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1114,
+    "key": "text.kin_phone_number_7fc307d6"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1119,
+    "key": "text.use_a_10_digit_indian_number_a56679a4"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1124,
+    "key": "text.kin_phone_9521f96d"
+  },
+  {
+    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
+    "line": 1133,
     "key": "text.start_date_dd_mm_yyyy_60ab8a88"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 966,
+    "line": 1138,
     "key": "text.managed_by_your_doctor_not_editable_here_10f176b0"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 1006,
-    "key": "text.save_changes_174a0119"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 1026,
+    "line": 1184,
     "key": "text.cancel_35afca3b"
   },
   {
     "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 1052,
-    "key": "text.cancel_35afca3b"
-  },
-  {
-    "file": "frontend/lib/core/widgets/patient/patient_profile_widgets.dart",
-    "line": 1087,
+    "line": 1211,
     "key": "text.save_changes_174a0119"
   },
   {
@@ -2781,142 +2511,142 @@
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 91,
+    "line": 97,
     "key": "text.your_current_administrator_policy_does_not_inclu_f685c4c9"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 159,
+    "line": 165,
     "key": "text.analytics_dashboard_1fbbb8d7"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 175,
+    "line": 181,
     "key": "text.analytics_dashboard_1fbbb8d7"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 232,
+    "line": 239,
     "key": "text.analytics_dashboard_1fbbb8d7"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 308,
+    "line": 315,
     "key": "text.try_again_213e90fa"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 353,
+    "line": 360,
     "key": "text.retry_8036af59"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 382,
+    "line": 389,
     "key": "text.7_days_3a1f3659"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 386,
+    "line": 393,
     "key": "text.30_days_fa2aded9"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 390,
+    "line": 397,
     "key": "text.90_days_adb6e437"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 394,
+    "line": 401,
     "key": "text.1_year_ccdcb985"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 417,
+    "line": 424,
     "key": "text.dashboard_aggregates_unavailable_7f4ffde3"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 418,
+    "line": 425,
     "key": "text.your_policy_does_not_include_dashboard_aggregate_93f8aa94"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 428,
+    "line": 435,
     "key": "text.total_patients_170282a9"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 434,
+    "line": 441,
     "key": "text.critical_inr_7392a67f"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 440,
+    "line": 447,
     "key": "text.active_doctors_2dd5bbbb"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 600,
+    "line": 607,
     "key": "text.registration_trends_ead2ade4"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 603,
+    "line": 610,
     "key": "text.access_denied_for_this_analytics_capability_92bf0fab"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 613,
+    "line": 620,
     "key": "text.registration_trends_ead2ade4"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 615,
+    "line": 622,
     "key": "text.no_data_available_fde1f819"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 631,
+    "line": 638,
     "key": "text.registration_trends_ead2ade4"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 713,
+    "line": 720,
     "key": "text.inr_compliance_8acc45e7"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 716,
+    "line": 723,
     "key": "text.access_denied_for_this_analytics_capability_92bf0fab"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 726,
+    "line": 733,
     "key": "text.inr_compliance_8acc45e7"
-  },
-  {
-    "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 728,
-    "key": "text.no_data_available_fde1f819"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
     "line": 735,
+    "key": "text.no_data_available_fde1f819"
+  },
+  {
+    "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
+    "line": 742,
     "key": "text.in_range_a08d6c07"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 740,
+    "line": 747,
     "key": "text.out_of_range_b913d075"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 745,
+    "line": 752,
     "key": "text.no_data_fd6263ee"
   },
   {
     "file": "frontend/lib/features/admin/analytics_dashboard_page.dart",
-    "line": 752,
+    "line": 759,
     "key": "text.inr_compliance_8acc45e7"
   },
   {
@@ -4201,623 +3931,603 @@
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 201,
+    "line": 251,
     "key": "text.patient_account_created_5e5117e9"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 208,
+    "line": 258,
     "key": "text.share_this_one_time_password_with_the_patient_th_4e068ba0"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 214,
+    "line": 264,
     "key": "text.temporary_password_a3435015"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 225,
+    "line": 317,
     "key": "text.i_have_recorded_it_securely_493ad4f3"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 243,
+    "line": 336,
     "key": "text.failed_value1_bf6fa26"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 383,
+    "line": 470,
     "key": "text.therapy_start_date_120b2732"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 402,
+    "line": 489,
     "key": "text.contact_73ac94c3"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 420,
+    "line": 507,
     "key": "text.kin_contact_996558b9"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 464,
+    "line": 551,
     "key": "text.add_patient_243c1f9d"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 519,
+    "line": 604,
     "key": "text.medical_history_880a54f4"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 570,
+    "line": 679,
     "key": "text.add_medical_history_4e7a88da"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 620,
+    "line": 729,
     "key": "text.value1_is_required_cffdebb0"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 629,
+    "line": 738,
     "key": "text.value1_must_be_a_valid_number_1467724b"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 635,
+    "line": 744,
     "key": "text.value1_must_be_a_whole_number_eaa79d14"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 643,
+    "line": 752,
     "key": "text.value1_must_be_greater_than_value2_38ff926b"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 650,
+    "line": 759,
     "key": "text.value1_must_be_at_least_value2_4ac0fdf0"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 659,
+    "line": 768,
     "key": "text.value1_must_not_exceed_value2_10907cc"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 671,
+    "line": 780,
     "key": "text.value1_must_be_greater_than_target_inr_min_e9ad43ae"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 723,
+    "line": 840,
     "key": "text.value1_is_required_cffdebb0"
-  },
-  {
-    "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 788,
-    "key": "text.value1_is_required_cffdebb0"
-  },
-  {
-    "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 796,
-    "key": "text.select_3e892b4d"
-  },
-  {
-    "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 892,
-    "key": "text.value1_dose_is_required_6246576b"
-  },
-  {
-    "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 899,
-    "key": "text.value1_dose_must_be_numeric_b8a39b73"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
     "line": 905,
-    "key": "text.value1_dose_must_be_greater_than_0_230574d9"
+    "key": "text.value1_is_required_cffdebb0"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
     "line": 913,
+    "key": "text.select_3e892b4d"
+  },
+  {
+    "file": "frontend/lib/features/doctor/add_patient_page.dart",
+    "line": 1016,
+    "key": "text.value1_dose_is_required_6246576b"
+  },
+  {
+    "file": "frontend/lib/features/doctor/add_patient_page.dart",
+    "line": 1023,
+    "key": "text.value1_dose_must_be_numeric_b8a39b73"
+  },
+  {
+    "file": "frontend/lib/features/doctor/add_patient_page.dart",
+    "line": 1029,
+    "key": "text.value1_dose_must_be_greater_than_0_230574d9"
+  },
+  {
+    "file": "frontend/lib/features/doctor/add_patient_page.dart",
+    "line": 1037,
     "key": "text.mg_6a2e2dcd"
   },
   {
     "file": "frontend/lib/features/doctor/add_patient_page.dart",
-    "line": 985,
+    "line": 1086,
+    "key": "text.add_patient_243c1f9d"
+  },
+  {
+    "file": "frontend/lib/features/doctor/add_patient_page.dart",
+    "line": 1131,
     "key": "text.welcome_value1_3fdf1edb"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 132,
+    "line": 157,
     "key": "text.ok_85e4b82f"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 318,
+    "line": 353,
     "key": "text.add_patient_243c1f9d"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 320,
+    "line": 355,
     "key": "text.reports_769d4ae8"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 322,
+    "line": 357,
     "key": "text.profile_cd17328e"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 325,
+    "line": 360,
     "key": "text.patient_overview_55ab78f9"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 389,
+    "line": 433,
     "key": "text.needs_attention_value1_143944af"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 405,
+    "line": 451,
     "key": "text.all_patients_value1_9b60fd61"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 415,
+    "line": 463,
     "key": "text.refresh_patient_overview_4d662000"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 457,
+    "line": 472,
+    "key": "text.cards_2a273ae4"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
+    "line": 477,
+    "key": "text.table_d70ceb7f"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
+    "line": 536,
     "key": "text.showing_the_last_loaded_patient_data_refresh_fai_46adcc1e"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 492,
+    "line": 789,
     "key": "text.search_value1_patients_by_name_or_op_number_89e85dcc"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 583,
+    "line": 877,
     "key": "text.name_fe07306"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 584,
+    "line": 878,
     "key": "text.op_bb558927"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 585,
+    "line": 879,
     "key": "text.action_a77a91f"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 587,
+    "line": 881,
     "key": "text.attention_8c14359"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 608,
+    "line": 905,
     "key": "text.view_5e4baa18"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 611,
+    "line": 908,
     "key": "text.doctor_table_missing_op"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
-    "line": 647,
+    "line": 1060,
+    "key": "text.op_value1_3a304631"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
+    "line": 1085,
+    "key": "text.view_details_e2c15a0e"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
+    "line": 1088,
+    "key": "text.doctor_table_missing_op"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_dashboard_page.dart",
+    "line": 1110,
     "key": "text.no_patients_match_this_view_try_all_patients_or__71870c3"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_profile_page.dart",
-    "line": 45,
+    "line": 53,
     "key": "text.could_not_load_profile_358adeb4"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 92,
+    "line": 97,
     "key": "text.patient_reports_c22ba0a9"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 159,
-    "key": "text.op_value1_38c57f2b"
-  },
-  {
-    "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 175,
+    "line": 160,
     "key": "text.select_patient_to_view_reports_2e7c5299"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 254,
+    "line": 210,
+    "key": "text.op_value1_38c57f2b"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
+    "line": 226,
+    "key": "text.select_patient_to_view_reports_2e7c5299"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
+    "line": 307,
     "key": "text.no_patient_selected_983f52fc"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 265,
+    "line": 318,
     "key": "text.please_select_a_patient_from_the_dropdown_above__8cdb7ce3"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 366,
+    "line": 421,
     "key": "text.pull_down_to_refresh_after_a_patient_uploads_a_n_d05d2b8c"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 445,
+    "line": 688,
     "key": "text.report_review_saved_94bda632"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 515,
+    "line": 763,
     "key": "text.select_patient_d1dca630"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 535,
+    "line": 771,
+    "key": "text.close_cd86acc3"
+  },
+  {
+    "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
+    "line": 784,
     "key": "text.search_by_name_or_op_number_a9148b68"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 580,
+    "line": 848,
     "key": "text.value1_op_value2_8ec19247"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 597,
+    "line": 865,
     "key": "text.tap_to_select_9375b5f9"
   },
   {
     "file": "frontend/lib/features/doctor/doctor_reports_page.dart",
-    "line": 598,
+    "line": 866,
     "key": "text.op_login_id_unavailable_2388dde7"
   },
   {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 28,
-    "key": "screens.patientReports.title"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 51,
-    "key": "text.inr_reports_1bb989f7"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 58,
-    "key": "text.op_value1_f163b800"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 109,
-    "key": "text.error_loading_reports_bd004f06"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 116,
-    "key": "text.retry_8036af59"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 206,
-    "key": "screens.patientReports.title"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 229,
-    "key": "text.inr_reports_1bb989f7"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 236,
-    "key": "text.op_value1_f163b800"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 278,
-    "key": "text.error_loading_reports_bd004f06"
-  },
-  {
-    "file": "frontend/lib/features/doctor/pages/doctor_patient_reports_page.dart",
-    "line": 285,
-    "key": "text.retry_8036af59"
-  },
-  {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 118,
+    "line": 127,
     "key": "text.patient_details_d6e0a188"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 162,
+    "line": 173,
     "key": "text.invalid_patient_fcb41989"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 189,
+    "line": 206,
     "key": "text.previous_ead1fb48"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 195,
+    "line": 212,
     "key": "text.next_dce2da08"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 299,
+    "line": 358,
     "key": "text.patient_not_found_ae477cdf"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 371,
+    "line": 434,
     "key": "text.review_patient_reports_cfde8ef7"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 385,
+    "line": 449,
     "key": "text.review_patient_reports_cfde8ef7"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 473,
+    "line": 534,
     "key": "text.op_value1_38c57f2b"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 489,
+    "line": 545,
     "key": "text.value1_yrs_bf2538c5"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 608,
+    "line": 664,
     "key": "text.quick_actions_8d04349f"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 621,
+    "line": 677,
     "key": "text.update_review_bc953400"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 630,
+    "line": 686,
     "key": "text.reassign_9376a1e1"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 650,
+    "line": 713,
     "key": "text.update_next_review_date_c90de269"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 659,
+    "line": 723,
     "key": "text.select_date_8c838bf3"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 682,
+    "line": 765,
     "key": "text.cancel_35afca3b"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 698,
+    "line": 789,
     "key": "text.review_date_updated_successfully_1e37dfc5"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 711,
+    "line": 801,
     "key": "text.error_value1_caf169bf"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 725,
+    "line": 827,
+    "key": "text.updating_7b1c87a7"
+  },
+  {
+    "file": "frontend/lib/features/doctor/view_patient_page.dart",
+    "line": 831,
     "key": "text.update_6e230e94"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 798,
+    "line": 961,
     "key": "text.reassign_patient_8d604fc4"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 805,
+    "line": 974,
     "key": "text.error_value1_caf169bf"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 815,
+    "line": 1000,
     "key": "text.select_a_doctor_to_reassign_this_patient_d5fef877"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 853,
+    "line": 1047,
     "key": "text.id_value1_33495a"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 869,
+    "line": 1065,
     "key": "text.cancel_35afca3b"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 886,
+    "line": 1082,
     "key": "text.patient_reassigned_successfully_a95fba9c"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 898,
+    "line": 1094,
     "key": "text.error_value1_caf169bf"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 924,
+    "line": 1120,
     "key": "text.reassign_9376a1e1"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 984,
+    "line": 1181,
     "key": "text.not_set_d7958fc6"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1002,
+    "line": 1199,
     "key": "text.medical_configuration_ba44351e"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1007,
+    "line": 1204,
     "key": "text.therapy_drug_5d5334d0"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1012,
+    "line": 1209,
     "key": "text.start_date_1a637601"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1017,
+    "line": 1214,
     "key": "text.target_inr_625b0bf"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1025,
+    "line": 1222,
     "key": "text.next_review_fbb4bd7c"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1035,
+    "line": 1232,
     "key": "text.instructions_48d33564"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1103,
+    "line": 1297,
     "key": "text.dosage_updated_successfully_9ac4e458"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1114,
-    "key": "text.error_value1_caf169bf"
-  },
-  {
-    "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1132,
+    "line": 1309,
     "key": "text.weekly_dosage_ce5489d7"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1138,
+    "line": 1315,
     "key": "text.edit_dosage_ba49486e"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1171,
+    "line": 1341,
     "key": "text.next_of_kin_3c1ef5f"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1173,
+    "line": 1343,
     "key": "text.no_next_of_kin_information_available_ad71489f"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1183,
+    "line": 1353,
     "key": "text.next_of_kin_3c1ef5f"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1189,
+    "line": 1359,
     "key": "text.name_fe07306"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1195,
+    "line": 1365,
     "key": "text.relation_b4b329c1"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1201,
+    "line": 1371,
     "key": "text.phone_4930944f"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1221,
+    "line": 1391,
     "key": "text.medical_history_880a54f4"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1223,
+    "line": 1393,
     "key": "text.no_medical_history_recorded_ba32ccf3"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1233,
+    "line": 1403,
     "key": "text.medical_history_880a54f4"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1269,
+    "line": 1439,
     "key": "text.unknown_cc200e59"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1278,
+    "line": 1448,
     "key": "text.duration_value1_value2_2c32b336"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1311,
+    "line": 1481,
     "key": "text.side_effects_f5502c5c"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1316,
+    "line": 1486,
     "key": "text.illness_e44308a7"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1321,
+    "line": 1491,
     "key": "text.lifestyle_ae65f0a0"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1326,
+    "line": 1496,
     "key": "text.other_medications_41658fc9"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1344,
+    "line": 1514,
     "key": "text.monitoring_logs_6584b3a6"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1431,
+    "line": 1601,
     "key": "text.no_monitoring_logs_reported_by_the_patient_yet_e7b66bf"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1505,
+    "line": 1675,
     "key": "text.inr_reports_1bb989f7"
   },
   {
     "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1566,
+    "line": 1736,
     "key": "text.something_went_wrong_76fc465e"
-  },
-  {
-    "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1587,
-    "key": "text.something_went_wrong_76fc465e"
-  },
-  {
-    "file": "frontend/lib/features/doctor/view_patient_page.dart",
-    "line": 1604,
-    "key": "text.try_again_f5b37c9a"
   },
   {
     "file": "frontend/lib/features/doctor/widgets/patient_attention_summary.dart",
@@ -4826,37 +4536,37 @@
   },
   {
     "file": "frontend/lib/features/doctor/widgets/report_review_sheet.dart",
-    "line": 72,
+    "line": 146,
     "key": "text.review_report_9ab46d2d"
   },
   {
     "file": "frontend/lib/features/doctor/widgets/report_review_sheet.dart",
-    "line": 80,
+    "line": 250,
     "key": "text.read_the_report_add_notes_and_explicitly_record__9f27f050"
   },
   {
     "file": "frontend/lib/features/doctor/widgets/report_review_sheet.dart",
-    "line": 91,
+    "line": 271,
     "key": "text.review_notes_78a36080"
   },
   {
     "file": "frontend/lib/features/doctor/widgets/report_review_sheet.dart",
-    "line": 92,
+    "line": 274,
     "key": "text.clinical_observations_and_instructions_d07af773"
   },
   {
     "file": "frontend/lib/features/doctor/widgets/report_review_sheet.dart",
-    "line": 108,
+    "line": 322,
     "key": "text.record_report_review_d6af738a"
   },
   {
     "file": "frontend/lib/features/doctor/widgets/report_review_sheet.dart",
-    "line": 111,
+    "line": 338,
     "key": "text.confirms_you_have_reviewed_this_report_6e215a6a"
   },
   {
     "file": "frontend/lib/features/doctor/widgets/report_review_sheet.dart",
-    "line": 139,
+    "line": 449,
     "key": "text.save_review_7041ccfc"
   },
   {
@@ -4941,698 +4651,543 @@
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 24,
+    "line": 27,
     "key": "theme.loginPrimary"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 26,
+    "line": 29,
     "key": "theme.loginLight"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 89,
+    "line": 93,
     "key": "text.please_set_a_new_password_to_continue_609f84d9"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 102,
+    "line": 106,
     "key": "text.login_successful_d81697f4"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 133,
+    "line": 137,
     "key": "text.login_failed_unknown_user_role_from_server_c5b5b4e3"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 288,
+    "line": 303,
     "key": "text.otp_sent_to_value1_1bc024e3"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 380,
+    "line": 395,
     "key": "text.setup_key_copied_f651cae7"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 500,
+    "line": 519,
     "key": "text.welcome_back_cb897846"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 512,
+    "line": 531,
     "key": "asset.loginIllustration"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 559,
+    "line": 579,
     "key": "asset.hospitalLogo"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 573,
+    "line": 593,
     "key": "asset.instituteLogo"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 606,
+    "line": 626,
     "key": "text.forgot_your_password_contact_your_administrator__fda6db8a"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 686,
+    "line": 724,
     "key": "text.username_1c08d4d9"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 691,
+    "line": 731,
     "key": "text.username_is_required_6d2b33f8"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 699,
+    "line": 739,
     "key": "text.password_2cc30838"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 715,
+    "line": 761,
     "key": "text.password_is_required_dd9a7069"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 718,
+    "line": 764,
     "key": "text.must_be_at_least_6_characters_47e98c07"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 727,
+    "line": 773,
     "key": "text.login_acd20e52"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 791,
+    "line": 839,
     "key": "text.verify_your_phone_56e7aa4f"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 800,
+    "line": 848,
     "key": "text.enter_the_otp_sent_to_value1_90c726e6"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 815,
+    "line": 863,
     "key": "text.value1_attempts_remaining_500126b5"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 836,
+    "line": 884,
     "key": "text.otp_code_e5c04063"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 843,
+    "line": 896,
     "key": "text.otp_code_is_required_ec6eb2e6"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 850,
+    "line": 903,
     "key": "text.verify_otp_21f14245"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 876,
+    "line": 929,
     "key": "text.back_c2954bc2"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 938,
+    "line": 999,
     "key": "text.authenticator_verification_873e6003"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 949,
+    "line": 1010,
     "key": "text.enter_the_6_digit_code_from_your_authenticator_a_7feb1b8c"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 961,
+    "line": 1022,
     "key": "text.value1_attempts_remaining_500126b5"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 980,
+    "line": 1041,
     "key": "text.authenticator_code_fcb600fd"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 990,
+    "line": 1056,
     "key": "text.authenticator_code_is_required_452a11c"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 995,
-    "key": "text.enter_the_6_digit_code_fdf4a3a5"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1002,
-    "key": "text.verify_831765a4"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1010,
-    "key": "text.back_c2954bc2"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1052,
-    "key": "text.set_up_authenticator_663ba1cb"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
     "line": 1061,
-    "key": "text.your_administrator_account_requires_an_authentic_480ccfde"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1073,
-    "key": "text.value1_attempts_remaining_500126b5"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1103,
-    "key": "text.load_setup_36cd3efc"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1135,
-    "key": "text.if_you_cannot_scan_the_code_enter_this_setup_key_4dfa3f25"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1166,
-    "key": "text.copy_setup_key_7c660c72"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1175,
-    "key": "text.authenticator_code_fcb600fd"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1185,
-    "key": "text.authenticator_code_is_required_452a11c"
-  },
-  {
-    "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1190,
     "key": "text.enter_the_6_digit_code_fdf4a3a5"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1197,
+    "line": 1068,
+    "key": "text.verify_831765a4"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1076,
+    "key": "text.back_c2954bc2"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1131,
+    "key": "text.set_up_authenticator_663ba1cb"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1140,
+    "key": "text.your_administrator_account_requires_an_authentic_480ccfde"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1152,
+    "key": "text.value1_attempts_remaining_500126b5"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1182,
+    "key": "text.load_setup_36cd3efc"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1214,
+    "key": "text.if_you_cannot_scan_the_code_enter_this_setup_key_4dfa3f25"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1245,
+    "key": "text.copy_setup_key_7c660c72"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1254,
+    "key": "text.authenticator_code_fcb600fd"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1269,
+    "key": "text.authenticator_code_is_required_452a11c"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1274,
+    "key": "text.enter_the_6_digit_code_fdf4a3a5"
+  },
+  {
+    "file": "frontend/lib/features/login/login_page.dart",
+    "line": 1281,
     "key": "text.activate_and_sign_in_a1d6d80d"
   },
   {
     "file": "frontend/lib/features/login/login_page.dart",
-    "line": 1208,
+    "line": 1292,
     "key": "text.back_c2954bc2"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 72,
+    "line": 187,
     "key": "text.notifications_381d190f"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 86,
+    "line": 201,
     "key": "text.updating_7b1c87a7"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 87,
+    "line": 202,
     "key": "text.mark_all_read_227d7889"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 278,
-    "key": "text.notification_146a2866"
-  },
-  {
-    "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 306,
+    "line": 506,
     "key": "text.new_aad4ae31"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 337,
+    "line": 537,
     "key": "text.read_4f0befe5"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 338,
+    "line": 538,
     "key": "text.unread_eb8c982"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 425,
+    "line": 627,
     "key": "text.inbox_880e46db"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 435,
+    "line": 637,
     "key": "text.unread_eb8c982"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 440,
+    "line": 642,
     "key": "text.total_ad066d9d"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 450,
+    "line": 652,
     "key": "text.all_75afe364"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 458,
+    "line": 660,
     "key": "text.unread_eb8c982"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 657,
+    "line": 871,
     "key": "text.unknown_time_b6ebfaf2"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 666,
+    "line": 880,
     "key": "text.just_now_8440e32f"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 668,
+    "line": 882,
     "key": "text.value1_m_ago_bb8a165d"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 674,
+    "line": 888,
     "key": "text.value1_h_ago_ac584f3e"
   },
   {
     "file": "frontend/lib/features/notifications/notification_center_page.dart",
-    "line": 680,
+    "line": 894,
     "key": "text.value1_d_ago_a78c0d92"
   },
   {
     "file": "frontend/lib/features/onboarding/onboarding_page.dart",
-    "line": 22,
+    "line": 28,
     "key": "text.smart_health_tracking_349ab115"
   },
   {
     "file": "frontend/lib/features/onboarding/onboarding_page.dart",
-    "line": 23,
+    "line": 29,
     "key": "text.monitor_your_health_vitals_and_inr_levels_with_p_dd0260ab"
   },
   {
     "file": "frontend/lib/features/onboarding/onboarding_page.dart",
-    "line": 29,
+    "line": 35,
     "key": "text.team_collaboration_9a5f44c9"
   },
   {
     "file": "frontend/lib/features/onboarding/onboarding_page.dart",
-    "line": 30,
+    "line": 36,
     "key": "text.work_together_efficiently_and_manage_your_health_14244bbc"
   },
   {
     "file": "frontend/lib/features/onboarding/onboarding_page.dart",
-    "line": 36,
+    "line": 42,
     "key": "text.real_time_alerts_fbbb77b4"
   },
   {
     "file": "frontend/lib/features/onboarding/onboarding_page.dart",
-    "line": 37,
+    "line": 43,
     "key": "text.stay_informed_with_instant_notifications_for_you_4408f4ba"
   },
   {
     "file": "frontend/lib/features/onboarding/onboarding_page.dart",
-    "line": 157,
+    "line": 166,
     "key": "text.skip_c197c7e2"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 285,
+    "line": 311,
     "key": "text.new_doctor_updates_9bf78676"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 288,
+    "line": 314,
     "key": "text.you_have_1_unread_doctor_update_9c99f3be"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 291,
+    "line": 315,
     "key": "text.you_have_value1_unread_doctor_updates_dc0fdf58"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 302,
+    "line": 326,
     "key": "text.later_f7f62b49"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 317,
+    "line": 341,
     "key": "text.view_updates_c103f88e"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 387,
+    "line": 414,
     "key": "text.ok_85e4b82f"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 400,
+    "line": 427,
     "key": "text.update_inr_6061f393"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 402,
+    "line": 429,
     "key": "text.dosage_management_e665ec7f"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 404,
+    "line": 431,
     "key": "text.health_reports_28813ca0"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 406,
+    "line": 433,
     "key": "text.my_profile_bbf9687a"
   },
   {
     "file": "frontend/lib/features/patient/patient_dashboard_shell_page.dart",
-    "line": 409,
+    "line": 436,
     "key": "text.dashboard_11f6d87b"
   },
   {
     "file": "frontend/lib/features/patient/patient_dosage_calendar_page.dart",
-    "line": 26,
+    "line": 42,
     "key": "screens.dosageCalendar.title"
   },
   {
+    "file": "frontend/lib/features/patient/patient_dosage_calendar_page.dart",
+    "line": 87,
+    "key": "text.dosage_management_e665ec7f"
+  },
+  {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 99,
+    "line": 100,
     "key": "text.health_reports_28813ca0"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 161,
+    "line": 177,
     "key": "text.side_effects_reported_successfully_354f478f"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 189,
+    "line": 206,
     "key": "text.check_all_that_apply_728b47f1"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 216,
+    "line": 233,
     "key": "text.describe_any_other_side_effects_you_are_experien_5ca8ee53"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 230,
+    "line": 247,
     "key": "text.enter_additional_details_6a556176"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 273,
+    "line": 290,
     "key": "text.submit_report_2084ec21"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 319,
+    "line": 346,
     "key": "text.report_submitted_successfully_d47538ca"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 391,
+    "line": 419,
     "key": "text.please_enter_a_description_e6db0fcc"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 416,
+    "line": 444,
     "key": "text.submit_report_2084ec21"
   },
   {
     "file": "frontend/lib/features/patient/patient_health_reports_page.dart",
-    "line": 453,
+    "line": 481,
     "key": "text.please_select_at_least_one_side_effect_or_enter__c3513a17"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 114,
+    "line": 84,
     "key": "text.guest_patient_8f1027a"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 148,
+    "line": 118,
     "key": "text.op_value1_38c57f2b"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 163,
+    "line": 133,
     "key": "text.age_value1_gender_value2_35f49993"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 189,
-    "key": "text.condition_value1_a33e288c"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 210,
+    "line": 159,
     "key": "text.target_inr_625b0bf"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 225,
+    "line": 177,
     "key": "text.next_review_date_6e505a90"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 251,
+    "line": 203,
     "key": "text.latest_inr_f6ce811d"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 285,
+    "line": 242,
     "key": "text.latest_inr_f6ce811d"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 345,
+    "line": 303,
     "key": "text.instruction_6effe3ff"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 387,
+    "line": 336,
     "key": "text.no_special_instructions_recorded_c6379614"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 432,
+    "line": 384,
     "key": "text.current_prescription_920c9de6"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 455,
+    "line": 407,
     "key": "text.monitoring_logs_6584b3a6"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 551,
+    "line": 503,
     "key": "text.dashboard_11f6d87b"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 806,
+    "line": 758,
     "key": "text.day_2905d15d"
   },
   {
     "file": "frontend/lib/features/patient/patient_page.dart",
-    "line": 820,
+    "line": 772,
     "key": "text.dose_mg_d8858ca3"
   },
   {
     "file": "frontend/lib/features/patient/patient_profile_page.dart",
-    "line": 122,
+    "line": 119,
     "key": "text.my_profile_bbf9687a"
   },
   {
     "file": "frontend/lib/features/patient/patient_profile_page.dart",
-    "line": 193,
+    "line": 240,
     "key": "text.doctor_updates_d43a65a4"
   },
   {
     "file": "frontend/lib/features/patient/patient_profile_page.dart",
-    "line": 209,
+    "line": 256,
     "key": "text.value1_new_333e3213"
   },
   {
     "file": "frontend/lib/features/patient/patient_profile_page.dart",
-    "line": 225,
+    "line": 330,
     "key": "text.no_recent_doctor_changes_d6024971"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_profile_page.dart",
-    "line": 273,
-    "key": "text.doctor_update_b984551f"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 91,
-    "key": "screens.myRecords.title"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 192,
-    "key": "text.target_inr_range_3b8ce8ba"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 221,
-    "key": "text.on_track_df00c457"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 239,
-    "key": "text.test_history_46b989c1"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 251,
-    "key": "text.no_inr_reports_found_40788394"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 284,
-    "key": "text.n_a_79db7a01"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 303,
-    "key": "text.inr_value1_83b20cf6"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 348,
-    "key": "text.add_health_log_8fd82d44"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 364,
-    "key": "text.no_health_logs_a36b807f"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 453,
-    "key": "text.resolved_503b5525"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 454,
-    "key": "text.ongoing_680df662"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 471,
-    "key": "text.no_description_9c7619b0"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 527,
-    "key": "text.weekly_dosage_summary_63948a23"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 542,
-    "key": "text.value1_mg_ec8b8037"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 557,
-    "key": "text.total_weekly_a47d2c0"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 568,
-    "key": "text.daily_schedule_d67d589f"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 626,
-    "key": "text.mg_6a2e2dcd"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 652,
-    "key": "text.add_health_log_8fd82d44"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 659,
-    "key": "text.log_type_e281925b"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 669,
-    "key": "text.side_effect_e7634bc7"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 673,
-    "key": "text.illness_e44308a7"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 678,
-    "key": "text.lifestyle_change_b5694338"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 684,
-    "key": "text.other_medications_41658fc9"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 697,
-    "key": "text.description_66de7a09"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 704,
-    "key": "text.enter_details_c9b849b"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 721,
-    "key": "text.cancel_35afca3b"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 733,
-    "key": "text.please_enter_a_description_e6db0fcc"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 762,
-    "key": "text.health_log_added_successfully_78b4d2ac"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_records_page.dart",
-    "line": 802,
-    "key": "text.add_9dc3aa14"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
@@ -5641,183 +5196,178 @@
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 138,
+    "line": 147,
     "key": "text.view_dosage_calendar_9b4abf99"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 166,
+    "line": 187,
     "key": "text.missed_doses_22386d06"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 167,
+    "line": 188,
     "key": "text.missed_doses_from_the_last_7_days_tap_a_date_to__6902e33d"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 176,
+    "line": 197,
     "key": "text.no_missed_doses_in_the_last_7_days_93fe0353"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 257,
+    "line": 268,
     "key": "text.dosage_management_e665ec7f"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 292,
+    "line": 305,
     "key": "text.mark_dose_as_taken_e1d250c0"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 308,
+    "line": 321,
     "key": "text.are_you_sure_you_want_to_mark_this_dose_as_taken_567c56a5"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 364,
+    "line": 379,
     "key": "text.cancel_35afca3b"
   },
   {
     "file": "frontend/lib/features/patient/patient_take_dosage_page.dart",
-    "line": 404,
+    "line": 405,
     "key": "text.confirm_a183c9ef"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 108,
+    "line": 260,
     "key": "text.report_submitted_successfully_d47538ca"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 170,
-    "key": "text.inr_value_597be61f"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 188,
-    "key": "text.date_of_test_3748fdec"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 215,
-    "key": "text.upload_document_ed31751d"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 250,
-    "key": "text.select_a_file_60669be0"
-  },
-  {
-    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 296,
+    "line": 371,
     "key": "text.submit_inr_report_fa005c04"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 329,
+    "line": 431,
+    "key": "text.inr_value_597be61f"
+  },
+  {
+    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
+    "line": 457,
+    "key": "text.date_of_test_3748fdec"
+  },
+  {
+    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
+    "line": 485,
+    "key": "text.upload_document_ed31751d"
+  },
+  {
+    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
+    "line": 497,
+    "key": "text.select_a_file_60669be0"
+  },
+  {
+    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
+    "line": 623,
+    "key": "text.select_a_file_60669be0"
+  },
+  {
+    "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
+    "line": 1011,
     "key": "text.update_inr_6061f393"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 395,
+    "line": 1078,
     "key": "text.could_not_load_reports_57d14072"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 419,
+    "line": 1102,
     "key": "text.no_reports_yet_6d674c9b"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 428,
+    "line": 1111,
     "key": "text.your_submitted_reports_will_appear_here_d91d7b99"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 449,
+    "line": 1132,
     "key": "text.previous_reports_63f1b9a3"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 510,
+    "line": 1222,
     "key": "text.inr_value1_83b20cf6"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 545,
+    "line": 1265,
     "key": "text.needs_attention_65496a3c"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 589,
+    "line": 1393,
     "key": "text.doctor_s_feedback_6809e6f3"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 634,
+    "line": 1457,
     "key": "text.view_report_81b331b2"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 681,
+    "line": 1555,
     "key": "text.please_enter_inr_value_c98e7dd3"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 685,
+    "line": 1559,
     "key": "text.please_enter_a_valid_number_a25ec665"
   },
   {
     "file": "frontend/lib/features/patient/patient_update_inr_page.dart",
-    "line": 689,
+    "line": 1563,
     "key": "text.inr_value_must_be_between_0_and_20_d3b161d0"
   },
   {
     "file": "frontend/lib/features/patient/widgets/inr_history_trend.dart",
-    "line": 64,
+    "line": 293,
     "key": "text.inr_history_trend_463154f3"
   },
   {
     "file": "frontend/lib/features/patient/widgets/inr_history_trend.dart",
-    "line": 74,
+    "line": 303,
     "key": "text.inr_trend_period"
   },
   {
     "file": "frontend/lib/features/patient/widgets/inr_history_trend.dart",
-    "line": 80,
+    "line": 309,
     "key": "text.inr_trend_this_month"
   },
   {
     "file": "frontend/lib/features/patient/widgets/inr_history_trend.dart",
-    "line": 84,
+    "line": 313,
     "key": "text.inr_trend_six_months"
   },
   {
     "file": "frontend/lib/features/patient/widgets/inr_history_trend.dart",
-    "line": 88,
+    "line": 317,
     "key": "text.inr_trend_year"
   },
   {
     "file": "frontend/lib/features/patient/widgets/inr_history_trend.dart",
-    "line": 97,
+    "line": 333,
     "key": "text.inr_trend_range"
   },
   {
     "file": "frontend/lib/features/patient/widgets/inr_history_trend.dart",
-    "line": 111,
+    "line": 347,
     "key": "text.inr_trend_empty"
-  },
-  {
-    "file": "frontend/lib/services/patient_service.dart",
-    "line": 22,
-    "key": "text.request_failed_with_status_code_value1_af5fa462"
-  },
-  {
-    "file": "frontend/lib/services/patient_service.dart",
-    "line": 57,
-    "key": "text.authentication_failed_token_may_be_invalid_or_ex_33e26be7"
   },
   {
     "file": "frontend/lib/services/push_notification_service.dart",
@@ -5831,17 +5381,17 @@
   },
   {
     "file": "frontend/lib/services/push_notification_service.dart",
-    "line": 112,
+    "line": 155,
     "key": "notification.push.title"
   },
   {
     "file": "frontend/lib/services/push_notification_service.dart",
-    "line": 117,
+    "line": 160,
     "key": "notification.channelName"
   },
   {
     "file": "frontend/lib/services/push_notification_service.dart",
-    "line": 118,
+    "line": 161,
     "key": "text.updates_from_your_care_team_8a1059a2"
   }
 ]

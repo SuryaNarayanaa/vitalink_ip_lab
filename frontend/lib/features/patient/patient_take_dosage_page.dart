@@ -454,7 +454,7 @@ String _formatDoseMg(num amount) {
 
 String _copyOrFallback(String key, String fallback) {
   final value = AppCopy.text(key);
-  return value == key ? fallback : value;
+  return value == key ? AppCopy.label(fallback) : value;
 }
 
 /// Uses the server's clinical date and recording state, never the device clock.
@@ -505,7 +505,7 @@ class _TodayDoseSection extends StatelessWidget {
           ),
           'not_scheduled' => _copyOrFallback(
             'text.todays_dose_not_scheduled',
-            'No dose is scheduled for today.',
+            AppCopy.label('No dose is scheduled for today.'),
           ),
           'pending' when canRecord => _copyOrFallback(
             'text.todays_dose_pending',
@@ -525,7 +525,7 @@ class _TodayDoseSection extends StatelessWidget {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(DateFormat('dd-MM-yyyy').format(today)),
+                  Text(DateFormat('dd-MM-yyyy', 'en_US').format(today)),
                   if (hasAmount)
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -558,7 +558,7 @@ class _TodayDoseSection extends StatelessWidget {
                   onPressed: recording
                       ? null
                       : () => onRecord(
-                          DateFormat('dd-MM-yyyy').format(today),
+                          DateFormat('dd-MM-yyyy', 'en_US').format(today),
                           amount.toDouble(),
                         ),
                   icon: const Icon(Icons.check),
@@ -566,7 +566,7 @@ class _TodayDoseSection extends StatelessWidget {
                     recording
                         ? _copyOrFallback(
                             'text.recording_dose',
-                            'Recording dose...',
+                            AppCopy.label('Recording dose...'),
                           )
                         : _copyOrFallback(
                             'text.mark_todays_dose_as_taken',

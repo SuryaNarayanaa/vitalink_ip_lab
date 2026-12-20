@@ -1,0 +1,1793 @@
+{
+  "@@locale": "en",
+  "pushNewInrReport": "New INR Report",
+  "pushAPatientUploadedTheirInrReport": "A patient uploaded their INR report.",
+  "pushReviewDateScheduled": "Review Date Scheduled",
+  "pushYourReviewDateHasBeenSet": "Your review date has been set.",
+  "pushDosagePlanUpdated": "Dosage Plan Updated",
+  "pushYourDoctorUpdatedYourDosageSchedule": "Your doctor updated your dosage schedule.",
+  "pushReportReviewed": "Report Reviewed",
+  "pushYourDoctorReviewedYourInrReport": "Your doctor reviewed your INR report.",
+  "pushCareInstructionsUpdated": "Care Instructions Updated",
+  "pushYourDoctorUpdatedYourCareInstructions": "Your doctor updated your care instructions.",
+  "pushCareTeamUpdated": "Care Team Updated",
+  "pushYourAssignedDoctorHasBeenUpdated": "Your assigned doctor has been updated.",
+  "pushCarePlanUpdate": "Care Plan Update",
+  "pushYourDoctorSharedANewCareUpdate": "Your doctor shared a new care update.",
+  "pushPatientAssigned": "Patient Assigned",
+  "pushAPatientHasBeenAssignedToYourRoster": "A patient has been assigned to your roster.",
+  "pushDosageReminder": "Dosage Reminder",
+  "pushTimeToTakeAndLogYourScheduledDose": "Time to take and log your scheduled dose.",
+  "pushInrTestReminder": "INR Test Reminder",
+  "pushYourNextInrTestIsDueOpenVitalinkToSubmitAReport": "Your next INR test is due. Open VitaLink to submit a report.",
+  "pushUpcomingReview": "Upcoming Review",
+  "pushYouHaveAnUpcomingClinicReviewScheduled": "You have an upcoming clinic review scheduled.",
+  "pushPatientAdherenceAlert": "Patient Adherence Alert",
+  "pushAPatientOnYourRosterHasMissedScheduledDoses": "A patient on your roster has missed scheduled doses.",
+  "pushMissedDoseAlert": "Missed Dose Alert",
+  "pushYouHaveMissedScheduledDosesOpenVitalinkToCheckYourPlan": "You have missed scheduled doses. Open VitaLink to check your plan.",
+  "pushVitalinkAnnouncement": "VitaLink Announcement",
+  "pushANewSystemAnnouncementIsAvailable": "A new system announcement is available.",
+  "uiChangesAreOutOfDate": "Changes are out of date",
+  "@uiChangesAreOutOfDate": {
+    "propertyKey": "text.changes_are_out_of_date_2fc3b0ab"
+  },
+  "uiRefreshResponseDidNotContainValidTokens": "Refresh response did not contain valid tokens",
+  "@uiRefreshResponseDidNotContainValidTokens": {
+    "propertyKey": "text.refresh_response_did_not_contain_valid_tokens_17a36bb9"
+  },
+  "uiAccessTokenRefreshFailedValue1": "Access-token refresh failed: {value1}",
+  "@uiAccessTokenRefreshFailedValue1": {
+    "propertyKey": "text.access_token_refresh_failed_value1_b40cbc9f"
+  },
+  "uiRequestTimedOut": "Request timed out",
+  "@uiRequestTimedOut": {
+    "propertyKey": "text.request_timed_out_819ad5"
+  },
+  "uiCannotReachVitalink": "Cannot reach VitaLink",
+  "@uiCannotReachVitalink": {
+    "propertyKey": "text.cannot_reach_vitalink_eaed2779"
+  },
+  "uiApiRouteNotFound": "API route not found",
+  "@uiApiRouteNotFound": {
+    "propertyKey": "text.api_route_not_found_c07f157f"
+  },
+  "uiCancel": "Cancel",
+  "@uiCancel": {
+    "propertyKey": "text.cancel_35afca3b"
+  },
+  "uiDepartment": "Department",
+  "@uiDepartment": {
+    "propertyKey": "text.department_90770c67"
+  },
+  "uiContactNumber": "Contact Number",
+  "@uiContactNumber": {
+    "propertyKey": "text.contact_number_b7360224"
+  },
+  "ui91IsAddedAutomatically": "+91 is added automatically",
+  "@ui91IsAddedAutomatically": {
+    "propertyKey": "text.91_is_added_automatically_10a7eeeb"
+  },
+  "uiContact": "Contact",
+  "@uiContact": {
+    "propertyKey": "text.contact_73ac94c3"
+  },
+  "uiUpdate": "Update",
+  "@uiUpdate": {
+    "propertyKey": "text.update_6e230e94"
+  },
+  "uiAge": "Age",
+  "@uiAge": {
+    "propertyKey": "text.age_8ecbe13c"
+  },
+  "uiGender": "Gender",
+  "@uiGender": {
+    "propertyKey": "text.gender_a72c0ba0"
+  },
+  "uiPhoneNumber": "Phone Number",
+  "@uiPhoneNumber": {
+    "propertyKey": "text.phone_number_f25088d8"
+  },
+  "uiPhone": "Phone",
+  "@uiPhone": {
+    "propertyKey": "text.phone_4930944f"
+  },
+  "uiReassign": "Reassign",
+  "@uiReassign": {
+    "propertyKey": "text.reassign_9376a1e1"
+  },
+  "uiLogout": "Logout",
+  "@uiLogout": {
+    "propertyKey": "text.logout_877a6a0b"
+  },
+  "uiStatusValue1": "Status {value1}",
+  "@uiStatusValue1": {
+    "propertyKey": "text.status_value1_1cf39719"
+  },
+  "uiSupportedUntilValue1": "Supported until {value1}",
+  "@uiSupportedUntilValue1": {
+    "propertyKey": "text.supported_until_value1_836a7e6b"
+  },
+  "uiNotifications": "Notifications",
+  "@uiNotifications": {
+    "propertyKey": "text.notifications_381d190f"
+  },
+  "uiEdit": "Edit",
+  "@uiEdit": {
+    "propertyKey": "text.edit_c2c76cb1"
+  },
+  "uiSaveChanges": "Save Changes",
+  "@uiSaveChanges": {
+    "propertyKey": "text.save_changes_174a0119"
+  },
+  "uiReportFile": "Report File",
+  "@uiReportFile": {
+    "propertyKey": "text.report_file_b91e0fd7"
+  },
+  "uiClose": "Close",
+  "@uiClose": {
+    "propertyKey": "text.close_cd86acc3"
+  },
+  "uiZoomOut": "Zoom out",
+  "@uiZoomOut": {
+    "propertyKey": "text.zoom_out_8570fe3a"
+  },
+  "uiZoomIn": "Zoom in",
+  "@uiZoomIn": {
+    "propertyKey": "text.zoom_in_a3583899"
+  },
+  "uiOpenExternally": "Open externally",
+  "@uiOpenExternally": {
+    "propertyKey": "text.open_externally_6c6bbb3f"
+  },
+  "uiThisReportLinkIsInvalidOrExpired": "This report link is invalid or expired.",
+  "@uiThisReportLinkIsInvalidOrExpired": {
+    "propertyKey": "text.this_report_link_is_invalid_or_expired_df867650"
+  },
+  "uiCouldNotLoadThisPdfInTheAppTheLinkMay": "Could not load this PDF in the app. The link may have expired, or the file is unavailable.",
+  "@uiCouldNotLoadThisPdfInTheAppTheLinkMay": {
+    "propertyKey": "text.could_not_load_this_pdf_in_the_app_the_link_may__abb77d3"
+  },
+  "uiCouldNotLoadThisImageInTheAppTheLinkMa": "Could not load this image in the app. The link may have expired, or the file is unavailable.",
+  "@uiCouldNotLoadThisImageInTheAppTheLinkMa": {
+    "propertyKey": "text.could_not_load_this_image_in_the_app_the_link_ma_b0e005c6"
+  },
+  "uiFailedToLoadImage": "Failed to load image.",
+  "@uiFailedToLoadImage": {
+    "propertyKey": "text.failed_to_load_image_eaf8ce9c"
+  },
+  "uiRetry": "Retry",
+  "@uiRetry": {
+    "propertyKey": "text.retry_8036af59"
+  },
+  "uiAreYouSureYouWantToLogout": "Are you sure you want to logout?",
+  "@uiAreYouSureYouWantToLogout": {
+    "propertyKey": "text.are_you_sure_you_want_to_logout_ef0b4f08"
+  },
+  "uiViewPdf": "VIEW PDF",
+  "@uiViewPdf": {
+    "propertyKey": "text.view_pdf_a0211886"
+  },
+  "uiReviewReport": "REVIEW REPORT",
+  "@uiReviewReport": {
+    "propertyKey": "text.review_report_9457244d"
+  },
+  "uiHome": "Home",
+  "@uiHome": {
+    "propertyKey": "text.home_52f50eae"
+  },
+  "uiAdd": "Add",
+  "@uiAdd": {
+    "propertyKey": "text.add_9dc3aa14"
+  },
+  "uiReports": "Reports",
+  "@uiReports": {
+    "propertyKey": "text.reports_769d4ae8"
+  },
+  "uiProfile": "Profile",
+  "@uiProfile": {
+    "propertyKey": "text.profile_cd17328e"
+  },
+  "uiPatients": "Patients",
+  "@uiPatients": {
+    "propertyKey": "text.patients_7364b4f7"
+  },
+  "uiProfileInformation": "Profile Information",
+  "@uiProfileInformation": {
+    "propertyKey": "text.profile_information_8209ba9c"
+  },
+  "uiName": "Name",
+  "@uiName": {
+    "propertyKey": "text.name_fe07306"
+  },
+  "uiEditProfile": "Edit Profile",
+  "@uiEditProfile": {
+    "propertyKey": "text.edit_profile_44227f2c"
+  },
+  "uiNameIsRequired": "Name is required",
+  "@uiNameIsRequired": {
+    "propertyKey": "text.name_is_required_446a223b"
+  },
+  "uiViewDetails": "View Details",
+  "@uiViewDetails": {
+    "propertyKey": "text.view_details_e2c15a0e"
+  },
+  "uiView": "View",
+  "@uiView": {
+    "propertyKey": "text.view_5e4baa18"
+  },
+  "uiUpdateInr": "Update INR",
+  "@uiUpdateInr": {
+    "propertyKey": "text.update_inr_6061f393"
+  },
+  "uiDosage": "Dosage",
+  "@uiDosage": {
+    "propertyKey": "text.dosage_4817189c"
+  },
+  "uiNotes": "Notes",
+  "@uiNotes": {
+    "propertyKey": "text.notes_ff01b6a"
+  },
+  "uiTherapyDrug": "Therapy Drug",
+  "@uiTherapyDrug": {
+    "propertyKey": "text.therapy_drug_5d5334d0"
+  },
+  "uiPersonalDetails": "Personal Details",
+  "@uiPersonalDetails": {
+    "propertyKey": "text.personal_details_1687a8ff"
+  },
+  "uiCaregiver": "Caregiver",
+  "@uiCaregiver": {
+    "propertyKey": "text.caregiver_ae2c28ad"
+  },
+  "uiKinName": "Kin Name",
+  "@uiKinName": {
+    "propertyKey": "text.kin_name_6cf8bbcc"
+  },
+  "uiKinPhone": "Kin Phone",
+  "@uiKinPhone": {
+    "propertyKey": "text.kin_phone_9521f96d"
+  },
+  "uiTherapyDetails": "Therapy Details",
+  "@uiTherapyDetails": {
+    "propertyKey": "text.therapy_details_488741e8"
+  },
+  "uiStartDate": "Start Date",
+  "@uiStartDate": {
+    "propertyKey": "text.start_date_1a637601"
+  },
+  "uiNextReview": "Next Review",
+  "@uiNextReview": {
+    "propertyKey": "text.next_review_fbb4bd7c"
+  },
+  "uiUpdateProfile": "Update Profile",
+  "@uiUpdateProfile": {
+    "propertyKey": "text.update_profile_d44bd129"
+  },
+  "uiChangePassword": "Change password",
+  "@uiChangePassword": {
+    "propertyKey": "text.change_password_87f6bf6e"
+  },
+  "uiKeepYourMedicalAndContactInformationCurren": "Keep your medical and contact information current",
+  "@uiKeepYourMedicalAndContactInformationCurren": {
+    "propertyKey": "text.keep_your_medical_and_contact_information_curren_92976146"
+  },
+  "uiNextOfKinName": "Next of Kin Name",
+  "@uiNextOfKinName": {
+    "propertyKey": "text.next_of_kin_name_eedb63ce"
+  },
+  "uiKinPhoneNumber": "Kin Phone Number",
+  "@uiKinPhoneNumber": {
+    "propertyKey": "text.kin_phone_number_7fc307d6"
+  },
+  "uiUseA10DigitIndianNumber": "Use a 10-digit Indian number",
+  "@uiUseA10DigitIndianNumber": {
+    "propertyKey": "text.use_a_10_digit_indian_number_a56679a4"
+  },
+  "uiStartDateDdMmYyyy": "Start Date (DD-MM-YYYY)",
+  "@uiStartDateDdMmYyyy": {
+    "propertyKey": "text.start_date_dd_mm_yyyy_60ab8a88"
+  },
+  "uiManagedByYourDoctorNotEditableHere": "Managed by your doctor — not editable here",
+  "@uiManagedByYourDoctorNotEditableHere": {
+    "propertyKey": "text.managed_by_your_doctor_not_editable_here_10f176b0"
+  },
+  "uiAuthenticatorCode": "Authenticator code",
+  "@uiAuthenticatorCode": {
+    "propertyKey": "text.authenticator_code_fcb600fd"
+  },
+  "uiDashboard": "Dashboard",
+  "@uiDashboard": {
+    "propertyKey": "text.dashboard_11f6d87b"
+  },
+  "uiAddPatient": "Add Patient",
+  "@uiAddPatient": {
+    "propertyKey": "text.add_patient_243c1f9d"
+  },
+  "uiCurrentPassword": "Current password",
+  "@uiCurrentPassword": {
+    "propertyKey": "text.current_password_8eedf1f3"
+  },
+  "uiAction": "Action",
+  "@uiAction": {
+    "propertyKey": "text.action_a77a91f"
+  },
+  "uiAll": "All",
+  "@uiAll": {
+    "propertyKey": "text.all_75afe364"
+  },
+  "uiSelectPatient": "Select Patient",
+  "@uiSelectPatient": {
+    "propertyKey": "text.select_patient_d1dca630"
+  },
+  "uiPatientAccountCreated": "Patient account created",
+  "@uiPatientAccountCreated": {
+    "propertyKey": "text.patient_account_created_5e5117e9"
+  },
+  "uiShareThisOneTimePasswordWithThePatientTh": "Share this one-time password with the patient through an approved secure channel. It will not be shown again.",
+  "@uiShareThisOneTimePasswordWithThePatientTh": {
+    "propertyKey": "text.share_this_one_time_password_with_the_patient_th_4e068ba0"
+  },
+  "uiTemporaryPassword": "Temporary password",
+  "@uiTemporaryPassword": {
+    "propertyKey": "text.temporary_password_a3435015"
+  },
+  "uiIHaveRecordedItSecurely": "I have recorded it securely",
+  "@uiIHaveRecordedItSecurely": {
+    "propertyKey": "text.i_have_recorded_it_securely_493ad4f3"
+  },
+  "uiTherapyStartDate": "Therapy Start Date",
+  "@uiTherapyStartDate": {
+    "propertyKey": "text.therapy_start_date_120b2732"
+  },
+  "uiKinContact": "Kin Contact",
+  "@uiKinContact": {
+    "propertyKey": "text.kin_contact_996558b9"
+  },
+  "uiMedicalHistory": "Medical History",
+  "@uiMedicalHistory": {
+    "propertyKey": "text.medical_history_880a54f4"
+  },
+  "uiAddMedicalHistory": "+ Add Medical History",
+  "@uiAddMedicalHistory": {
+    "propertyKey": "text.add_medical_history_4e7a88da"
+  },
+  "uiValue1IsRequired": "{value1} is required",
+  "@uiValue1IsRequired": {
+    "propertyKey": "text.value1_is_required_cffdebb0"
+  },
+  "uiValue1MustBeAValidNumber": "{value1} must be a valid number",
+  "@uiValue1MustBeAValidNumber": {
+    "propertyKey": "text.value1_must_be_a_valid_number_1467724b"
+  },
+  "uiValue1MustBeAWholeNumber": "{value1} must be a whole number",
+  "@uiValue1MustBeAWholeNumber": {
+    "propertyKey": "text.value1_must_be_a_whole_number_eaa79d14"
+  },
+  "uiValue1MustBeGreaterThanValue2": "{value1} must be greater than {value2}",
+  "@uiValue1MustBeGreaterThanValue2": {
+    "propertyKey": "text.value1_must_be_greater_than_value2_38ff926b"
+  },
+  "uiValue1MustBeAtLeastValue2": "{value1} must be at least {value2}",
+  "@uiValue1MustBeAtLeastValue2": {
+    "propertyKey": "text.value1_must_be_at_least_value2_4ac0fdf0"
+  },
+  "uiValue1MustNotExceedValue2": "{value1} must not exceed {value2}",
+  "@uiValue1MustNotExceedValue2": {
+    "propertyKey": "text.value1_must_not_exceed_value2_10907cc"
+  },
+  "uiValue1MustBeGreaterThanTargetInrMin": "{value1} must be greater than Target INR Min",
+  "@uiValue1MustBeGreaterThanTargetInrMin": {
+    "propertyKey": "text.value1_must_be_greater_than_target_inr_min_e9ad43ae"
+  },
+  "uiSelect": "Select",
+  "@uiSelect": {
+    "propertyKey": "text.select_3e892b4d"
+  },
+  "uiValue1DoseIsRequired": "{value1} dose is required",
+  "@uiValue1DoseIsRequired": {
+    "propertyKey": "text.value1_dose_is_required_6246576b"
+  },
+  "uiValue1DoseMustBeNumeric": "{value1} dose must be numeric",
+  "@uiValue1DoseMustBeNumeric": {
+    "propertyKey": "text.value1_dose_must_be_numeric_b8a39b73"
+  },
+  "uiValue1DoseMustBeGreaterThan0": "{value1} dose must be greater than 0",
+  "@uiValue1DoseMustBeGreaterThan0": {
+    "propertyKey": "text.value1_dose_must_be_greater_than_0_230574d9"
+  },
+  "uiMg": "mg",
+  "@uiMg": {
+    "propertyKey": "text.mg_6a2e2dcd"
+  },
+  "uiPatientOverview": "Patient Overview",
+  "@uiPatientOverview": {
+    "propertyKey": "text.patient_overview_55ab78f9"
+  },
+  "uiNeedsAttentionValue1": "Needs attention ({value1})",
+  "@uiNeedsAttentionValue1": {
+    "propertyKey": "text.needs_attention_value1_143944af"
+  },
+  "uiAllPatientsValue1": "All patients ({value1})",
+  "@uiAllPatientsValue1": {
+    "propertyKey": "text.all_patients_value1_9b60fd61"
+  },
+  "uiRefreshPatientOverview": "Refresh patient overview",
+  "@uiRefreshPatientOverview": {
+    "propertyKey": "text.refresh_patient_overview_4d662000"
+  },
+  "uiShowingTheLastLoadedPatientDataRefreshFai": "Showing the last loaded patient data. Refresh failed; use Retry above.",
+  "@uiShowingTheLastLoadedPatientDataRefreshFai": {
+    "propertyKey": "text.showing_the_last_loaded_patient_data_refresh_fai_46adcc1e"
+  },
+  "uiSearchValue1PatientsByNameOrOpNumber": "Search {value1} patients by name or OP number",
+  "@uiSearchValue1PatientsByNameOrOpNumber": {
+    "propertyKey": "text.search_value1_patients_by_name_or_op_number_89e85dcc"
+  },
+  "uiCards": "Cards",
+  "@uiCards": {
+    "propertyKey": "text.cards_2a273ae4"
+  },
+  "uiTable": "Table",
+  "@uiTable": {
+    "propertyKey": "text.table_d70ceb7f"
+  },
+  "uiCouldNotLoadProfile": "Could not load profile",
+  "@uiCouldNotLoadProfile": {
+    "propertyKey": "text.could_not_load_profile_358adeb4"
+  },
+  "uiSearchByNameOrOpNumber": "Search by name or OP number...",
+  "@uiSearchByNameOrOpNumber": {
+    "propertyKey": "text.search_by_name_or_op_number_a9148b68"
+  },
+  "uiPrevious": "Previous",
+  "@uiPrevious": {
+    "propertyKey": "text.previous_ead1fb48"
+  },
+  "uiNext": "Next",
+  "@uiNext": {
+    "propertyKey": "text.next_dce2da08"
+  },
+  "uiReviewPatientReports": "Review patient reports",
+  "@uiReviewPatientReports": {
+    "propertyKey": "text.review_patient_reports_cfde8ef7"
+  },
+  "uiOpValue1": "OP #{value1}",
+  "@uiOpValue1": {
+    "propertyKey": "text.op_value1_38c57f2b"
+  },
+  "uiValue1Yrs": "{value1} yrs",
+  "@uiValue1Yrs": {
+    "propertyKey": "text.value1_yrs_bf2538c5"
+  },
+  "uiQuickActions": "Quick Actions",
+  "@uiQuickActions": {
+    "propertyKey": "text.quick_actions_8d04349f"
+  },
+  "uiUpdateReview": "Update Review",
+  "@uiUpdateReview": {
+    "propertyKey": "text.update_review_bc953400"
+  },
+  "uiUpdateNextReviewDate": "Update Next Review Date",
+  "@uiUpdateNextReviewDate": {
+    "propertyKey": "text.update_next_review_date_c90de269"
+  },
+  "uiReassignPatient": "Reassign Patient",
+  "@uiReassignPatient": {
+    "propertyKey": "text.reassign_patient_8d604fc4"
+  },
+  "uiSelectADoctorToReassignThisPatient": "Select a doctor to reassign this patient:",
+  "@uiSelectADoctorToReassignThisPatient": {
+    "propertyKey": "text.select_a_doctor_to_reassign_this_patient_d5fef877"
+  },
+  "uiNotSet": "Not set",
+  "@uiNotSet": {
+    "propertyKey": "text.not_set_d7958fc6"
+  },
+  "uiMedicalConfiguration": "Medical Configuration",
+  "@uiMedicalConfiguration": {
+    "propertyKey": "text.medical_configuration_ba44351e"
+  },
+  "uiTargetInr": "Target INR",
+  "@uiTargetInr": {
+    "propertyKey": "text.target_inr_625b0bf"
+  },
+  "uiWeeklyDosage": "Weekly Dosage",
+  "@uiWeeklyDosage": {
+    "propertyKey": "text.weekly_dosage_ce5489d7"
+  },
+  "uiEditDosage": "Edit Dosage",
+  "@uiEditDosage": {
+    "propertyKey": "text.edit_dosage_ba49486e"
+  },
+  "uiNextOfKin": "Next of Kin",
+  "@uiNextOfKin": {
+    "propertyKey": "text.next_of_kin_3c1ef5f"
+  },
+  "uiNoNextOfKinInformationAvailable": "No next of kin information available",
+  "@uiNoNextOfKinInformationAvailable": {
+    "propertyKey": "text.no_next_of_kin_information_available_ad71489f"
+  },
+  "uiRelation": "Relation",
+  "@uiRelation": {
+    "propertyKey": "text.relation_b4b329c1"
+  },
+  "uiNoMedicalHistoryRecorded": "No medical history recorded",
+  "@uiNoMedicalHistoryRecorded": {
+    "propertyKey": "text.no_medical_history_recorded_ba32ccf3"
+  },
+  "uiSideEffects": "Side Effects",
+  "@uiSideEffects": {
+    "propertyKey": "text.side_effects_f5502c5c"
+  },
+  "uiIllness": "Illness",
+  "@uiIllness": {
+    "propertyKey": "text.illness_e44308a7"
+  },
+  "uiLifestyle": "Lifestyle",
+  "@uiLifestyle": {
+    "propertyKey": "text.lifestyle_ae65f0a0"
+  },
+  "uiOtherMedications": "Other Medications",
+  "@uiOtherMedications": {
+    "propertyKey": "text.other_medications_41658fc9"
+  },
+  "uiMonitoringLogs": "Monitoring Logs",
+  "@uiMonitoringLogs": {
+    "propertyKey": "text.monitoring_logs_6584b3a6"
+  },
+  "uiNoMonitoringLogsReportedByThePatientYet": "No monitoring logs reported by the patient yet",
+  "@uiNoMonitoringLogsReportedByThePatientYet": {
+    "propertyKey": "text.no_monitoring_logs_reported_by_the_patient_yet_e7b66bf"
+  },
+  "uiSomethingWentWrong": "Something went wrong",
+  "@uiSomethingWentWrong": {
+    "propertyKey": "text.something_went_wrong_76fc465e"
+  },
+  "uiPreviousMonth": "Previous month",
+  "@uiPreviousMonth": {
+    "propertyKey": "text.previous_month_d6437b6"
+  },
+  "uiNextMonth": "Next month",
+  "@uiNextMonth": {
+    "propertyKey": "text.next_month_711101f6"
+  },
+  "uiValue1TakenAndValue2NotRecorded": "{value1} taken and {value2} not recorded",
+  "@uiValue1TakenAndValue2NotRecorded": {
+    "propertyKey": "text.value1_taken_and_value2_not_recorded_2a342581"
+  },
+  "uiReadTheReportAddNotesAndExplicitlyRecord": "Read the report, add notes, and explicitly record your review.",
+  "@uiReadTheReportAddNotesAndExplicitlyRecord": {
+    "propertyKey": "text.read_the_report_add_notes_and_explicitly_record__9f27f050"
+  },
+  "uiReviewNotes": "Review notes",
+  "@uiReviewNotes": {
+    "propertyKey": "text.review_notes_78a36080"
+  },
+  "uiClinicalObservationsAndInstructions": "Clinical observations and instructions",
+  "@uiClinicalObservationsAndInstructions": {
+    "propertyKey": "text.clinical_observations_and_instructions_d07af773"
+  },
+  "uiRecordReportReview": "Record report review",
+  "@uiRecordReportReview": {
+    "propertyKey": "text.record_report_review_d6af738a"
+  },
+  "uiConfirmsYouHaveReviewedThisReport": "Confirms you have reviewed this report",
+  "@uiConfirmsYouHaveReviewedThisReport": {
+    "propertyKey": "text.confirms_you_have_reviewed_this_report_6e215a6a"
+  },
+  "uiSaveReview": "Save review",
+  "@uiSaveReview": {
+    "propertyKey": "text.save_review_7041ccfc"
+  },
+  "uiConfirmYourNewPassword": "Confirm your new password",
+  "@uiConfirmYourNewPassword": {
+    "propertyKey": "text.confirm_your_new_password_75891019"
+  },
+  "uiPasswordsDoNotMatch": "Passwords do not match",
+  "@uiPasswordsDoNotMatch": {
+    "propertyKey": "text.passwords_do_not_match_a8bf4976"
+  },
+  "uiNewPasswordIsRequired": "New password is required",
+  "@uiNewPasswordIsRequired": {
+    "propertyKey": "text.new_password_is_required_6115dcc7"
+  },
+  "uiNewPasswordMustDifferFromCurrentPassword": "New password must differ from current password",
+  "@uiNewPasswordMustDifferFromCurrentPassword": {
+    "propertyKey": "text.new_password_must_differ_from_current_password_7cfb9fc3"
+  },
+  "uiCurrentPasswordIsRequired": "Current password is required",
+  "@uiCurrentPasswordIsRequired": {
+    "propertyKey": "text.current_password_is_required_e1775456"
+  },
+  "uiNewPassword": "New password",
+  "@uiNewPassword": {
+    "propertyKey": "text.new_password_6a3aaab2"
+  },
+  "uiConfirmNewPassword": "Confirm new password",
+  "@uiConfirmNewPassword": {
+    "propertyKey": "text.confirm_new_password_b8965b2a"
+  },
+  "uiUsername": "Username",
+  "@uiUsername": {
+    "propertyKey": "text.username_1c08d4d9"
+  },
+  "uiUsernameIsRequired": "Username is required",
+  "@uiUsernameIsRequired": {
+    "propertyKey": "text.username_is_required_6d2b33f8"
+  },
+  "uiPassword": "Password",
+  "@uiPassword": {
+    "propertyKey": "text.password_2cc30838"
+  },
+  "uiPasswordIsRequired": "Password is required",
+  "@uiPasswordIsRequired": {
+    "propertyKey": "text.password_is_required_dd9a7069"
+  },
+  "uiMustBeAtLeast6Characters": "Must be at least 6 characters",
+  "@uiMustBeAtLeast6Characters": {
+    "propertyKey": "text.must_be_at_least_6_characters_47e98c07"
+  },
+  "uiOtpCode": "OTP code",
+  "@uiOtpCode": {
+    "propertyKey": "text.otp_code_e5c04063"
+  },
+  "uiOtpCodeIsRequired": "OTP code is required",
+  "@uiOtpCodeIsRequired": {
+    "propertyKey": "text.otp_code_is_required_ec6eb2e6"
+  },
+  "uiVerifyOtp": "VERIFY OTP",
+  "@uiVerifyOtp": {
+    "propertyKey": "text.verify_otp_21f14245"
+  },
+  "uiBack": "Back",
+  "@uiBack": {
+    "propertyKey": "text.back_c2954bc2"
+  },
+  "uiAuthenticatorCodeIsRequired": "Authenticator code is required",
+  "@uiAuthenticatorCodeIsRequired": {
+    "propertyKey": "text.authenticator_code_is_required_452a11c"
+  },
+  "uiEnterThe6DigitCode": "Enter the 6-digit code",
+  "@uiEnterThe6DigitCode": {
+    "propertyKey": "text.enter_the_6_digit_code_fdf4a3a5"
+  },
+  "uiLoadSetup": "LOAD SETUP",
+  "@uiLoadSetup": {
+    "propertyKey": "text.load_setup_36cd3efc"
+  },
+  "uiCopySetupKey": "Copy setup key",
+  "@uiCopySetupKey": {
+    "propertyKey": "text.copy_setup_key_7c660c72"
+  },
+  "uiActivateAndSignIn": "ACTIVATE AND SIGN IN",
+  "@uiActivateAndSignIn": {
+    "propertyKey": "text.activate_and_sign_in_a1d6d80d"
+  },
+  "uiUpdating": "Updating",
+  "@uiUpdating": {
+    "propertyKey": "text.updating_7b1c87a7"
+  },
+  "uiMarkAllRead": "Mark all read",
+  "@uiMarkAllRead": {
+    "propertyKey": "text.mark_all_read_227d7889"
+  },
+  "uiUnread": "Unread",
+  "@uiUnread": {
+    "propertyKey": "text.unread_eb8c982"
+  },
+  "uiTotal": "Total",
+  "@uiTotal": {
+    "propertyKey": "text.total_ad066d9d"
+  },
+  "uiUnknownTime": "Unknown time",
+  "@uiUnknownTime": {
+    "propertyKey": "text.unknown_time_b6ebfaf2"
+  },
+  "uiJustNow": "Just now",
+  "@uiJustNow": {
+    "propertyKey": "text.just_now_8440e32f"
+  },
+  "uiValue1MAgo": "{value1}m ago",
+  "@uiValue1MAgo": {
+    "propertyKey": "text.value1_m_ago_bb8a165d"
+  },
+  "uiValue1HAgo": "{value1}h ago",
+  "@uiValue1HAgo": {
+    "propertyKey": "text.value1_h_ago_ac584f3e"
+  },
+  "uiValue1DAgo": "{value1}d ago",
+  "@uiValue1DAgo": {
+    "propertyKey": "text.value1_d_ago_a78c0d92"
+  },
+  "uiSmartHealthTracking": "Smart Health Tracking",
+  "@uiSmartHealthTracking": {
+    "propertyKey": "text.smart_health_tracking_349ab115"
+  },
+  "uiMonitorYourHealthVitalsAndInrLevelsWithP": "Monitor your health vitals and INR levels with precision and ease using our advanced tracking system.",
+  "@uiMonitorYourHealthVitalsAndInrLevelsWithP": {
+    "propertyKey": "text.monitor_your_health_vitals_and_inr_levels_with_p_dd0260ab"
+  },
+  "uiTeamCollaboration": "Team Collaboration",
+  "@uiTeamCollaboration": {
+    "propertyKey": "text.team_collaboration_9a5f44c9"
+  },
+  "uiWorkTogetherEfficientlyAndManageYourHealth": "Work together efficiently and manage your health journey in one centralized platform with doctors and caregivers.",
+  "@uiWorkTogetherEfficientlyAndManageYourHealth": {
+    "propertyKey": "text.work_together_efficiently_and_manage_your_health_14244bbc"
+  },
+  "uiRealTimeAlerts": "Real-time Alerts",
+  "@uiRealTimeAlerts": {
+    "propertyKey": "text.real_time_alerts_fbbb77b4"
+  },
+  "uiStayInformedWithInstantNotificationsForYou": "Stay informed with instant notifications for your dosage schedules and critical health report updates.",
+  "@uiStayInformedWithInstantNotificationsForYou": {
+    "propertyKey": "text.stay_informed_with_instant_notifications_for_you_4408f4ba"
+  },
+  "uiSkip": "Skip",
+  "@uiSkip": {
+    "propertyKey": "text.skip_c197c7e2"
+  },
+  "uiNewDoctorUpdates": "New Doctor Updates",
+  "@uiNewDoctorUpdates": {
+    "propertyKey": "text.new_doctor_updates_9bf78676"
+  },
+  "uiLater": "Later",
+  "@uiLater": {
+    "propertyKey": "text.later_f7f62b49"
+  },
+  "uiViewUpdates": "View Updates",
+  "@uiViewUpdates": {
+    "propertyKey": "text.view_updates_c103f88e"
+  },
+  "uiDosageManagement": "Dosage Management",
+  "@uiDosageManagement": {
+    "propertyKey": "text.dosage_management_e665ec7f"
+  },
+  "uiHealthReports": "Health Reports",
+  "@uiHealthReports": {
+    "propertyKey": "text.health_reports_28813ca0"
+  },
+  "uiMyProfile": "My Profile",
+  "@uiMyProfile": {
+    "propertyKey": "text.my_profile_bbf9687a"
+  },
+  "uiCheckAllThatApply": "Check all that apply:",
+  "@uiCheckAllThatApply": {
+    "propertyKey": "text.check_all_that_apply_728b47f1"
+  },
+  "uiDescribeAnyOtherSideEffectsYouAreExperien": "Describe any other side effects you are experiencing",
+  "@uiDescribeAnyOtherSideEffectsYouAreExperien": {
+    "propertyKey": "text.describe_any_other_side_effects_you_are_experien_5ca8ee53"
+  },
+  "uiEnterAdditionalDetails": "Enter additional details...",
+  "@uiEnterAdditionalDetails": {
+    "propertyKey": "text.enter_additional_details_6a556176"
+  },
+  "uiSubmitReport": "Submit Report",
+  "@uiSubmitReport": {
+    "propertyKey": "text.submit_report_2084ec21"
+  },
+  "uiNextReviewDate": "Next Review Date",
+  "@uiNextReviewDate": {
+    "propertyKey": "text.next_review_date_6e505a90"
+  },
+  "uiLatestInr": "LATEST INR",
+  "@uiLatestInr": {
+    "propertyKey": "text.latest_inr_f6ce811d"
+  },
+  "uiInstruction": "Instruction",
+  "@uiInstruction": {
+    "propertyKey": "text.instruction_6effe3ff"
+  },
+  "uiNoSpecialInstructionsRecorded": "No special instructions recorded.",
+  "@uiNoSpecialInstructionsRecorded": {
+    "propertyKey": "text.no_special_instructions_recorded_c6379614"
+  },
+  "uiInrHistoryTrend": "INR History Trend",
+  "@uiInrHistoryTrend": {
+    "propertyKey": "text.inr_history_trend_463154f3"
+  },
+  "uiCurrentPrescription": "Current Prescription",
+  "@uiCurrentPrescription": {
+    "propertyKey": "text.current_prescription_920c9de6"
+  },
+  "uiDoseMg": "DOSE (MG)",
+  "@uiDoseMg": {
+    "propertyKey": "text.dose_mg_d8858ca3"
+  },
+  "uiDoctorUpdates": "Doctor Updates",
+  "@uiDoctorUpdates": {
+    "propertyKey": "text.doctor_updates_d43a65a4"
+  },
+  "uiNoRecentDoctorChanges": "No recent doctor changes.",
+  "@uiNoRecentDoctorChanges": {
+    "propertyKey": "text.no_recent_doctor_changes_d6024971"
+  },
+  "uiViewDosageCalendar": "View Dosage Calendar",
+  "@uiViewDosageCalendar": {
+    "propertyKey": "text.view_dosage_calendar_9b4abf99"
+  },
+  "uiMissedDoses": "Missed Doses",
+  "@uiMissedDoses": {
+    "propertyKey": "text.missed_doses_22386d06"
+  },
+  "uiMissedDosesFromTheLast7DaysTapADateTo": "Missed doses from the last 7 days.\nTap a date to mark it as taken.",
+  "@uiMissedDosesFromTheLast7DaysTapADateTo": {
+    "propertyKey": "text.missed_doses_from_the_last_7_days_tap_a_date_to__6902e33d"
+  },
+  "uiAreYouSureYouWantToMarkThisDoseAsTaken": "Are you sure you want to mark this dose as taken?",
+  "@uiAreYouSureYouWantToMarkThisDoseAsTaken": {
+    "propertyKey": "text.are_you_sure_you_want_to_mark_this_dose_as_taken_567c56a5"
+  },
+  "uiConfirm": "Confirm",
+  "@uiConfirm": {
+    "propertyKey": "text.confirm_a183c9ef"
+  },
+  "uiInrValue": "INR Value :",
+  "@uiInrValue": {
+    "propertyKey": "text.inr_value_597be61f"
+  },
+  "uiDateOfTest": "Date of Test :",
+  "@uiDateOfTest": {
+    "propertyKey": "text.date_of_test_3748fdec"
+  },
+  "uiUploadDocument": "Upload Document:",
+  "@uiUploadDocument": {
+    "propertyKey": "text.upload_document_ed31751d"
+  },
+  "uiSubmitInrReport": "Submit INR Report",
+  "@uiSubmitInrReport": {
+    "propertyKey": "text.submit_inr_report_fa005c04"
+  },
+  "uiCouldNotLoadReports": "Could not load reports",
+  "@uiCouldNotLoadReports": {
+    "propertyKey": "text.could_not_load_reports_57d14072"
+  },
+  "uiNoReportsYet": "No reports yet",
+  "@uiNoReportsYet": {
+    "propertyKey": "text.no_reports_yet_6d674c9b"
+  },
+  "uiYourSubmittedReportsWillAppearHere": "Your submitted reports will appear here",
+  "@uiYourSubmittedReportsWillAppearHere": {
+    "propertyKey": "text.your_submitted_reports_will_appear_here_d91d7b99"
+  },
+  "uiPreviousReports": "Previous Reports",
+  "@uiPreviousReports": {
+    "propertyKey": "text.previous_reports_63f1b9a3"
+  },
+  "uiDoctorSFeedback": "Doctor's Feedback",
+  "@uiDoctorSFeedback": {
+    "propertyKey": "text.doctor_s_feedback_6809e6f3"
+  },
+  "uiViewReport": "View Report",
+  "@uiViewReport": {
+    "propertyKey": "text.view_report_81b331b2"
+  },
+  "uiPleaseEnterInrValue": "Please enter INR value",
+  "@uiPleaseEnterInrValue": {
+    "propertyKey": "text.please_enter_inr_value_c98e7dd3"
+  },
+  "uiPleaseEnterAValidNumber": "Please enter a valid number",
+  "@uiPleaseEnterAValidNumber": {
+    "propertyKey": "text.please_enter_a_valid_number_a25ec665"
+  },
+  "uiInrValueMustBeBetween0And20": "INR value must be between 0 and 20",
+  "@uiInrValueMustBeBetween0And20": {
+    "propertyKey": "text.inr_value_must_be_between_0_and_20_d3b161d0"
+  },
+  "uiUpdatesFromYourCareTeam": "Updates from your care team.",
+  "@uiUpdatesFromYourCareTeam": {
+    "propertyKey": "text.updates_from_your_care_team_8a1059a2"
+  },
+  "uiBackToLogin": "Back to login",
+  "@uiBackToLogin": {
+    "propertyKey": "text.back_to_login_78247cd6"
+  },
+  "uiCheckTheDetails": "Check the details",
+  "@uiCheckTheDetails": {
+    "propertyKey": "text.check_the_details_be987422"
+  },
+  "uiSessionExpired": "Session expired",
+  "@uiSessionExpired": {
+    "propertyKey": "text.session_expired_cc9faa82"
+  },
+  "uiAccessNotAllowed": "Access not allowed",
+  "@uiAccessNotAllowed": {
+    "propertyKey": "text.access_not_allowed_c176c16e"
+  },
+  "uiThisServiceIsUnavailable": "This service is unavailable",
+  "@uiThisServiceIsUnavailable": {
+    "propertyKey": "text.this_service_is_unavailable_b71365dc"
+  },
+  "uiAccountTemporarilyLocked": "Account temporarily locked",
+  "@uiAccountTemporarilyLocked": {
+    "propertyKey": "text.account_temporarily_locked_93707e5a"
+  },
+  "uiThisSignInStepExpired": "This sign-in step expired",
+  "@uiThisSignInStepExpired": {
+    "propertyKey": "text.this_sign_in_step_expired_87e4ad65"
+  },
+  "uiPleaseSlowDown": "Please slow down",
+  "@uiPleaseSlowDown": {
+    "propertyKey": "text.please_slow_down_9ccfdf78"
+  },
+  "uiFileOrRequestTooLarge": "File or request too large",
+  "@uiFileOrRequestTooLarge": {
+    "propertyKey": "text.file_or_request_too_large_f794fd38"
+  },
+  "uiServerProblem": "Server problem",
+  "@uiServerProblem": {
+    "propertyKey": "text.server_problem_fe957fbd"
+  },
+  "uiUnexpectedServerResponse": "Unexpected server response",
+  "@uiUnexpectedServerResponse": {
+    "propertyKey": "text.unexpected_server_response_1b5fca54"
+  },
+  "uiAppUpdateNeeded": "App update needed",
+  "@uiAppUpdateNeeded": {
+    "propertyKey": "text.app_update_needed_19a0e662"
+  },
+  "uiUnableToReachTheServerPleaseTryAgainInA": "Unable to reach the server. Please try again in a moment.",
+  "@uiUnableToReachTheServerPleaseTryAgainInA": {
+    "propertyKey": "text.unable_to_reach_the_server_please_try_again_in_a_10ab68bb"
+  },
+  "uiServerConfigurationErrorPleaseContactSuppor": "Server configuration error. Please contact support.",
+  "@uiServerConfigurationErrorPleaseContactSuppor": {
+    "propertyKey": "text.server_configuration_error_please_contact_suppor_90c935fd"
+  },
+  "uiOk": "OK",
+  "@uiOk": {
+    "propertyKey": "text.ok_85e4b82f"
+  },
+  "uiLogin": "LOGIN",
+  "@uiLogin": {
+    "propertyKey": "text.login_acd20e52"
+  },
+  "uiVerify": "VERIFY",
+  "@uiVerify": {
+    "propertyKey": "text.verify_831765a4"
+  },
+  "uiDay": "DAY",
+  "@uiDay": {
+    "propertyKey": "text.day_2905d15d"
+  },
+  "uiNotificationPushMessage": "You have a new VitaLink update",
+  "@uiNotificationPushMessage": {
+    "propertyKey": "notification.push.message"
+  },
+  "uiNotificationDosageTitle": "Time for your medication",
+  "@uiNotificationDosageTitle": {
+    "propertyKey": "notification.dosage.title"
+  },
+  "uiNotificationDosageMessage": "Take your {drugName} dose - {dose}mg today.",
+  "@uiNotificationDosageMessage": {
+    "propertyKey": "notification.dosage.message"
+  },
+  "uiNotificationInrTitle": "INR test due",
+  "@uiNotificationInrTitle": {
+    "propertyKey": "notification.inr.title"
+  },
+  "uiNotificationInrMessage": "Please submit your INR test result so your care team can review it.",
+  "@uiNotificationInrMessage": {
+    "propertyKey": "notification.inr.message"
+  },
+  "uiNotificationReviewTitle": "Review appointment approaching",
+  "@uiNotificationReviewTitle": {
+    "propertyKey": "notification.review.title"
+  },
+  "uiNotificationReviewMessage": "Your next care review is scheduled for {date}.",
+  "@uiNotificationReviewMessage": {
+    "propertyKey": "notification.review.message"
+  },
+  "uiNotificationMissedTitle": "Medication doses need attention",
+  "@uiNotificationMissedTitle": {
+    "propertyKey": "notification.missed.title"
+  },
+  "uiNotificationMissedPatient": "You have missed {count} scheduled doses in the last {days} days.",
+  "@uiNotificationMissedPatient": {
+    "propertyKey": "notification.missed.patient"
+  },
+  "uiNotificationMissedDoctor": "A patient on your roster has missed {count} scheduled doses in the last {days} days.",
+  "@uiNotificationMissedDoctor": {
+    "propertyKey": "notification.missed.doctor"
+  },
+  "uiNotificationDosageupdatedTitle": "Dosage updated",
+  "@uiNotificationDosageupdatedTitle": {
+    "propertyKey": "notification.dosageUpdated.title"
+  },
+  "uiNotificationDosageupdatedMessage": "Your weekly dosage plan was updated by your doctor.",
+  "@uiNotificationDosageupdatedMessage": {
+    "propertyKey": "notification.dosageUpdated.message"
+  },
+  "uiNotificationReportupdatedTitle": "Report updated",
+  "@uiNotificationReportupdatedTitle": {
+    "propertyKey": "notification.reportUpdated.title"
+  },
+  "uiNotificationReportupdatedMessage": "Your uploaded INR report has new doctor notes or status updates.",
+  "@uiNotificationReportupdatedMessage": {
+    "propertyKey": "notification.reportUpdated.message"
+  },
+  "uiNotificationReviewupdatedTitle": "Next review updated",
+  "@uiNotificationReviewupdatedTitle": {
+    "propertyKey": "notification.reviewUpdated.title"
+  },
+  "uiNotificationReviewupdatedMessage": "Your next review date was updated to {date}.",
+  "@uiNotificationReviewupdatedMessage": {
+    "propertyKey": "notification.reviewUpdated.message"
+  },
+  "uiNotificationInstructionsupdatedTitle": "Instructions updated",
+  "@uiNotificationInstructionsupdatedTitle": {
+    "propertyKey": "notification.instructionsUpdated.title"
+  },
+  "uiNotificationInstructionsupdatedMessage": "Your doctor updated your care instructions.",
+  "@uiNotificationInstructionsupdatedMessage": {
+    "propertyKey": "notification.instructionsUpdated.message"
+  },
+  "uiNotificationReassignedTitle": "Doctor assignment changed",
+  "@uiNotificationReassignedTitle": {
+    "propertyKey": "notification.reassigned.title"
+  },
+  "uiNotificationReassignedMessage": "Your care has been reassigned to {doctor}.",
+  "@uiNotificationReassignedMessage": {
+    "propertyKey": "notification.reassigned.message"
+  },
+  "uiErrorValue1": "Error: {value1}",
+  "@uiErrorValue1": {
+    "propertyKey": "text.error_value1_caf169bf"
+  },
+  "uiPatientReassignedSuccessfully": "Patient reassigned successfully",
+  "@uiPatientReassignedSuccessfully": {
+    "propertyKey": "text.patient_reassigned_successfully_a95fba9c"
+  },
+  "uiTryAgainInValue1": "Try again in {value1}.",
+  "@uiTryAgainInValue1": {
+    "propertyKey": "text.try_again_in_value1_f39001e3"
+  },
+  "uiNoDosagePrescribed": "No dosage prescribed",
+  "@uiNoDosagePrescribed": {
+    "propertyKey": "text.no_dosage_prescribed_e15d704"
+  },
+  "uiValue1Mg": "{value1} mg",
+  "@uiValue1Mg": {
+    "propertyKey": "text.value1_mg_ec8b8037"
+  },
+  "uiCannotOpenThisFileExternally": "Cannot open this file externally",
+  "@uiCannotOpenThisFileExternally": {
+    "propertyKey": "text.cannot_open_this_file_externally_e4152cb0"
+  },
+  "uiErrorOpeningFileValue1": "Error opening file: {value1}",
+  "@uiErrorOpeningFileValue1": {
+    "propertyKey": "text.error_opening_file_value1_348be11b"
+  },
+  "uiPdfReport": "PDF Report",
+  "@uiPdfReport": {
+    "propertyKey": "text.pdf_report_7fc33bf1"
+  },
+  "uiFilePreview": "File Preview",
+  "@uiFilePreview": {
+    "propertyKey": "text.file_preview_db75cdb3"
+  },
+  "uiLoadingPdf": "Loading PDF…",
+  "@uiLoadingPdf": {
+    "propertyKey": "text.loading_pdf_c87f749b"
+  },
+  "uiLoadingPdfValue1": "Loading PDF… {value1}%",
+  "@uiLoadingPdfValue1": {
+    "propertyKey": "text.loading_pdf_value1_ae98c980"
+  },
+  "uiNoInrReports": "No INR Reports",
+  "@uiNoInrReports": {
+    "propertyKey": "text.no_inr_reports_d10466a2"
+  },
+  "uiNoInrTestResultsHaveBeenRecordedYetForT": "No INR test results have been recorded yet for this patient.",
+  "@uiNoInrTestResultsHaveBeenRecordedYetForT": {
+    "propertyKey": "text.no_inr_test_results_have_been_recorded_yet_for_t_43366283"
+  },
+  "uiNoFileUrlAvailable": "No file URL available",
+  "@uiNoFileUrlAvailable": {
+    "propertyKey": "text.no_file_url_available_c71ad1a2"
+  },
+  "uiInvalidUrlFormatValue1": "Invalid URL format: {value1}",
+  "@uiInvalidUrlFormatValue1": {
+    "propertyKey": "text.invalid_url_format_value1_916abf8e"
+  },
+  "uiInrValue1": "INR {value1}",
+  "@uiInrValue1": {
+    "propertyKey": "text.inr_value1_e8fc32c4"
+  },
+  "uiClinicalNotes": "CLINICAL NOTES",
+  "@uiClinicalNotes": {
+    "propertyKey": "text.clinical_notes_5498eb1d"
+  },
+  "uiProfileUpdatedSuccessfully": "Profile updated successfully",
+  "@uiProfileUpdatedSuccessfully": {
+    "propertyKey": "text.profile_updated_successfully_d53e34c6"
+  },
+  "uiUpdateYourProfileInformation": "Update your profile information",
+  "@uiUpdateYourProfileInformation": {
+    "propertyKey": "text.update_your_profile_information_bcf9318c"
+  },
+  "uiPatientName": "Patient Name",
+  "@uiPatientName": {
+    "propertyKey": "text.patient_name_1d86ace1"
+  },
+  "uiSignOut": "Sign out",
+  "@uiSignOut": {
+    "propertyKey": "text.sign_out_8b4f3c70"
+  },
+  "uiFailedValue1": "Failed: {value1}",
+  "@uiFailedValue1": {
+    "propertyKey": "text.failed_value1_bf6fa26"
+  },
+  "uiWelcomeValue1": "Welcome, {value1}",
+  "@uiWelcomeValue1": {
+    "propertyKey": "text.welcome_value1_3fdf1edb"
+  },
+  "uiOp": "OP #",
+  "@uiOp": {
+    "propertyKey": "text.op_bb558927"
+  },
+  "uiAttention": "Attention",
+  "@uiAttention": {
+    "propertyKey": "text.attention_8c14359"
+  },
+  "uiNoPatientsMatchThisViewTryAllPatientsOr": "No patients match this view. Try All patients or clear your search.",
+  "@uiNoPatientsMatchThisViewTryAllPatientsOr": {
+    "propertyKey": "text.no_patients_match_this_view_try_all_patients_or__71870c3"
+  },
+  "uiOpValue1Alt": "OP #: {value1}",
+  "@uiOpValue1Alt": {
+    "propertyKey": "text.op_value1_3a304631"
+  },
+  "uiPatientReports": "Patient Reports",
+  "@uiPatientReports": {
+    "propertyKey": "text.patient_reports_c22ba0a9"
+  },
+  "uiSelectPatientToViewReports": "Select patient to view reports",
+  "@uiSelectPatientToViewReports": {
+    "propertyKey": "text.select_patient_to_view_reports_2e7c5299"
+  },
+  "uiNoPatientSelected": "No Patient Selected",
+  "@uiNoPatientSelected": {
+    "propertyKey": "text.no_patient_selected_983f52fc"
+  },
+  "uiPleaseSelectAPatientFromTheDropdownAbove": "Please select a patient from the dropdown above to view their INR report history.",
+  "@uiPleaseSelectAPatientFromTheDropdownAbove": {
+    "propertyKey": "text.please_select_a_patient_from_the_dropdown_above__8cdb7ce3"
+  },
+  "uiPullDownToRefreshAfterAPatientUploadsAN": "Pull down to refresh after a patient uploads a new INR report.",
+  "@uiPullDownToRefreshAfterAPatientUploadsAN": {
+    "propertyKey": "text.pull_down_to_refresh_after_a_patient_uploads_a_n_d05d2b8c"
+  },
+  "uiReportReviewSaved": "Report review saved",
+  "@uiReportReviewSaved": {
+    "propertyKey": "text.report_review_saved_94bda632"
+  },
+  "uiValue1OpValue2": "{value1}  ·  OP #{value2}",
+  "@uiValue1OpValue2": {
+    "propertyKey": "text.value1_op_value2_8ec19247"
+  },
+  "uiTapToSelect": "Tap to select",
+  "@uiTapToSelect": {
+    "propertyKey": "text.tap_to_select_9375b5f9"
+  },
+  "uiOpLoginIdUnavailable": "OP/Login ID unavailable",
+  "@uiOpLoginIdUnavailable": {
+    "propertyKey": "text.op_login_id_unavailable_2388dde7"
+  },
+  "uiInrReports": "INR Reports",
+  "@uiInrReports": {
+    "propertyKey": "text.inr_reports_1bb989f7"
+  },
+  "uiPatientDetails": "Patient Details",
+  "@uiPatientDetails": {
+    "propertyKey": "text.patient_details_d6e0a188"
+  },
+  "uiInvalidPatient": "Invalid patient",
+  "@uiInvalidPatient": {
+    "propertyKey": "text.invalid_patient_fcb41989"
+  },
+  "uiPatientNotFound": "Patient not found",
+  "@uiPatientNotFound": {
+    "propertyKey": "text.patient_not_found_ae477cdf"
+  },
+  "uiSelectDate": "Select Date",
+  "@uiSelectDate": {
+    "propertyKey": "text.select_date_8c838bf3"
+  },
+  "uiReviewDateUpdatedSuccessfully": "Review date updated successfully",
+  "@uiReviewDateUpdatedSuccessfully": {
+    "propertyKey": "text.review_date_updated_successfully_1e37dfc5"
+  },
+  "uiIdValue1": "ID: {value1}",
+  "@uiIdValue1": {
+    "propertyKey": "text.id_value1_33495a"
+  },
+  "uiInstructions": "Instructions",
+  "@uiInstructions": {
+    "propertyKey": "text.instructions_48d33564"
+  },
+  "uiDosageUpdatedSuccessfully": "Dosage updated successfully",
+  "@uiDosageUpdatedSuccessfully": {
+    "propertyKey": "text.dosage_updated_successfully_9ac4e458"
+  },
+  "uiUnknown": "Unknown",
+  "@uiUnknown": {
+    "propertyKey": "text.unknown_cc200e59"
+  },
+  "uiDurationValue1Value2": "Duration: {value1} {value2}",
+  "@uiDurationValue1Value2": {
+    "propertyKey": "text.duration_value1_value2_2c32b336"
+  },
+  "uiDoseHistoryUnavailableRefreshThePatientRec": "Dose history unavailable. Refresh the patient record to try again.",
+  "@uiDoseHistoryUnavailableRefreshThePatientRec": {
+    "propertyKey": "text.dose_history_unavailable_refresh_the_patient_rec_b011c6fc"
+  },
+  "uiDoseHistory": "Dose history",
+  "@uiDoseHistory": {
+    "propertyKey": "text.dose_history_3df58db8"
+  },
+  "uiDoseRecordingByDayValue1": "Dose recording by day • {value1}",
+  "@uiDoseRecordingByDayValue1": {
+    "propertyKey": "text.dose_recording_by_day_value1_2963fc16"
+  },
+  "uiMonth": "Month",
+  "@uiMonth": {
+    "propertyKey": "text.month_a8761ba5"
+  },
+  "uiLastValue1Days": "Last {value1} days",
+  "@uiLastValue1Days": {
+    "propertyKey": "text.last_value1_days_d2fb672a"
+  },
+  "uiNoAttentionNeeded": "No attention needed",
+  "@uiNoAttentionNeeded": {
+    "propertyKey": "text.no_attention_needed_9e16aee9"
+  },
+  "uiReviewReportAlt": "Review report",
+  "@uiReviewReportAlt": {
+    "propertyKey": "text.review_report_9ab46d2d"
+  },
+  "uiPasswordUpdatedPleaseSignInWithYourNewPa": "Password updated. Please sign in with your new password.",
+  "@uiPasswordUpdatedPleaseSignInWithYourNewPa": {
+    "propertyKey": "text.password_updated_please_sign_in_with_your_new_pa_ae58a5e7"
+  },
+  "uiSetANewPassword": "Set a new password",
+  "@uiSetANewPassword": {
+    "propertyKey": "text.set_a_new_password_458f610f"
+  },
+  "uiForSecurityReplaceYourTemporaryPasswordBef": "For security, replace your temporary password before using VitaLink. After saving, you will need to sign in again.",
+  "@uiForSecurityReplaceYourTemporaryPasswordBef": {
+    "propertyKey": "text.for_security_replace_your_temporary_password_bef_cdf43e10"
+  },
+  "uiChooseAStrongPasswordAfterSavingAllSessio": "Choose a strong password. After saving, all sessions end and you must sign in again.",
+  "@uiChooseAStrongPasswordAfterSavingAllSessio": {
+    "propertyKey": "text.choose_a_strong_password_after_saving_all_sessio_74d1d73f"
+  },
+  "uiSaveAndContinue": "Save and continue",
+  "@uiSaveAndContinue": {
+    "propertyKey": "text.save_and_continue_36bfe27a"
+  },
+  "uiUpdatePassword": "Update password",
+  "@uiUpdatePassword": {
+    "propertyKey": "text.update_password_84e58cad"
+  },
+  "uiPleaseSetANewPasswordToContinue": "Please set a new password to continue",
+  "@uiPleaseSetANewPasswordToContinue": {
+    "propertyKey": "text.please_set_a_new_password_to_continue_609f84d9"
+  },
+  "uiLoginSuccessful": "Login successful",
+  "@uiLoginSuccessful": {
+    "propertyKey": "text.login_successful_d81697f4"
+  },
+  "uiLoginFailedUnknownUserRoleFromServer": "Login failed: unknown user role from server",
+  "@uiLoginFailedUnknownUserRoleFromServer": {
+    "propertyKey": "text.login_failed_unknown_user_role_from_server_c5b5b4e3"
+  },
+  "uiOtpSentToValue1": "OTP sent to {value1}",
+  "@uiOtpSentToValue1": {
+    "propertyKey": "text.otp_sent_to_value1_1bc024e3"
+  },
+  "uiSetupKeyCopied": "Setup key copied.",
+  "@uiSetupKeyCopied": {
+    "propertyKey": "text.setup_key_copied_f651cae7"
+  },
+  "uiWelcomeBack": "Welcome Back",
+  "@uiWelcomeBack": {
+    "propertyKey": "text.welcome_back_cb897846"
+  },
+  "uiForgotYourPasswordContactYourAdministrator": "Forgot your password? Contact your administrator to reset it.",
+  "@uiForgotYourPasswordContactYourAdministrator": {
+    "propertyKey": "text.forgot_your_password_contact_your_administrator__fda6db8a"
+  },
+  "uiVerifyYourPhone": "Verify your phone",
+  "@uiVerifyYourPhone": {
+    "propertyKey": "text.verify_your_phone_56e7aa4f"
+  },
+  "uiEnterTheOtpSentToValue1": "Enter the OTP sent to {value1}.",
+  "@uiEnterTheOtpSentToValue1": {
+    "propertyKey": "text.enter_the_otp_sent_to_value1_90c726e6"
+  },
+  "uiValue1AttemptsRemaining": "{value1} attempts remaining",
+  "@uiValue1AttemptsRemaining": {
+    "propertyKey": "text.value1_attempts_remaining_500126b5"
+  },
+  "uiAuthenticatorVerification": "Authenticator verification",
+  "@uiAuthenticatorVerification": {
+    "propertyKey": "text.authenticator_verification_873e6003"
+  },
+  "uiEnterThe6DigitCodeFromYourAuthenticatorA": "Enter the 6-digit code from your authenticator app.",
+  "@uiEnterThe6DigitCodeFromYourAuthenticatorA": {
+    "propertyKey": "text.enter_the_6_digit_code_from_your_authenticator_a_7feb1b8c"
+  },
+  "uiSetUpAuthenticator": "Set up authenticator",
+  "@uiSetUpAuthenticator": {
+    "propertyKey": "text.set_up_authenticator_663ba1cb"
+  },
+  "uiYourAdministratorAccountRequiresAnAuthentic": "Your administrator account requires an authenticator app before you can sign in. Scan the QR code, then enter the 6-digit code.",
+  "@uiYourAdministratorAccountRequiresAnAuthentic": {
+    "propertyKey": "text.your_administrator_account_requires_an_authentic_480ccfde"
+  },
+  "uiIfYouCannotScanTheCodeEnterThisSetupKey": "If you cannot scan the code, enter this setup key in your authenticator app.",
+  "@uiIfYouCannotScanTheCodeEnterThisSetupKey": {
+    "propertyKey": "text.if_you_cannot_scan_the_code_enter_this_setup_key_4dfa3f25"
+  },
+  "uiNotification": "Notification",
+  "@uiNotification": {
+    "propertyKey": "text.notification_146a2866"
+  },
+  "uiNew": "NEW",
+  "@uiNew": {
+    "propertyKey": "text.new_aad4ae31"
+  },
+  "uiRead": "Read",
+  "@uiRead": {
+    "propertyKey": "text.read_4f0befe5"
+  },
+  "uiInbox": "Inbox",
+  "@uiInbox": {
+    "propertyKey": "text.inbox_880e46db"
+  },
+  "uiYouHave1UnreadDoctorUpdate": "You have 1 unread doctor update.",
+  "@uiYouHave1UnreadDoctorUpdate": {
+    "propertyKey": "text.you_have_1_unread_doctor_update_9c99f3be"
+  },
+  "uiYouHaveValue1UnreadDoctorUpdates": "You have {value1} unread doctor updates.",
+  "@uiYouHaveValue1UnreadDoctorUpdates": {
+    "propertyKey": "text.you_have_value1_unread_doctor_updates_dc0fdf58"
+  },
+  "uiSideEffectsReportedSuccessfully": "Side effects reported successfully!",
+  "@uiSideEffectsReportedSuccessfully": {
+    "propertyKey": "text.side_effects_reported_successfully_354f478f"
+  },
+  "uiReportSubmittedSuccessfully": "Report submitted successfully!",
+  "@uiReportSubmittedSuccessfully": {
+    "propertyKey": "text.report_submitted_successfully_d47538ca"
+  },
+  "uiPleaseEnterADescription": "Please enter a description",
+  "@uiPleaseEnterADescription": {
+    "propertyKey": "text.please_enter_a_description_e6db0fcc"
+  },
+  "uiPleaseSelectAtLeastOneSideEffectOrEnter": "Please select at least one side effect or enter a description",
+  "@uiPleaseSelectAtLeastOneSideEffectOrEnter": {
+    "propertyKey": "text.please_select_at_least_one_side_effect_or_enter__c3513a17"
+  },
+  "uiGuestPatient": "Guest Patient",
+  "@uiGuestPatient": {
+    "propertyKey": "text.guest_patient_8f1027a"
+  },
+  "uiAgeValue1GenderValue2": "(Age: {value1}, Gender: {value2})",
+  "@uiAgeValue1GenderValue2": {
+    "propertyKey": "text.age_value1_gender_value2_35f49993"
+  },
+  "uiValue1New": "{value1} new",
+  "@uiValue1New": {
+    "propertyKey": "text.value1_new_333e3213"
+  },
+  "uiDoctorUpdate": "Doctor update",
+  "@uiDoctorUpdate": {
+    "propertyKey": "text.doctor_update_b984551f"
+  },
+  "uiInrValue1Alt": "INR: {value1}",
+  "@uiInrValue1Alt": {
+    "propertyKey": "text.inr_value1_83b20cf6"
+  },
+  "uiDoseMarkedAsTaken": "Dose marked as taken",
+  "@uiDoseMarkedAsTaken": {
+    "propertyKey": "text.dose_marked_as_taken_10499f6f"
+  },
+  "uiNoMissedDosesInTheLast7Days": "No missed doses in the last 7 days",
+  "@uiNoMissedDosesInTheLast7Days": {
+    "propertyKey": "text.no_missed_doses_in_the_last_7_days_93fe0353"
+  },
+  "uiMarkDoseAsTaken": "Mark Dose as Taken",
+  "@uiMarkDoseAsTaken": {
+    "propertyKey": "text.mark_dose_as_taken_e1d250c0"
+  },
+  "uiSelectAFile": "Select a file",
+  "@uiSelectAFile": {
+    "propertyKey": "text.select_a_file_60669be0"
+  },
+  "uiNeedsAttention": "Needs Attention",
+  "@uiNeedsAttention": {
+    "propertyKey": "text.needs_attention_65496a3c"
+  },
+  "uiNotificationChannelname": "VitaLink updates",
+  "@uiNotificationChannelname": {
+    "propertyKey": "notification.channelName"
+  },
+  "uiNotificationPushTitle": "VitaLink update",
+  "@uiNotificationPushTitle": {
+    "propertyKey": "notification.push.title"
+  },
+  "uiScreensDosagecalendarTitle": "Dosage Calendar",
+  "@uiScreensDosagecalendarTitle": {
+    "propertyKey": "screens.dosageCalendar.title"
+  },
+  "uiDoctorTableMissingOp": "OP number missing",
+  "@uiDoctorTableMissingOp": {
+    "propertyKey": "text.doctor_table_missing_op"
+  },
+  "uiInrTrendPeriod": "Period",
+  "@uiInrTrendPeriod": {
+    "propertyKey": "text.inr_trend_period"
+  },
+  "uiInrTrendThisMonth": "This month",
+  "@uiInrTrendThisMonth": {
+    "propertyKey": "text.inr_trend_this_month"
+  },
+  "uiInrTrendSixMonths": "Last 6 months",
+  "@uiInrTrendSixMonths": {
+    "propertyKey": "text.inr_trend_six_months"
+  },
+  "uiInrTrendYear": "Last 12 months",
+  "@uiInrTrendYear": {
+    "propertyKey": "text.inr_trend_year"
+  },
+  "uiInrTrendEmpty": "No INR results in this period.",
+  "@uiInrTrendEmpty": {
+    "propertyKey": "text.inr_trend_empty"
+  },
+  "uiInrTrendRange": "{start} to {end}\nResults: {count}",
+  "@uiInrTrendRange": {
+    "propertyKey": "text.inr_trend_range"
+  },
+  "pushNewInrReportSubmitted": "New INR report submitted",
+  "pushPatientSubmittedAnInrOfValueOpenReportsToReviewAgainstTheirPrescribedT": "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.",
+  "pushAPatientCaseHasBeenReassignedToYourRoster": "A patient case has been reassigned to your roster.",
+  "pushPatientAssignedToYourRoster": "Patient assigned to your roster",
+  "labelRetry": "Retry",
+  "labelDismiss": "Dismiss",
+  "labelPasswordHasExpiredChangeYourPasswordBeforeContinuing": "Password has expired. Change your password before continuing.",
+  "labelPasswordChangeIsRequiredBeforeContinuing": "Password change is required before continuing.",
+  "labelThisAppIsUsingAnOlderApiPathPleaseUpdateTheAppOrContactSupport": "This app is using an older API path. Please update the app or contact support.",
+  "labelTheRequestHasInvalidOrMissingDetails": "The request has invalid or missing details.",
+  "labelYourSessionHasExpiredPleaseSignInAgain": "Your session has expired. Please sign in again.",
+  "labelYouDoNotHaveAccessToThisAction": "You do not have access to this action.",
+  "labelThisSignInStepExpiredReturnToLoginAndTryAgain": "This sign-in step expired. Return to login and try again.",
+  "labelThisRecordChangedAfterYouOpenedItReviewTheLatestVersionAndTryAgain": "This record changed after you opened it. Review the latest version and try again.",
+  "labelThisScreenIsCallingAnApiRouteThatIsNotAvailablePleaseUpdateTheAppOrCon": "This screen is calling an API route that is not available. Please update the app or contact support.",
+  "labelTheRequestedRecordOrServiceWasNotFound": "The requested record or service was not found.",
+  "labelTheSelectedFileOrRequestIsLargerThanAllowed": "The selected file or request is larger than allowed.",
+  "labelThisAccountIsTemporarilyLockedBecauseOfRepeatedFailedLoginAttemptsTryA": "This account is temporarily locked because of repeated failed login attempts. Try again later or contact an administrator.",
+  "labelTooManyAttemptsPleaseWaitBeforeTryingAgain": "Too many attempts. Please wait before trying again.",
+  "labelTheServerCouldNotCompleteTheRequestPleaseTryAgainInAMoment": "The server could not complete the request. Please try again in a moment.",
+  "labelRequestFailed": "Request failed",
+  "labelUnableToReachTheServerCheckYourInternetConnectionAndTryAgain": "Unable to reach the server. Check your internet connection and try again.",
+  "labelUse8CharactersWithUpperLowerNumberAndSpecialCharacter": "Use 8+ characters with upper, lower, number, and special character",
+  "labelRequired": "Required",
+  "labelPhone": "Phone",
+  "labelSomethingWentWrong": "Something went wrong",
+  "labelPleaseTryAgain": "Please try again.",
+  "labelMon": "Mon",
+  "labelTue": "Tue",
+  "labelWed": "Wed",
+  "labelThu": "Thu",
+  "labelFri": "Fri",
+  "labelSat": "Sat",
+  "labelSun": "Sun",
+  "labelEnterAValidPositiveDose0MgForValue1": "Enter a valid positive dose (> 0 mg) for {value1}.",
+  "labelEnableAtLeastOneDayWithAPositiveDose": "Enable at least one day with a positive dose.",
+  "labelEnableValue1Dosage": "Enable {value1} dosage",
+  "labelTaken": "Taken",
+  "labelNotRecorded": "Not recorded",
+  "labelNotScheduled": "Not scheduled",
+  "labelTodayPending": "Today pending",
+  "labelUpcoming": "Upcoming",
+  "labelScheduleUnknown": "Schedule unknown",
+  "labelClinicTime": "Clinic time",
+  "labelScheduledDaysToDate": "Scheduled days to date",
+  "labelErrorOpeningFileExternallyValue1": "Error opening file externally: {value1}",
+  "labelLoadingTimedOutAfter45Seconds": "Loading timed out after 45 seconds.",
+  "labelLoggingOut": "Logging out...",
+  "labelReviewed": "Reviewed",
+  "labelAwaitingReview": "Awaiting review",
+  "labelReviewStatusUnknown": "Review status unknown",
+  "labelCriticalAttentionRequired": "CRITICAL ATTENTION REQUIRED",
+  "labelBelowPatientTarget": "BELOW PATIENT TARGET",
+  "labelAbovePatientTarget": "ABOVE PATIENT TARGET",
+  "labelWithinPatientTarget": "WITHIN PATIENT TARGET",
+  "labelStatusUnavailable": "STATUS UNAVAILABLE",
+  "labelNotSet": "Not set",
+  "labelSelectAPatientFirstToViewTheirReports": "Select a patient first to view their reports.",
+  "labelSelectAPatientFirstToViewReports": "Select a patient first to view reports",
+  "labelEdit": "Edit",
+  "labelAccount": "Account",
+  "labelMarkMissedDoseForValue1AsTaken": "Mark missed dose for {value1} as taken",
+  "labelTargetInr": "Target INR",
+  "labelAssignedDoctor": "Assigned doctor",
+  "labelFemale": "Female",
+  "labelMale": "Male",
+  "labelOther": "Other",
+  "labelDemographics": "Demographics",
+  "labelCaregiverKin": "Caregiver & kin",
+  "labelNextOfKinCaregiverRelation": "Next of Kin / Caregiver Relation",
+  "labelTherapyConfiguration": "Therapy configuration",
+  "labelEnterAWholeNumberAgeBetween1And120": "Enter a whole-number age between 1 and 120",
+  "labelDays": "Days",
+  "labelSelectTherapyStartDate": "Select therapy start date",
+  "labelCopyPassword": "Copy password",
+  "labelTemporaryPasswordCopiedToClipboard": "Temporary password copied to clipboard",
+  "labelPatientDetails": "Patient Details",
+  "labelName": "Name",
+  "labelEnterPatientName": "Enter patient name",
+  "labelOpNumber": "OP Number",
+  "labelEnterOpNumber": "Enter OP number",
+  "labelAge": "Age",
+  "labelEnterPatientAge": "Enter patient age",
+  "labelGender": "Gender",
+  "labelTargetInrMin": "Target INR Min",
+  "labelMin": "Min",
+  "labelTargetInrMax": "Target INR Max",
+  "labelMax": "Max",
+  "labelTherapy": "Therapy",
+  "labelPrescriptionOptional": "Prescription (Optional)",
+  "labelContact": "Contact",
+  "label10DigitIndianNumber91Automatic": "10-digit Indian number (+91 automatic)",
+  "labelKinName": "Kin Name",
+  "labelEnterKinName": "Enter Kin name",
+  "labelKinContact": "Kin Contact",
+  "label10DigitIndianNumber": "10-digit Indian number",
+  "labelRemoveMedicalHistoryValue1": "Remove medical history {value1}",
+  "labelDiagnosis": "Diagnosis",
+  "labelEnterDiagnosis": "Enter diagnosis",
+  "labelDuration": "Duration",
+  "labelUnit": "Unit",
+  "labelWeeks": "Weeks",
+  "labelMonths": "Months",
+  "labelYears": "Years",
+  "labelCriticalAlert": "Critical alert",
+  "labelSystemAnnouncement": "System announcement",
+  "labelYouHaveANewNotification": "You have a new notification.",
+  "labelShowingNeedsAttentionShowAllPatients": "Showing needs attention. Show all patients",
+  "labelShowingAllPatientsShowNeedsAttention": "Showing all patients. Show needs attention",
+  "labelAttentionFilterActiveValue1": "Attention filter active ({value1})",
+  "labelShowingAllPatientsValue1": "Showing all patients ({value1})",
+  "labelAll": "All",
+  "labelClearSearch": "Clear search",
+  "labelNameOrOpNumber": "Name or OP number",
+  "labelDateUnavailable": "Date unavailable",
+  "labelCouldNotLoadPatientsList": "Could not load patients list.",
+  "labelReviewedValue1": "Reviewed · {value1}",
+  "labelAllPendingReportsReviewed": "All pending reports reviewed",
+  "label1OfValue1Pending": "1 of {value1} pending",
+  "labelNextPending": "Next pending",
+  "labelReportIdentifierIsMissingAndCannotBeUpdated": "Report identifier is missing and cannot be updated.",
+  "labelPatient": "Patient",
+  "labelNoPatientsAvailable": "No patients available.",
+  "labelNoOtherDoctorsAreAvailableForReassignment": "No other doctors are available for reassignment.",
+  "labelUnknown": "Unknown",
+  "labelNotSpecified": "Not specified",
+  "labelNoneReported": "None reported",
+  "labelStable": "Stable",
+  "labelShowPassword": "Show password",
+  "labelHidePassword": "Hide password",
+  "labelThisCodeHasExpiredReturnToLoginAndTryAgain": "This code has expired. Return to login and try again.",
+  "labelNoVerificationAttemptsRemaining": "No verification attempts remaining.",
+  "labelThisVerificationStepExpiredReturnToLoginAndTryAgain": "This verification step expired. Return to login and try again.",
+  "labelResendLimitReached": "Resend limit reached.",
+  "labelPleaseWaitBeforeRequestingAnotherCode": "Please wait before requesting another code.",
+  "labelThisEnrollmentStepExpiredReturnToLoginAndTryAgain": "This enrollment step expired. Return to login and try again.",
+  "labelResendAvailableInValue1S": "Resend available in {value1}s",
+  "labelResendsUsedValue1OfValue2": "Resends used: {value1} of {value2}",
+  "labelSending": "Sending",
+  "labelResendLimitReachedAlt": "Resend limit reached",
+  "labelResendInValue1S": "Resend in {value1}s",
+  "labelResendOtp": "Resend OTP",
+  "labelAuthenticatorAppSetupQrCode": "Authenticator app setup QR code",
+  "labelLoadMore": "Load more",
+  "labelNoUnreadNotifications": "No unread notifications",
+  "labelAllCaughtUp": "All caught up",
+  "labelYouWillSeeNewPatientAlertsAndInrReportUpdatesHere": "You will see new patient alerts and INR report updates here.",
+  "labelYouWillSeeNewUpdatesFromYourCareTeamHere": "You will see new updates from your care team here.",
+  "labelPrevious": "Previous",
+  "labelNext": "Next",
+  "labelFinish": "Finish",
+  "labelYouHaveANewSystemNotification": "You have a new system notification.",
+  "labelHeavyMenstrualBleeding": "Heavy Menstrual Bleeding",
+  "labelBlackOrBloodyStool": "Black or Bloody Stool",
+  "labelSevereHeadache": "Severe Headache",
+  "labelSevereStomachPain": "Severe Stomach Pain",
+  "labelJointPainDiscomfortOrSwelling": "Joint Pain, Discomfort or Swelling",
+  "labelVomitingOfBlood": "Vomiting of Blood",
+  "labelCoughingUpBlood": "Coughing up Blood",
+  "labelBruisingWithoutInjury": "Bruising without Injury",
+  "labelDizzinessOrWeakness": "Dizziness or Weakness",
+  "labelVisionChanges": "Vision Changes",
+  "labelSideEffects": "Side Effects",
+  "labelIllness": "Illness",
+  "labelLifestyle": "Lifestyle",
+  "labelOtherMeds": "Other Meds",
+  "labelReportAnyIllnessOrHealthCondition": "Report any illness or health condition",
+  "labelDescribeYourIllnessSymptomsAndWhenTheyStarted": "Describe your illness, symptoms, and when they started...",
+  "labelReportLifestyleChanges": "Report lifestyle changes",
+  "labelDescribeAnyChangesInDietExerciseSleepPatternsStressLevelsEtc": "Describe any changes in diet, exercise, sleep patterns, stress levels, etc...",
+  "labelReportOtherMedications": "Report other medications",
+  "labelListAnyNewMedicationsSupplementsOrOverTheCounterDrugsYouAreTaking": "List any new medications, supplements, or over-the-counter drugs you are taking...",
+  "labelAssignedDoctorAlt": "Assigned Doctor",
+  "labelUnassigned": "Unassigned",
+  "labelPrimaryCaregiver": "Primary Caregiver",
+  "labelAssignedTherapy": "Assigned Therapy",
+  "labelNoneReportedAlt": "None Reported",
+  "labelPatientPhone": "Patient Phone",
+  "labelEmergencyKin": "Emergency Kin",
+  "labelNoInrRecorded": "No INR recorded",
+  "labelInrTargetNotAvailable": "INR target not available",
+  "labelLatestInrBelowTarget": "Latest INR: Below target",
+  "labelLatestInrAboveTarget": "Latest INR: Above target",
+  "labelLatestInrWithinTarget": "Latest INR: Within target",
+  "labelMarkAllRead": "Mark all read",
+  "labelViewAll": "View all",
+  "labelNoDoseIsScheduledForToday": "No dose is scheduled for today.",
+  "labelRecordingDose": "Recording dose...",
+  "labelImagePreviewUnavailable": "Image preview unavailable",
+  "labelFileIsTooLargeMaximumAllowedSizeIs10Mb": "File is too large. Maximum allowed size is 10 MB.",
+  "labelCouldNotSelectFileValue1": "Could not select file: {value1}",
+  "labelUnableToReadTheSelectedFilePleaseChooseAnotherFileOrRemoveTheAttachmen": "Unable to read the selected file. Please choose another file or remove the attachment.",
+  "labelCouldNotConfirmSubmissionCheckPreviousReportsBeforeRetrying": "Could not confirm submission. Check previous reports before retrying.",
+  "labelSubmittingReport": "Submitting report…",
+  "labelPreparingUpload": "Preparing upload…",
+  "labelSavingReport": "Saving report…",
+  "labelUploadingValue1": "Uploading {value1}%…",
+  "labelRetrySubmission": "Retry submission",
+  "labelEnterInrValue": "Enter INR value",
+  "labelSelectedFileValue1TapToChange": "Selected file {value1}. Tap to change.",
+  "labelPreviewValue1Kb": "Preview · {value1} KB",
+  "labelRemoveFile": "Remove file",
+  "labelUploadSentSavingReport": "Upload sent · Saving report…",
+  "labelUploadingAttachment": "Uploading attachment…",
+  "labelHideDetails": "Hide details",
+  "labelNotesAndAttachment": "Notes and attachment",
+  "labelDoctorNotes": "Doctor notes",
+  "labelAttachment": "Attachment",
+  "labelPatientsPayloadIsMalformed": "Patients payload is malformed",
+  "labelPatientDetailPayloadIsIncomplete": "Patient detail payload is incomplete",
+  "labelPatientReportsPayloadIsMalformed": "Patient reports payload is malformed",
+  "labelDoctorsListPayloadIsMalformed": "Doctors list payload is malformed",
+  "labelNotificationsPayloadIsMalformed": "Notifications payload is malformed",
+  "labelNotificationsListPayloadIsMalformed": "Notifications list payload is malformed",
+  "labelNotification": "Notification",
+  "labelGeneral": "General",
+  "labelOutsidePatientTarget": "Outside patient target",
+  "labelWithinPatientTargetAlt": "Within patient target",
+  "labelTargetComparisonUnavailable": "Target comparison unavailable",
+  "labelReportsAwaitingReview": "Reports awaiting review",
+  "labelReviewOverdue": "Review overdue",
+  "labelReviewDueToday": "Review due today",
+  "labelInrMonitoringGap": "INR monitoring gap",
+  "labelDoseRecordingGaps": "Dose recording gaps",
+  "labelViewAttachment": "View attachment",
+  "labelReportAlreadyReviewed": "Report already reviewed",
+  "labelThisReportHasAlreadyBeenRecordedAsReviewed": "This report has already been recorded as reviewed.",
+  "labelMalformedOtpChallengeResponse": "Malformed OTP challenge response",
+  "labelMalformedAuthenticatorChallengeResponse": "Malformed authenticator challenge response",
+  "labelMalformedAuthenticatorEnrollmentChallengeResponse": "Malformed authenticator enrollment challenge response",
+  "labelMalformedAuthenticatorEnrollmentSetupResponse": "Malformed authenticator enrollment setup response",
+  "labelMalformedOtpResendResponse": "Malformed OTP resend response",
+  "labelMalformedAuthMeResponse": "Malformed /auth/me response",
+  "labelMalformedLoginResponse": "Malformed login response",
+  "labelYourRegisteredPhone": "your registered phone",
+  "labelPatientSessionChanged": "Patient session changed",
+  "labelProfileDataIsIncomplete": "Profile data is incomplete",
+  "labelSelectedFileCouldNotBeReadPleaseChooseAnotherFileOrRemoveTheAttachment": "Selected file could not be read. Please choose another file or remove the attachment.",
+  "labelCritical": "Critical",
+  "labelAsPerSchedule": "As per schedule",
+  "labelFollowDoctorInstructions": "Follow doctor instructions",
+  "labelDoctorUpdate": "Doctor update",
+  "labelNormal": "Normal",
+  "labelLow": "Low",
+  "labelHigh": "High",
+  "labelRecorded": "Recorded",
+  "labelBelowTarget": "Below target",
+  "labelAboveTarget": "Above target",
+  "labelInTarget": "In target",
+  "labelTherapeuticTargetValue1Value2": "Therapeutic target: {value1} – {value2}",
+  "labelUploadedValue1": "Uploaded {value1}",
+  "labelClinicalNotes": "Clinical notes",
+  "labelNoDoctorNotesForThisTest": "No doctor notes for this test.",
+  "labelPreviousTest": "Previous test",
+  "labelNextTest": "Next test",
+  "labelTestDetails": "Test details",
+  "labelLanguage": "Language",
+  "labelCouldNotSaveLanguagePleaseTryAgain": "Could not save language. Please try again.",
+  "labelInvalidLoginIdOrPassword": "Invalid login ID or password.",
+  "labelInvalidVerificationCode": "Invalid verification code.",
+  "labelMonday": "Monday",
+  "labelTuesday": "Tuesday",
+  "labelWednesday": "Wednesday",
+  "labelThursday": "Thursday",
+  "labelFriday": "Friday",
+  "labelSaturday": "Saturday",
+  "labelSunday": "Sunday",
+  "labelNewInrReportAvailable": "New INR report available",
+  "labelNoReportsFoundForValue1": "No reports found for {value1}",
+  "labelFailedToLoadNotifications": "Failed to load notifications",
+  "labelCouldNotMarkNotificationAsRead": "Could not mark notification as read",
+  "labelCouldNotMarkAllNotificationsAsRead": "Could not mark all notifications as read",
+  "labelWeek": "Week",
+  "labelYes": "Yes",
+  "labelNo": "No",
+  "labelSave": "Save",
+  "labelCancel": "Cancel",
+  "labelPatientName": "Patient name",
+  "labelDoctor": "Doctor",
+  "labelInrReportUploaded": "INR report uploaded",
+  "labelAPatientHasSubmittedANewInrReport": "A patient has submitted a new INR report.",
+  "labelSaveChanges": "Save changes",
+  "labelChangePassword": "Change password",
+  "labelLogOut": "Log out",
+  "labelHome": "Home",
+  "labelProfile": "Profile",
+  "labelReports": "Reports",
+  "labelPatients": "Patients",
+  "labelSearch": "Search",
+  "labelSubmit": "Submit",
+  "labelUpdate": "Update",
+  "labelBack": "Back",
+  "labelClose": "Close",
+  "labelDetails": "Details",
+  "labelOpen": "Open",
+  "labelSettings": "Settings",
+  "labelEditProfile": "Edit profile",
+  "labelPassword": "Password",
+  "labelLogin": "Login",
+  "labelSignIn": "Sign in",
+  "labelNotifications": "Notifications",
+  "labelToday": "Today",
+  "labelYesterday": "Yesterday",
+  "labelLogout": "Logout",
+  "labelSignOut": "Sign out",
+  "labelLoginAlt": "LOGIN",
+  "labelDosage": "Dosage",
+  "labelDoseMg": "DOSE (MG)",
+  "labelZoomOut": "Zoom out",
+  "labelZoomIn": "Zoom in",
+  "labelMarkDoseAsTaken": "Mark Dose as Taken",
+  "labelTakeYourDrugnameDoseDoseMgToday": "Take your {drugName} dose - {dose}mg today.",
+  "labelTodaySDose": "Today's dose",
+  "labelTodaySDoseIsRecordedAsTaken": "Today's dose is recorded as taken.",
+  "labelRecordTodaySScheduledDoseAfterTakingIt": "Record today's scheduled dose after taking it.",
+  "labelTodaySScheduleIsUnavailableRefreshOrContactYourDoctor": "Today's schedule is unavailable. Refresh or contact your doctor.",
+  "labelMarkTodaySDoseAsTaken": "Mark today's dose as taken",
+  "labelSwitchToAllToReviewOlderUpdates": "Switch to 'All' to review older updates.",
+  "labelValue1MAgo": "{value1}m ago",
+  "labelValue1HAgo": "{value1}h ago",
+  "labelValue1DAgo": "{value1}d ago",
+  "labelNextReview": "Next Review",
+  "minuteCount": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@minuteCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "secondCount": "{count, plural, =1{1 second} other{{count} seconds}}",
+  "@secondCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

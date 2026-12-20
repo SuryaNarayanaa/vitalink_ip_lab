@@ -1,3 +1,4 @@
+import { requestLanguage } from '@alias/constants/localization'
 import axios, { AxiosInstance } from 'axios'
 import { config } from '@alias/config'
 import logger from '@alias/utils/logger'
@@ -19,7 +20,7 @@ export interface CheckVerificationResult {
 }
 
 export interface TwilioVerifyClient {
-  startVerification(to: string, channel?: string): Promise<StartVerificationResult>
+  startVerification(to: string, channel?: string, language?: string): Promise<StartVerificationResult>
   checkVerification(to: string, code: string): Promise<CheckVerificationResult>
 }
 
@@ -68,7 +69,7 @@ export class TwilioVerifyService implements TwilioVerifyClient {
     this.httpClient = httpClient
   }
 
-  async startVerification(to: string, channel = config.twilioVerifyChannel): Promise<StartVerificationResult> {
+  async startVerification(to: string, channel = config.twilioVerifyChannel, language?: string): Promise<StartVerificationResult> {
     try {
       const verificationParams = new URLSearchParams({
         To: to,
@@ -82,9 +83,12 @@ export class TwilioVerifyService implements TwilioVerifyClient {
         verificationParams.set('TemplateSid', config.twilioVerifyTemplateSid)
       }
 
-      const response = await this.httpClient.post(
+      if (language && channel === 'sms') {
+        verificationParams.set('Locale', requestLanguage(language))
+      }
+      const send = () => this.httpClient.post(
         buildTwilioVerifyUrl('Verifications'),
-        verificationParams,
+        new URLSearchParams(verificationParams),
         {
           auth: {
             username: config.twilioAccountSid,
@@ -92,6 +96,18 @@ export class TwilioVerifyService implements TwilioVerifyClient {
           },
         }
       )
+
+      const response = await send().catch(error => {
+        // Verify returns 404 for unsupported custom-template locales or 400
+        // (code 60200) for unsupported default Locale values. Never retry a
+        // timeout or an ambiguous provider failure that could duplicate an SMS.
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined
+        const code = axios.isAxiosError(error) ? (error.response?.data as any)?.code : undefined
+        const unsupportedLocale = status === 404 || (status === 400 && code === 60200)
+        if (!verificationParams.has('Locale') || !unsupportedLocale) throw error
+        verificationParams.delete('Locale')
+        return send()
+      })
 
       logger.info('Twilio Verify verification started', {
         to: maskPhoneNumber(to),

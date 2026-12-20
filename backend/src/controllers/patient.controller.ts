@@ -1,3 +1,4 @@
+import { formatLocalizedTemplate } from '@alias/services/presentation-copy.service'
 import { Request, Response } from 'express'
 import mongoose from 'mongoose'
 import { ApiError, ApiResponse, asyncHandler } from '@alias/utils'
@@ -48,6 +49,7 @@ import { resolveStreamUserOrThrow } from '@alias/services/notification-stream-au
 import type { AuthUserSnapshot } from '@alias/types/auth-user'
 
 type DoctorUpdateEvent = {
+	data?: {template_key: string; doctor?: string; date?: string}
 	_id: string
 	title: string
 	message: string
@@ -192,10 +194,12 @@ const notifyDoctorOfInrReport = async (input: {
 	isCritical: boolean
 	testDate: Date
 }) => {
+	let doctorLanguage: string | undefined
 	const isEligibleDoctorRecipient = async (userId: string) => {
 		const recipient = await User.findById(userId)
-			.select('is_active user_type profile_id')
+			.select('is_active user_type profile_id preferred_locale')
 			.lean()
+		doctorLanguage = recipient?.preferred_locale
 		return Boolean(
 			recipient?.is_active
 			&& recipient.user_type === UserType.DOCTOR
@@ -220,10 +224,16 @@ const notifyDoctorOfInrReport = async (input: {
 		}
 
 		const patientName = (input.patientName ?? '').trim() || 'A patient'
-		const title = 'New INR report submitted'
-		const message = `${patientName} submitted an INR of ${input.inrValue}. Open Reports to review against their prescribed target.`
+		const title = formatLocalizedTemplate(doctorLanguage, 'New INR report submitted')
+		const message = formatLocalizedTemplate(
+			doctorLanguage,
+			'{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.',
+			{ patient: patientName, value: input.inrValue },
+		)
 
 		const data = {
+			template_key: 'report',
+			patient: patientName,
 			patient_user_id: String(input.patientUserId),
 			patient_login_id: patientLoginId,
 			patient_op: patientLoginId,
@@ -312,6 +322,11 @@ const mapNotificationToDoctorUpdateEvent = (notification: any): DoctorUpdateEven
 	title: notification?.title ?? 'Doctor update',
 	message: notification?.message ?? '',
 	change_type: notification?.data?.change_type ?? 'DOCTOR_UPDATE',
+	data: notification?.data?.template_key ? {
+		template_key: notification.data.template_key,
+		date: notification.data.date,
+		doctor: notification.data.doctor,
+	} : undefined,
 	changed_fields: Array.isArray(notification?.data?.changed_fields)
 		? notification.data.changed_fields
 		: typeof notification?.data?.changed_fields === 'string'
@@ -1122,6 +1137,7 @@ export const updateHealthLogs = asyncHandler(async (req: Request<{}, {}, UpdateH
 					_id: new mongoose.Types.ObjectId(),
 					type,
 					description: description.trim(),
+					...(req.body.symptom_codes ? { symptom_codes: req.body.symptom_codes } : {}),
 					date: new Date(),
 				},
 			},

@@ -36,6 +36,7 @@ class AppTheme {
 
   static ThemeData get light => ThemeData(
     useMaterial3: true,
+    fontFamilyFallback: AppProperties.fontFallback,
     colorScheme:
         ColorScheme.fromSeed(
           seedColor: AppColors.primary,
@@ -74,6 +75,7 @@ class AppTheme {
 
   static ThemeData get dark => ThemeData(
     useMaterial3: true,
+    fontFamilyFallback: AppProperties.fontFallback,
     colorScheme:
         ColorScheme.fromSeed(
           seedColor: AppColors.primary,
@@ -108,6 +110,18 @@ class AppTheme {
         animationDuration: AppMotion.state,
       ),
     ),
+  );
+}
+
+/// Preserves bundled Noto Sans Indic font fallbacks on [GoogleFonts] styles,
+/// which otherwise overwrite [TextStyle.fontFamilyFallback] with only their
+/// Latin family name.
+extension IndicFontFallback on TextStyle {
+  TextStyle withIndicFallback() => copyWith(
+    fontFamilyFallback: [
+      ...?fontFamilyFallback,
+      ...AppProperties.fontFallback,
+    ],
   );
 }
 

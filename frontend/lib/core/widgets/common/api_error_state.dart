@@ -23,12 +23,12 @@ class ApiErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     AppProperties.watch(context);
     final apiError = error is ApiException ? error as ApiException : null;
-    final resolvedTitle = title ?? apiError?.title ?? 'Something went wrong';
+    final resolvedTitle = title ?? apiError?.title ?? AppCopy.label('Something went wrong');
     final resolvedMessage =
         message ??
         apiError?.message ??
         error?.toString() ??
-        'Please try again.';
+        AppCopy.label('Please try again.');
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final visual = _visualFor(apiError?.kind, scheme);
@@ -183,22 +183,10 @@ class ApiErrorState extends StatelessWidget {
   }
 
   String _formatDuration(Duration value) {
-    if (value.inMinutes >= 1) {
-      return AppCopy.text(
-        'text.value1_minute_value2_cf7bb02c',
-        arguments: {
-          'value1': (value.inMinutes).toString(),
-          'value2': (value.inMinutes == 1 ? '' : 's').toString(),
-        },
-      );
-    }
-    return AppCopy.text(
-      'text.value1_second_value2_cc21bbc',
-      arguments: {
-        'value1': (value.inSeconds).toString(),
-        'value2': (value.inSeconds == 1 ? '' : 's').toString(),
-      },
-    );
+    final strings = AppProperties.instance.strings;
+    return value.inMinutes >= 1
+        ? strings.minuteCount(value.inMinutes)
+        : strings.secondCount(value.inSeconds);
   }
 }
 

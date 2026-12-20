@@ -24,6 +24,7 @@ import {
   loginController,
   logoutController,
   getMeController,
+  setLanguageController,
   listSessionsController,
   revokeSessionController,
   refreshTokenController,
@@ -54,6 +55,7 @@ router.post("/revoke", validate(revokeTokenSchema), revokeTokenController);
 router.post("/logout", authenticate, logoutController);
 
 router.get("/me", authenticate, getMeController);
+router.put("/me/language", authenticate, setLanguageController);
 
 router.get("/sessions", authenticate, listSessionsController);
 

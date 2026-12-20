@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { languages, requestLanguage } from '@alias/constants/localization'
 import { Request, Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
 import { asyncHandler, ApiError, ApiResponse } from '@alias/utils'
@@ -710,6 +711,7 @@ export const loginController = asyncHandler(async (req: Request<{}, {}, LoginInp
       )
 
       const challenge = await issuePhoneVerificationOtp({
+        language: requestLanguage(req.get('Accept-Language'), user.preferred_locale),
         userId: user._id,
         userType: user.user_type as UserType.DOCTOR | UserType.PATIENT,
         phoneNumber,
@@ -928,8 +930,9 @@ export const revokeTokenController = asyncHandler(
 export const resendLoginOtpController = asyncHandler(
   async (req: Request<{}, {}, ResendLoginOtpInput["body"]>, res: Response) => {
     const { challenge_id } = req.body
-    const { challenge, phoneNumber } = await ensurePendingLoginChallengeForRegisteredPhone(challenge_id)
-    const result = await resendPhoneVerificationOtp(challenge._id.toString(), phoneNumber)
+    const { challenge, user, phoneNumber } = await ensurePendingLoginChallengeForRegisteredPhone(challenge_id)
+    const result = await resendPhoneVerificationOtp(challenge._id.toString(), phoneNumber,
+      undefined, undefined, requestLanguage(req.get('Accept-Language'), user.preferred_locale))
 
     if (!result) {
       throw new ApiError(StatusCodes.NOT_FOUND, 'OTP challenge not found')
@@ -1017,6 +1020,24 @@ export const logoutController = asyncHandler(async (req: Request, res: Response)
   }
 
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Logout successful. Please clear the token from client-side.'))
+})
+
+export const setLanguageController = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.user) throw new ApiError(StatusCodes.UNAUTHORIZED, 'User not authenticated')
+  if (!OTP_ELIGIBLE_USER_TYPES.has(req.user.user_type)) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Administrators use English')
+  }
+  const body = req.body
+  const language = body && typeof body === 'object' && !Array.isArray(body) ? body.preferred_locale : undefined
+  if (typeof language !== 'string' || !languages.includes(language) || Object.keys(body).length !== 1) {
+    throw new ApiError(StatusCodes.BAD_REQUEST, 'Unsupported language')
+  }
+  const result = await User.updateOne(
+    { _id: req.user.user_id, user_type: req.user.user_type, is_active: true },
+    { $set: { preferred_locale: language } }, { runValidators: true },
+  )
+  if (!result.matchedCount) throw new ApiError(StatusCodes.NOT_FOUND, 'User not found')
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Language updated', { preferred_locale: language }))
 })
 
 export const getMeController = asyncHandler(async (req: Request, res: Response) => {

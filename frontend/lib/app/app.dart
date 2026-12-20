@@ -1,3 +1,4 @@
+import 'package:frontend/l10n/app_localizations.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -23,6 +24,9 @@ class VitalinkApp extends StatelessWidget {
         child: AnimatedBuilder(
           animation: AppProperties.instance,
           builder: (context, _) => MaterialApp(
+            locale: AppProperties.instance.locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             navigatorKey: AppRouter.navigatorKey,
             navigatorObservers: [AppRouter.routeTracker],
             title: AppCopy.text('branding.appName'),

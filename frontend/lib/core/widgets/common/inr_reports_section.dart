@@ -1,3 +1,4 @@
+import 'package:frontend/core/di/theme.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/common/premium_report_card.dart';
@@ -89,7 +90,7 @@ class _EmptyState extends StatelessWidget {
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF374151),
-            ),
+            ).withIndicFallback(),
           ),
           const SizedBox(height: 8),
           Text(
@@ -101,7 +102,7 @@ class _EmptyState extends StatelessWidget {
               fontSize: 14,
               color: const Color(0xFF6B7280),
               height: 1.5,
-            ),
+            ).withIndicFallback(),
           ),
         ],
       ),
@@ -137,7 +138,7 @@ class _ErrorState extends StatelessWidget {
               fontSize: 14,
               color: const Color(0xFFDC2626),
               fontWeight: FontWeight.w500,
-            ),
+            ).withIndicFallback(),
           ),
           if (onRetry != null) ...[
             const SizedBox(height: 16),

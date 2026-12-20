@@ -1,3 +1,4 @@
+import { languages } from '@alias/constants/localization'
 import { generateSalt, hashPassword } from "@alias/utils";
 import { UserType } from "@alias/validators";
 import mongoose from "mongoose";
@@ -47,6 +48,7 @@ const UserSchema = new mongoose.Schema({
     type: String,
     required: [true, "user_type_model is required"],
   },
+  preferred_locale: { type: String, enum: languages },
   is_active: { type: Boolean, default: true },
   /** Invalidates every pre-existing authentication session at a security boundary. */
   security_version: { type: Number, default: 0, min: 0 },

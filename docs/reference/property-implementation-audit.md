@@ -23,8 +23,8 @@ This source and functional-test pass compares the runtime-property implementatio
 | Logo upload, preview and fallback | Implemented; preview covers current draft branding, not a simulation of every application screen |
 | Notification templates | Routine in-app/server templates implemented. Provider-managed SMS and authenticator issuer settings remain separate |
 | Hospital overrides | Not implemented; current configuration and cache are global, so no tenant cache is introduced |
-| Locale and typography controls | Not implemented; text catalogue and supported brand colors are configurable |
-| Error-code localization | Partial; existing client display messages use properties, but no complete new backend error-code/localization contract is claimed |
+| Locale and typography controls | Implemented for patient, doctor, onboarding, auth, and notification flows via Flutter `gen-l10n` `.arb` catalogues (`en`, `ta`, `kn`, `ml`, `te`, `hi`) and bundled Noto Sans Indic fonts (`ADR-0020`); administrator surfaces remain locked to English. Runtime `AppProperties` continues to manage global branding and English overrides |
+| Error-code localization | Partial; structured `INVALID_CREDENTIALS`, `INVALID_OTP`, and `INVALID_TOTP` error codes plus common client display errors are localized for non-English sessions; full backend error-code localization remains incremental |
 | Native launcher, splash and store metadata | Outside runtime configuration; needs a platform release |
 | Live rollout and installed-device acceptance | Unverified; local tests are separate from deployment evidence |
 

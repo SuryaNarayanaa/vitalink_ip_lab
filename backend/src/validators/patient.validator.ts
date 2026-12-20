@@ -1,3 +1,4 @@
+import { symptomCodes, symptoms } from '@alias/constants/localization'
 import { z } from 'zod'
 import { HealthLog } from '.'
 import { primaryPhoneNumberSchema } from './phone.validator'
@@ -58,8 +59,14 @@ export const dosageCalendarQuerySchema = z.object({
 export const updateHealthLogSchema = z.object({
     body: z.object({
         type: z.enum(HealthLog, "The Health Log Type should be a valid One"),
-        description: z.string("Description Should be a string").trim().min(1, 'Description must not be empty').max(2000, 'Description is too long')
-    }).strict()
+        description: z.string("Description Should be a string").trim().min(1, 'Description must not be empty').max(2000, 'Description is too long'),
+        symptom_codes: z.array(z.enum(symptomCodes)).min(1).max(symptomCodes.length).optional(),
+    }).strict().refine(({ type, description, symptom_codes: codes }) => {
+        if (!codes) return true
+        const prefix = codes.map(code => symptoms[code]).join(', ')
+        return type === HealthLog.SIDE_EFFECT && new Set(codes).size === codes.length &&
+            (description === prefix || description.startsWith(prefix + '\n\nAdditional details: '))
+    }, 'Symptom codes must match the side-effect description')
 })
 
 export type UpdateHealthLog = z.infer<typeof updateHealthLogSchema>

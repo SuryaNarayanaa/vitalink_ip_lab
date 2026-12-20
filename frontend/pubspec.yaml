@@ -45,7 +45,9 @@ dependencies:
   smooth_sheets: ^0.16.0
   flutter_svg: ^2.0.10+1
   styled_widget: ^0.4.1
-  intl: ^0.19.0
+  intl: ^0.20.2
+  flutter_localizations:
+    sdk: flutter
   google_fonts: ^6.1.0
   # Keep fl_chart on a known-good release for charts surfaces.
   fl_chart: 1.1.0
@@ -93,6 +95,23 @@ flutter_launcher_icons:
 
 # The following section is specific to Flutter packages.
 flutter:
+  generate: true
+  fonts:
+    - family: NotoSansTamil
+      fonts:
+        - asset: assets/fonts/NotoSansTamil.ttf
+    - family: NotoSansKannada
+      fonts:
+        - asset: assets/fonts/NotoSansKannada.ttf
+    - family: NotoSansMalayalam
+      fonts:
+        - asset: assets/fonts/NotoSansMalayalam.ttf
+    - family: NotoSansTelugu
+      fonts:
+        - asset: assets/fonts/NotoSansTelugu.ttf
+    - family: NotoSansDevanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari.ttf
   assets:
     - assets/config/
     - assets/images/

@@ -52,6 +52,7 @@ erDiagram
         string login_id UK
         string user_type
         ObjectId profile_id UK
+        string preferred_locale
         number security_version
         boolean is_active
     }

@@ -484,3 +484,25 @@ GitHub Actions run `40561306997` failed at the production audit before build/tes
 - Documentation validation, strict MkDocs build, OpenAPI copy parity and whitespace checks passed. No Mermaid or Structurizr inputs changed.
 
 Local Docker remains unavailable, so the complete container-backed coverage run requires the hosted workflow. Hosted checks for the pushed commit must be distinguished from these local results. Application deployment, real-device branding acceptance and client artwork remain outside this CI repair; see [client branding acceptance](open-questions.md#client-branding-acceptance-2026-10-28).
+
+## Patient and doctor localization, 2026-12-20
+
+Implemented English plus Tamil (`ta`), Kannada (`kn`), Malayalam (`ml`), Telugu (`te`), and Hindi (`hi`) localization across onboarding, authentication/OTP, patient workflows, doctor workflows, in-app notifications, and PHI-free push payloads while locking administrator portals, administrator MFA challenges, and administrator push notifications to English ([ADR-0020](../decisions/0020-patient-and-doctor-localization.md)). Added `PUT /api/v1/auth/me/language`, `User.preferred_locale`, canonical `HealthLog.symptom_codes`, bundled Noto Sans Indic fonts with `IndicFontFallback` on `GoogleFonts` text styles, upfront `intl` date-symbol initialization with `'en_US'`-pinned wire dates, and Twilio Verify SMS `Locale` forwarding with single fallback retry on `404` / `400` (`60200`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Property catalogue check | Pass | `python scripts/properties/sync.py --check`: 891 defaults and all static Dart/backend references match |
+| Localization ARB & server template check | Pass | `python scripts/properties/locales.py --check`: 708 messages validated across 6 locales (`en`, `ta`, `kn`, `ml`, `te`, `hi`) |
+| Dart static analysis | Pass | `dart analyze lib test` from `frontend/`: no issues found |
+| Complete Flutter test suite | Pass | `flutter test --no-pub`: 277 tests passed (including 6 new localization unit/widget tests in `test/core/config/localization_test.dart`) |
+| Backend TypeScript build | Pass | `npm.cmd run build` from `backend/`: `tsc && tsc-alias` succeeded |
+| Non-container backend Jest suites | Pass | 39 suites, 308 tests passed (including `tests/localization.test.ts`, `tests/pushpayload.test.ts`, `tests/twilioverifyservice.test.ts`, and `tests/otpservice.test.ts`) |
+| Container-backed backend suites | Not run | Docker runtime unavailable on this Windows host; container-dependent integration suites (`authcontroller`, `notificationdelivery`, `patientcontroller`, `doctorcontroller`, etc.) must be verified in Backend CI |
+| Documentation contract | Pass | `python scripts/docs/validate_docs.py`: 138 local links, 124 matching API operations, 20 matching models, byte-identical OpenAPI copies, 6 workflow YAML files |
+| Strict MkDocs build | Pass | `mkdocs build --strict` |
+| OpenAPI lint | Pass with existing warnings | `npm.cmd run lint:openapi` from `backend/`: valid OpenAPI document (108 warnings) |
+| Mermaid validation | Pass | Extracted and rendered all 29 Mermaid diagrams via `@mermaid-js/mermaid-cli` |
+| Structurizr validation | Not rerun | `docs/architecture/workspace.dsl` did not change |
+| Whitespace integrity | Pass | `git diff --check` |
+
+Bilingual clinical approval of Indic wording, Twilio Verify/TRAI DLT regional SMS template verification, live device/web visual checks, and hosted container-backed CI runs remain open release gates recorded in [open questions](open-questions.md#patient-and-doctor-localization-rollout-2026-12-20).

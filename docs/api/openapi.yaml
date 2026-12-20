@@ -536,6 +536,33 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /auth/me/language:
+    put:
+      tags: [Authentication]
+      summary: Update preferred language for current patient or doctor
+      description: Persists a supported BCP-47 UI/notification language (`en`, `ta`, `kn`, `ml`, `te`, `hi`) on the authenticated patient or doctor account. Administrators are locked to English and receive HTTP 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLanguageRequest"
+      responses:
+        "200":
+          description: Preferred language updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateLanguageResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /auth/sessions:
     get:
       tags: [Authentication]
@@ -3808,6 +3835,10 @@ components:
           oneOf:
             - type: string
             - $ref: "#/components/schemas/UserProfileRef"
+        preferred_locale:
+          type: string
+          enum: [en, ta, kn, ml, te, hi]
+          description: Optional persisted language preference for patients and doctors. Administrators always use English.
         is_active:
           type: boolean
         must_change_password:
@@ -4255,6 +4286,27 @@ components:
         notes:
           type: [string, "null"]
 
+    UpdateLanguageRequest:
+      type: object
+      additionalProperties: false
+      required: [preferred_locale]
+      properties:
+        preferred_locale:
+          type: string
+          enum: [en, ta, kn, ml, te, hi]
+
+    UpdateLanguageResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                preferred_locale:
+                  type: string
+                  enum: [en, ta, kn, ml, te, hi]
+
     HealthLogItem:
       type: object
       properties:
@@ -4263,6 +4315,11 @@ components:
           format: date-time
         type:
           type: string
+        symptom_codes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SymptomCode"
+          description: Optional canonical symptom codes recorded with SIDE_EFFECT logs so structured symptoms render in the viewer's language without translating free-text notes.
         description:
           type: string
         feedback:
@@ -4270,6 +4327,20 @@ components:
             - type: string
             - type: boolean
             - type: "null"
+
+    SymptomCode:
+      type: string
+      enum:
+        - HEAVY_MENSTRUAL_BLEEDING
+        - BLACK_OR_BLOODY_STOOL
+        - SEVERE_HEADACHE
+        - SEVERE_STOMACH_PAIN
+        - JOINT_PAIN_DISCOMFORT_OR_SWELLING
+        - VOMITING_OF_BLOOD
+        - COUGHING_UP_BLOOD
+        - BRUISING_WITHOUT_INJURY
+        - DIZZINESS_OR_WEAKNESS
+        - VISION_CHANGES
 
     PatientProfile:
       type: object
@@ -4380,6 +4451,16 @@ components:
           type: string
         change_type:
           type: string
+        data:
+          type: object
+          description: Optional template metadata used to re-render structured notifications in the viewer's active language.
+          properties:
+            template_key:
+              type: string
+            doctor:
+              type: string
+            date:
+              type: string
         changed_fields:
           type: array
           items:
@@ -4631,13 +4712,20 @@ components:
 
     HealthLogRequest:
       type: object
+      additionalProperties: false
       required: [type, description]
       properties:
         type:
           type: string
-          example: BLEEDING
+          example: SIDE_EFFECT
         description:
           type: string
+        symptom_codes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SymptomCode"
+          description: Optional canonical symptom codes for SIDE_EFFECT logs; when supplied, description must start with the matching canonical symptom labels.
 
     ProfilePictureUploadRequest:
       type: object

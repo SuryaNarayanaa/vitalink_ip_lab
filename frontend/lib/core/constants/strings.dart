@@ -42,6 +42,7 @@ class AppStrings {
   static const String authRefreshPath = '$apiPathPrefix/auth/refresh';
   static const String authRevokePath = '$apiPathPrefix/auth/revoke';
   static const String logoutPath = '$apiPathPrefix/auth/logout';
+  static const String languagePath = '$apiPathPrefix/auth/me/language';
   static const String authMePath = '$apiPathPrefix/auth/me';
   static const String changePasswordPath = '$apiPathPrefix/auth/change-password';
   static const String deviceRegisterPath = '$apiPathPrefix/devices/register';

@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
@@ -288,7 +289,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                                                             strokeWidth: 2,
                                                           ),
                                                     )
-                                                  : const Text('Load more'),
+                                                  : Text(AppCopy.label('Load more')),
                                             ),
                                           ),
                                         );
@@ -414,7 +415,7 @@ class _NotificationTile extends StatelessWidget {
     final priority = item['priority']?.toString() ?? 'MEDIUM';
     final priorityVisual = _priorityVisual(priority, scheme);
     final titleText =
-        item['title']?.toString() ?? AppCopy.text('text.notification_146a2866');
+        AppCopy.notification(item,'title');
 
     return Semantics(
       button: true,
@@ -474,8 +475,7 @@ class _NotificationTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item['title']?.toString() ??
-                            AppCopy.text('text.notification_146a2866'),
+                        titleText,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.1,
@@ -515,7 +515,7 @@ class _NotificationTile extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              item['message']?.toString() ?? '',
+              AppCopy.notification(item,'message'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 height: 1.35,
                 color: scheme.onSurface.withValues(alpha: 0.85),
@@ -787,12 +787,12 @@ class _EmptyState extends StatelessWidget {
     AppProperties.watch(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final title = isFiltered ? 'No unread notifications' : 'All caught up';
+    final title = isFiltered ? AppCopy.label('No unread notifications') : AppCopy.label('All caught up');
     final subtitle = isFiltered
-        ? 'Switch to "All" to review older updates.'
+        ? AppCopy.label("Switch to 'All' to review older updates.")
         : forDoctor
-        ? 'You will see new patient alerts and INR report updates here.'
-        : 'You will see new updates from your care team here.';
+        ? AppCopy.label('You will see new patient alerts and INR report updates here.')
+        : AppCopy.label('You will see new updates from your care team here.');
 
     return Center(
       child: Padding(
@@ -897,20 +897,6 @@ String _formatTimeAgo(dynamic raw) {
     );
   }
 
-  const months = <String>[
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  final month = months[createdAt.month - 1];
-  return "${(month).toString()} ${(createdAt.day).toString()}, ${(createdAt.year).toString()}";
+  return DateFormat.yMMMd().format(createdAt);
+
 }

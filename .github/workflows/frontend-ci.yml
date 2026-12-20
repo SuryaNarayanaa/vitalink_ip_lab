@@ -5,12 +5,14 @@ on:
     paths:
       - "frontend/**"
       - "backend/src/config/app-properties.defaults.json"
+      - "backend/src/config/localized-copy.json"
       - "scripts/properties/**"
       - ".github/workflows/frontend-ci.yml"
   pull_request:
     paths:
       - "frontend/**"
       - "backend/src/config/app-properties.defaults.json"
+      - "backend/src/config/localized-copy.json"
       - "scripts/properties/**"
       - ".github/workflows/frontend-ci.yml"
   workflow_dispatch:
@@ -52,6 +54,9 @@ jobs:
 
       - name: Validate property catalogue
         run: python3 ../scripts/properties/sync.py --check
+
+      - name: Validate translations and server notification templates
+        run: python3 ../scripts/properties/locales.py --check
 
       - name: Analyze
         run: flutter analyze

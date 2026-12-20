@@ -1,3 +1,5 @@
+import 'package:frontend/core/di/theme.dart';
+import 'package:frontend/core/widgets/common/language_picker.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'dart:async';
 
@@ -198,8 +200,8 @@ class _LoginPageState extends State<LoginPage> {
       _handleError(
         ApiException(
           challenge.isExpired
-              ? 'This code has expired. Return to login and try again.'
-              : 'No verification attempts remaining.',
+              ? AppCopy.label('This code has expired. Return to login and try again.')
+              : AppCopy.label('No verification attempts remaining.'),
           kind: ApiErrorKind.badRequest,
         ),
       );
@@ -237,8 +239,8 @@ class _LoginPageState extends State<LoginPage> {
       _handleError(
         ApiException(
           challenge.isExpired
-              ? 'This verification step expired. Return to login and try again.'
-              : 'No verification attempts remaining.',
+              ? AppCopy.label('This verification step expired. Return to login and try again.')
+              : AppCopy.label('No verification attempts remaining.'),
           kind: ApiErrorKind.badRequest,
         ),
       );
@@ -274,10 +276,10 @@ class _LoginPageState extends State<LoginPage> {
     if (challenge == null || _isResendingOtp) return;
     if (!challenge.canResendNow) {
       final message = challenge.isExpired
-          ? 'This code has expired. Return to login and try again.'
+          ? AppCopy.label('This code has expired. Return to login and try again.')
           : !challenge.hasResendsRemaining
-          ? 'Resend limit reached.'
-          : 'Please wait before requesting another code.';
+          ? AppCopy.label('Resend limit reached.')
+          : AppCopy.label('Please wait before requesting another code.');
       _handleError(ApiException(message, kind: ApiErrorKind.rateLimited));
       return;
     }
@@ -353,8 +355,8 @@ class _LoginPageState extends State<LoginPage> {
       _handleError(
         ApiException(
           challenge.isExpired
-              ? 'This enrollment step expired. Return to login and try again.'
-              : 'No verification attempts remaining.',
+              ? AppCopy.label('This enrollment step expired. Return to login and try again.')
+              : AppCopy.label('No verification attempts remaining.'),
           kind: ApiErrorKind.badRequest,
         ),
       );
@@ -400,6 +402,7 @@ class _LoginPageState extends State<LoginPage> {
     _otpResendTicker = null;
     setState(() {
       _otpChallenge = null;
+      AppProperties.instance.setAdminChallenge(false);
       _totpChallenge = null;
       _enrollmentChallenge = null;
       _enrollmentMaterial = null;
@@ -433,6 +436,9 @@ class _LoginPageState extends State<LoginPage> {
               return;
             }
 
+            if (data.isTotpRequired || data.isEnrollmentRequired) {
+              AppProperties.instance.setAdminChallenge(true);
+            }
             if (data.isTotpRequired) {
               setState(() {
                 _totpChallenge = data.totpChallenge;
@@ -516,7 +522,7 @@ class _LoginPageState extends State<LoginPage> {
                                 fontSize: 28,
                                 fontWeight: FontWeight.w600,
                                 color: const Color(0xFF2D3142),
-                              ),
+                              ).withIndicFallback(),
                             ),
                             SizedBox(height: screenHeight * 0.03),
 
@@ -546,6 +552,7 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                             SizedBox(height: screenHeight * 0.04),
 
+                            if (!_isChallengeStepActive) const Center(child: LanguagePicker()),
                             if (_otpChallenge == null &&
                                 _totpChallenge == null &&
                                 _enrollmentChallenge == null)
@@ -623,7 +630,7 @@ class _LoginPageState extends State<LoginPage> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 14,
                                       color: Colors.grey[600],
-                                    ),
+                                    ).withIndicFallback(),
                                   ),
                                 ],
                               ),
@@ -671,11 +678,11 @@ class _LoginPageState extends State<LoginPage> {
       onFieldSubmitted: onFieldSubmitted,
       inputFormatters: inputFormatters,
       validator: validator,
-      style: GoogleFonts.poppins(fontSize: 15),
+      style: GoogleFonts.poppins(fontSize: 15).withIndicFallback(),
       decoration: InputDecoration(
         labelText: hintText,
         hintText: hintText,
-        hintStyle: GoogleFonts.poppins(color: Colors.grey[500], fontSize: 15),
+        hintStyle: GoogleFonts.poppins(color: Colors.grey[500], fontSize: 15).withIndicFallback(),
         filled: true,
         fillColor: const Color(0xFFF5F5F5),
         prefixIcon: Padding(
@@ -702,7 +709,7 @@ class _LoginPageState extends State<LoginPage> {
           horizontal: 20,
           vertical: 16,
         ),
-        errorStyle: GoogleFonts.poppins(fontSize: 12),
+        errorStyle: GoogleFonts.poppins(fontSize: 12).withIndicFallback(),
       ),
     );
   }
@@ -740,7 +747,7 @@ class _LoginPageState extends State<LoginPage> {
               },
               suffixIcon: IconButton(
                 onPressed: _togglePasswordVisibility,
-                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                tooltip: _obscurePassword ? AppCopy.label('Show password') : AppCopy.label('Hide password'),
                 icon: Icon(
                   _obscurePassword
                       ? Icons.visibility_off_outlined
@@ -782,24 +789,24 @@ class _LoginPageState extends State<LoginPage> {
     final canResend = !_isResendingOtp && challenge.canResendNow;
     final canVerify = !_isVerifyingOtp && challenge.canVerifyNow;
     final statusMessage = challenge.isExpired
-        ? 'This code has expired. Return to login and try again.'
+        ? AppCopy.label('This code has expired. Return to login and try again.')
         : !challenge.hasAttemptsRemaining
-        ? 'No verification attempts remaining.'
+        ? AppCopy.label('No verification attempts remaining.')
         : !challenge.hasResendsRemaining
-        ? 'Resend limit reached.'
+        ? AppCopy.label('Resend limit reached.')
         : cooldownSeconds != null && cooldownSeconds > 0
-        ? 'Resend available in ${cooldownSeconds}s'
+        ? AppCopy.label('Resend available in {value1}s', {'value1': (cooldownSeconds).toString()})
         : null;
     final resendDetail = resendCount != null && maxResends != null
-        ? 'Resends used: $resendCount of $maxResends'
+        ? AppCopy.label('Resends used: {value1} of {value2}', {'value1': (resendCount).toString(), 'value2': (maxResends).toString()})
         : null;
     final resendLabel = _isResendingOtp
-        ? 'Sending'
+        ? AppCopy.label('Sending')
         : !challenge.hasResendsRemaining
-        ? 'Resend limit reached'
+        ? AppCopy.label('Resend limit reached')
         : cooldownSeconds != null && cooldownSeconds > 0
-        ? 'Resend in ${cooldownSeconds}s'
-        : 'Resend OTP';
+        ? AppCopy.label('Resend in {value1}s', {'value1': (cooldownSeconds).toString()})
+        : AppCopy.label('Resend OTP');
 
     return AutofillGroup(
       child: Form(
@@ -835,7 +842,7 @@ class _LoginPageState extends State<LoginPage> {
                               fontSize: 17,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFF2D3142),
-                            ),
+                            ).withIndicFallback(),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -849,7 +856,7 @@ class _LoginPageState extends State<LoginPage> {
                               fontSize: 13,
                               height: 1.45,
                               color: const Color(0xFF4B5164),
-                            ),
+                            ).withIndicFallback(),
                           ),
                           if (attempts != null) ...[
                             const SizedBox(height: 6),
@@ -861,7 +868,7 @@ class _LoginPageState extends State<LoginPage> {
                               style: GoogleFonts.poppins(
                                 fontSize: 12,
                                 color: const Color(0xFF5D6475),
-                              ),
+                              ).withIndicFallback(),
                             ),
                           ],
                         ],
@@ -934,7 +941,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   color: const Color(0xFF5D6475),
-                ),
+                ).withIndicFallback(),
               ),
             ),
           if (resendDetail != null)
@@ -946,7 +953,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   color: const Color(0xFF5D6475),
-                ),
+                ).withIndicFallback(),
               ),
             ),
         ],
@@ -959,9 +966,9 @@ class _LoginPageState extends State<LoginPage> {
     final attempts = challenge.attemptsRemaining;
     final canVerify = !_isVerifyingOtp && challenge.canVerifyNow;
     final statusMessage = challenge.isExpired
-        ? 'This verification step expired. Return to login and try again.'
+        ? AppCopy.label('This verification step expired. Return to login and try again.')
         : !challenge.hasAttemptsRemaining
-        ? 'No verification attempts remaining.'
+        ? AppCopy.label('No verification attempts remaining.')
         : null;
 
     return AutofillGroup(
@@ -997,7 +1004,7 @@ class _LoginPageState extends State<LoginPage> {
                             fontSize: 17,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF2D3142),
-                          ),
+                          ).withIndicFallback(),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -1008,7 +1015,7 @@ class _LoginPageState extends State<LoginPage> {
                             fontSize: 13,
                             height: 1.45,
                             color: const Color(0xFF4B5164),
-                          ),
+                          ).withIndicFallback(),
                         ),
                         if (attempts != null) ...[
                           const SizedBox(height: 6),
@@ -1020,7 +1027,7 @@ class _LoginPageState extends State<LoginPage> {
                             style: GoogleFonts.poppins(
                               fontSize: 12,
                               color: const Color(0xFF5D6475),
-                            ),
+                            ).withIndicFallback(),
                           ),
                         ],
                       ],
@@ -1078,7 +1085,7 @@ class _LoginPageState extends State<LoginPage> {
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     color: const Color(0xFF5D6475),
-                  ),
+                  ).withIndicFallback(),
                 ),
               ),
           ],
@@ -1096,9 +1103,9 @@ class _LoginPageState extends State<LoginPage> {
         material != null &&
         challenge.canVerifyNow;
     final statusMessage = challenge.isExpired
-        ? 'This enrollment step expired. Return to login and try again.'
+        ? AppCopy.label('This enrollment step expired. Return to login and try again.')
         : !challenge.hasAttemptsRemaining
-        ? 'No verification attempts remaining.'
+        ? AppCopy.label('No verification attempts remaining.')
         : null;
 
     return Form(
@@ -1127,7 +1134,7 @@ class _LoginPageState extends State<LoginPage> {
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF2D3142),
-                        ),
+                        ).withIndicFallback(),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -1138,7 +1145,7 @@ class _LoginPageState extends State<LoginPage> {
                           fontSize: 13,
                           height: 1.45,
                           color: const Color(0xFF4B5164),
-                        ),
+                        ).withIndicFallback(),
                       ),
                       if (attempts != null) ...[
                         const SizedBox(height: 6),
@@ -1150,7 +1157,7 @@ class _LoginPageState extends State<LoginPage> {
                           style: GoogleFonts.poppins(
                             fontSize: 12,
                             color: const Color(0xFF5D6475),
-                          ),
+                          ).withIndicFallback(),
                         ),
                       ],
                     ],
@@ -1199,7 +1206,7 @@ class _LoginPageState extends State<LoginPage> {
                     dataModuleShape: QrDataModuleShape.square,
                     color: Colors.black,
                   ),
-                  semanticsLabel: 'Authenticator app setup QR code',
+                  semanticsLabel: AppCopy.label('Authenticator app setup QR code'),
                 ),
               ),
             ),
@@ -1213,7 +1220,7 @@ class _LoginPageState extends State<LoginPage> {
                 fontSize: 12,
                 height: 1.4,
                 color: const Color(0xFF5D6475),
-              ),
+              ).withIndicFallback(),
             ),
             const SizedBox(height: 10),
             Container(
@@ -1231,7 +1238,7 @@ class _LoginPageState extends State<LoginPage> {
                         fontSize: 13,
                         letterSpacing: 0.6,
                         color: const Color(0xFF2D3142),
-                      ),
+                      ).withIndicFallback(),
                     ),
                   ),
                   IconButton(
@@ -1294,7 +1301,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   color: const Color(0xFF5D6475),
-                ),
+                ).withIndicFallback(),
               ),
             ),
         ],
@@ -1335,7 +1342,7 @@ class _LoginPageState extends State<LoginPage> {
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 1.5,
-                ),
+                ).withIndicFallback(),
               ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:frontend/core/di/theme.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/motion/app_motion.dart';
 import 'package:frontend/features/doctor/widgets/report_review_sheet.dart';
@@ -38,7 +39,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
   ({String op, String id, String date})? _lastReview;
 
   String _testDate(dynamic report) =>
-      (report['test_date']?.toString() ?? 'Date unavailable').split('T').first;
+      (report['test_date']?.toString() ?? AppCopy.label('Date unavailable')).split('T').first;
 
   @override
   void initState() {
@@ -99,7 +100,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
               fontSize: 24,
               fontWeight: FontWeight.w800,
               color: const Color(0xFF1E1E5E),
-            ),
+            ).withIndicFallback(),
           ),
           PortalLayout.sectionSpacerTight,
           _buildPatientPicker(),
@@ -134,9 +135,9 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                   size: 20,
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Could not load patients list.',
+                    AppCopy.label('Could not load patients list.'),
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
@@ -146,7 +147,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                 ),
                 TextButton(
                   onPressed: () => query.refetch(),
-                  child: const Text('Retry'),
+                  child: Text(AppCopy.label('Retry')),
                 ),
               ],
             ),
@@ -203,7 +204,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                                     fontSize: 15.5,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFF1F2937),
-                                  ),
+                                  ).withIndicFallback(),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
@@ -218,7 +219,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w500,
                                     color: const Color(0xFF6B7280),
-                                  ),
+                                  ).withIndicFallback(),
                                 ),
                               ],
                             )
@@ -230,7 +231,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w500,
                                 color: const Color(0xFF6B7280),
-                              ),
+                              ).withIndicFallback(),
                             ),
                     ),
                     Icon(
@@ -309,7 +310,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
               fontSize: 20,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF1E1E5E),
-            ),
+            ).withIndicFallback(),
           ),
           PortalLayout.labelSpacer,
           Padding(
@@ -323,7 +324,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                 fontSize: 15,
                 color: const Color(0xFF6B7280),
                 height: 1.5,
-              ),
+              ).withIndicFallback(),
             ),
           ),
         ],
@@ -413,7 +414,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                   Text(
                     'No reports found for ${_selectedPatientName ?? 'selected patient'}'
                     ' (OP #${_selectedPatientOp ?? 'N/A'})',
-                    style: GoogleFonts.outfit(color: Colors.grey),
+                    style: GoogleFonts.outfit(color: Colors.grey).withIndicFallback(),
                     textAlign: TextAlign.center,
                   ),
                   PortalLayout.sectionSpacer,
@@ -424,7 +425,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                     style: GoogleFonts.outfit(
                       color: Colors.grey.withValues(alpha: 0.85),
                       fontSize: 13,
-                    ),
+                    ).withIndicFallback(),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -492,7 +493,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Reviewed · ${saved.date}',
+                                            AppCopy.label('Reviewed · {value1}', {'value1': (saved.date).toString()}),
                                             style: const TextStyle(
                                               fontSize: 13.5,
                                               fontWeight: FontWeight.w700,
@@ -501,7 +502,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                                           ),
                                           Text(
                                             remainingPending.isEmpty
-                                                ? 'All pending reports reviewed'
+                                                ? AppCopy.label('All pending reports reviewed')
                                                 : '${remainingPending.length} pending remaining',
                                             style: const TextStyle(
                                               fontSize: 11.5,
@@ -541,13 +542,13 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                                               _repository,
                                               next,
                                               queueLabel:
-                                                  '1 of ${remainingPending.length} pending',
+                                                  AppCopy.label('1 of {value1} pending', {'value1': (remainingPending.length).toString()}),
                                             ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            'Next pending',
+                                            AppCopy.label('Next pending'),
                                             style: TextStyle(
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w700,
@@ -562,7 +563,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
                                       ),
                                     ),
                                   IconButton(
-                                    tooltip: 'Dismiss',
+                                    tooltip: AppCopy.label('Dismiss'),
                                     visualDensity: VisualDensity.compact,
                                     onPressed: () =>
                                         setState(() => _lastReview = null),
@@ -644,8 +645,8 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
     final reportId = report is Map ? report['_id']?.toString().trim() : null;
     if (reportId == null || reportId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Report identifier is missing and cannot be updated.'),
+        SnackBar(
+          content: Text(AppCopy.label('Report identifier is missing and cannot be updated.')),
         ),
       );
       return;
@@ -659,7 +660,7 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
       backgroundColor: Colors.transparent,
       builder: (_) => ReportReviewSheet(
         summary:
-            "${_selectedPatientName ?? 'Patient'} · OP $op\n${_testDate(report)} · INR ${report['inr_value'] ?? '—'}",
+            "${_selectedPatientName ?? AppCopy.label('Patient')} · OP $op\n${_testDate(report)} · INR ${report['inr_value'] ?? '—'}",
         queueLabel: queueLabel,
         fileUrl: report['file_url']?.toString(),
         initialNotes: report['notes']?.toString() ?? '',
@@ -764,7 +765,7 @@ class _PatientSearchSheetState extends State<_PatientSearchSheet> {
                       style: GoogleFonts.outfit(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                      ),
+                      ).withIndicFallback(),
                     ),
                     const Spacer(),
                     IconButton(
@@ -802,13 +803,13 @@ class _PatientSearchSheetState extends State<_PatientSearchSheet> {
                           padding: const EdgeInsets.all(24),
                           child: Text(
                             _searchController.text.trim().isEmpty
-                                ? 'No patients available.'
+                                ? AppCopy.label('No patients available.')
                                 : 'No patients matching "${_searchController.text.trim()}".',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.outfit(
                               fontSize: 15,
                               color: const Color(0xFF6B7280),
-                            ),
+                            ).withIndicFallback(),
                           ),
                         ),
                       )
@@ -858,7 +859,7 @@ class _PatientSearchSheetState extends State<_PatientSearchSheet> {
                                 color: canSelect
                                     ? const Color(0xFF111827)
                                     : const Color(0xFF9CA3AF),
-                              ),
+                              ).withIndicFallback(),
                             ),
                             subtitle: Text(
                               canSelect
@@ -866,7 +867,7 @@ class _PatientSearchSheetState extends State<_PatientSearchSheet> {
                                   : AppCopy.text(
                                       'text.op_login_id_unavailable_2388dde7',
                                     ),
-                              style: GoogleFonts.outfit(fontSize: 12),
+                              style: GoogleFonts.outfit(fontSize: 12).withIndicFallback(),
                             ),
                             onTap: canSelect
                                 ? () {

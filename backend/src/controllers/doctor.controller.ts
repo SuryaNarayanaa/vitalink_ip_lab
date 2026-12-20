@@ -1,4 +1,4 @@
-import { getServerCopy } from '@alias/services/presentation-copy.service'
+import { formatLocalizedTemplate, getServerCopy } from '@alias/services/presentation-copy.service'
 import { Request, Response } from 'express'
 import { ApiError, ApiResponse, asyncHandler, getSafeInrTargetRange } from '@alias/utils'
 import { StatusCodes } from 'http-status-codes'
@@ -371,7 +371,7 @@ const notifyPatientDoctorUpdate = async (
   title: string,
   message: string,
   changedFields: string[] = [],
-  options: { session?: mongoose.ClientSession; idempotencyKey?: string } = {},
+  options: { session?: mongoose.ClientSession; idempotencyKey?: string; templateParams?: Record<string, string> } = {},
 ) => {
   // Persists both the in-app notification and durable push outbox before the
   // request completes; queue publication itself remains best-effort.
@@ -382,6 +382,7 @@ const notifyPatientDoctorUpdate = async (
     title,
     message,
     changedFields,
+    templateParams: options.templateParams,
     session: options.session,
     idempotencyKey: options.idempotencyKey,
   })
@@ -684,7 +685,7 @@ export const reassignPatient = asyncHandler(async (
 
   // Pre-fetch copy template and target doctor display name before entering the transaction.
   const [copy, targetDoctorProfilePre] = await Promise.all([
-    getServerCopy(),
+    getServerCopy(patientUser.preferred_locale),
     DoctorProfile.findById(doctorUser.profile_id).select('name').lean(),
   ])
   const targetDoctorDisplayName = targetDoctorProfilePre?.name?.trim() || doctorUser.login_id || normalizeLoginId(new_doctor_id)
@@ -736,6 +737,7 @@ export const reassignPatient = asyncHandler(async (
           ['assigned_doctor_id'],
           {
             session: reassignmentSession,
+            templateParams: { doctor: targetDoctorDisplayName },
             idempotencyKey: `doctor-reassignment:${patient._id}:${currentDoctorUser._id}:${doctorUser._id}:${releaseAssignmentGuard.fenceToken}`,
           },
         )
@@ -809,9 +811,10 @@ export const reassignPatient = asyncHandler(async (
         user_id: doctorUser._id,
         type: NotificationType.PATIENT_REASSIGNED,
         priority: NotificationPriority.HIGH,
-        title: 'Patient assigned to your roster',
-        message: 'A patient case has been reassigned to your roster.',
+        title: formatLocalizedTemplate(doctorUser.preferred_locale, 'Patient assigned to your roster'),
+        message: formatLocalizedTemplate(doctorUser.preferred_locale, 'A patient case has been reassigned to your roster.'),
         data: {
+          template_key: 'assignment',
           patient_id: String(patient._id),
           previous_doctor_id: String(currentDoctorUser._id),
         },
@@ -894,7 +897,7 @@ export const editPatientDosage = asyncHandler(async (
   )
   if (!patient) throwOwnershipChanged()
 
-  const copy = await getServerCopy()
+  const copy = await getServerCopy(patientUser.preferred_locale)
   await notifyPatientDoctorUpdate(
     patientUser._id,
     doctor._id,
@@ -1050,7 +1053,7 @@ export const updateReport = asyncHandler(async (req: Request<UpdateReportInput['
   }
 
   if (changedFields.length > 0) {
-    const copy = await getServerCopy()
+    const copy = await getServerCopy(patientUser.preferred_locale)
     await notifyPatientDoctorUpdate(
       patientUser._id,
       doctor._id,
@@ -1125,14 +1128,14 @@ export const updateNextReview = asyncHandler(async (
     throwOwnershipChanged()
   }
 
-  const copy = await getServerCopy()
+  const copy = await getServerCopy(patientUser.preferred_locale)
   await notifyPatientDoctorUpdate(
     patientUser._id,
     doctor._id,
     'NEXT_REVIEW_UPDATED',
     copy('notification.reviewUpdated.title'),
     copy('notification.reviewUpdated.message', { date }),
-    ['medical_config.next_review_date']
+    ['medical_config.next_review_date'], { templateParams: { date: String(date) } }
   )
 
   await recordDoctorAudit({
@@ -1178,7 +1181,7 @@ export const UpdateInstructions = asyncHandler(async (
   )
   if (!patient) throwOwnershipChanged()
 
-  const copy = await getServerCopy()
+  const copy = await getServerCopy(patientUser.preferred_locale)
   await notifyPatientDoctorUpdate(
     patientUser._id,
     doctor._id,

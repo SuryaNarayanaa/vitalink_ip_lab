@@ -52,6 +52,12 @@ The first client release is required to add runtime configuration support. Subse
 
 Brand assets are retained so old clients and rollback revisions remain usable. Automated cleanup of unreferenced uploads is not implemented. Monitor collection growth and storage backups; do not remove images referenced by published or retained revisions.
 
-See [ADR-0016](../decisions/0016-runtime-presentation-properties.md), the [entity catalogue](../data/entities.md), and the [validation report](../reference/validation.md).
+See [ADR-0016](../decisions/0016-runtime-presentation-properties.md), [ADR-0020](../decisions/0020-patient-and-doctor-localization.md), the [entity catalogue](../data/entities.md), and the [validation report](../reference/validation.md).
 
 See the [implementation follow-up](../reference/property-implementation-audit.md) for comparison with the original plan and remaining scope.
+
+## Localization relationship
+
+Patient, doctor, onboarding, login, and notification presentation also supports Tamil (`ta`), Kannada (`kn`), Malayalam (`ml`), Telugu (`te`), and Hindi (`hi`) via Flutter `.arb` catalogues under `frontend/lib/l10n/`. Run `python scripts/properties/locales.py` after editing `.arb` files (followed by `flutter gen-l10n` in `frontend/`) to regenerate `frontend/lib/l10n/property_lookup.dart` and `backend/src/config/localized-copy.json`. Run `python scripts/properties/locales.py --check` to verify key parity, placeholders, numeric tokens, and protected medical/brand terms.
+
+Runtime `AppProperties` edits continue to control global branding (`branding.*`, `theme.*`, `asset.*`) and English copy overrides. Non-English patient and doctor sessions resolve localized text from the generated `.arb` catalogues with automatic fallback to English. All administrator screens, administrator TOTP challenges, and administrator push notifications stay locked to English.

@@ -1,3 +1,4 @@
+import 'package:frontend/core/di/theme.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
@@ -194,7 +195,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               fontWeight: FontWeight.w600,
               fontSize: 18,
               color: const Color(0xFF1F2937),
-            ),
+            ).withIndicFallback(),
           ),
           actions: [
             if (_forced)
@@ -211,7 +212,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                         style: GoogleFonts.poppins(
                           color: Colors.red.shade600,
                           fontWeight: FontWeight.w600,
-                        ),
+                        ).withIndicFallback(),
                       ),
               ),
           ],
@@ -256,7 +257,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                     fontSize: 13,
                                     height: 1.45,
                                     color: const Color(0xFF4338CA),
-                                  ),
+                                  ).withIndicFallback(),
                                 ),
                               ),
                             ],
@@ -319,7 +320,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                               style: GoogleFonts.poppins(
                                 color: const Color(0xFFB91C1C),
                                 fontSize: 13,
-                              ),
+                              ).withIndicFallback(),
                             ),
                           ),
                         ],
@@ -360,7 +361,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                     style: GoogleFonts.poppins(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 15,
-                                    ),
+                                    ).withIndicFallback(),
                                   ),
                           ),
                         ),
@@ -404,13 +405,13 @@ class _PasswordField extends StatelessWidget {
       textInputAction: textInputAction,
       onFieldSubmitted: onFieldSubmitted,
       validator: validator,
-      style: GoogleFonts.poppins(fontSize: 15, color: const Color(0xFF1F2937)),
+      style: GoogleFonts.poppins(fontSize: 15, color: const Color(0xFF1F2937)).withIndicFallback(),
       decoration: InputDecoration(
         labelText: label,
         helperText: helperText,
         helperMaxLines: 2,
-        labelStyle: GoogleFonts.poppins(color: Colors.grey[600]),
-        helperStyle: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]),
+        labelStyle: GoogleFonts.poppins(color: Colors.grey[600]).withIndicFallback(),
+        helperStyle: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]).withIndicFallback(),
         filled: true,
         fillColor: const Color(0xFFF9FAFB),
         contentPadding: const EdgeInsets.symmetric(
@@ -435,7 +436,7 @@ class _PasswordField extends StatelessWidget {
         ),
         suffixIcon: IconButton(
           onPressed: onToggle,
-          tooltip: obscure ? 'Show password' : 'Hide password',
+          tooltip: obscure ? AppCopy.label('Show password') : AppCopy.label('Hide password'),
           icon: Icon(
             obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             color: Colors.grey[600],

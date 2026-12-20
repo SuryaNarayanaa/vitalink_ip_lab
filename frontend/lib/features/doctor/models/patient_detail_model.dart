@@ -1,3 +1,5 @@
+import 'package:frontend/core/config/symptoms.dart';
+import 'package:frontend/core/config/app_properties.dart';
 class PatientDetailModel {
   final String id;
   final String name;
@@ -42,7 +44,7 @@ class PatientDetailModel {
 
     return PatientDetailModel(
       id: json['_id']?.toString() ?? '',
-      name: demographics?['name']?.toString() ?? 'Unknown',
+      name: demographics?['name']?.toString() ?? AppCopy.label('Unknown'),
       age: age,
       gender: demographics?['gender']?.toString(),
       opNumber: json['login_id']?.toString(),
@@ -85,17 +87,17 @@ class PatientDetailModel {
     String fallback = 'None reported',
   }) {
     final logs = healthLogs;
-    if (logs == null || logs.isEmpty) return fallback;
+    if (logs == null || logs.isEmpty) return AppCopy.label(fallback);
     for (final log in logs) {
       final map = _asStringKeyMap(log);
       if (map == null) continue;
       if (map['type']?.toString() != type) continue;
       final description = map['description']?.toString().trim();
       if (description != null && description.isNotEmpty) {
-        return description;
+        return healthDescription(map,description);
       }
     }
-    return fallback;
+    return AppCopy.label(fallback);
   }
 
   String? healthLogDate(String type) {

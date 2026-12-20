@@ -62,6 +62,10 @@ const errorHandler: ErrorRequestHandler = (err: any, req: Request, res: Response
 
   const response = new ApiResponse(error.statusCode, error.message, error.data)
   const safeDetails: Record<string, unknown> = {}
+  const code = error.message === 'Invalid credentials' ? 'INVALID_CREDENTIALS'
+    : error.message === 'OTP verification failed' ? 'INVALID_OTP'
+    : error.message === 'Invalid TOTP code' ? 'INVALID_TOTP' : undefined
+  if (code) safeDetails.details = { code }
 
   if (error.statusCode === StatusCodes.FORBIDDEN) {
     if (isAdminCapability(error.requiredCapability)) {

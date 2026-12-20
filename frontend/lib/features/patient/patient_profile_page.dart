@@ -272,7 +272,7 @@ class _DoctorUpdatesSection extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Text(
-                      'Mark all read',
+                      AppCopy.label('Mark all read'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -289,7 +289,7 @@ class _DoctorUpdatesSection extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Text(
-                    'View all',
+                    AppCopy.label('View all'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -403,8 +403,7 @@ class _DoctorUpdateTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          event['title']?.toString() ??
-                              AppCopy.text('text.doctor_update_b984551f'),
+                          AppCopy.notification(event,'title'),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: isRead
@@ -417,7 +416,7 @@ class _DoctorUpdateTile extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          event['message']?.toString() ?? '',
+                          AppCopy.notification(event,'message'),
                           style: const TextStyle(
                             color: ProfilePalette.inkSecondary,
                             fontSize: 13,

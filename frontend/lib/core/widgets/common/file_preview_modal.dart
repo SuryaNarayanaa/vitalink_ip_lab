@@ -163,7 +163,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
       }
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (e) {
-      debugPrint('Error opening file externally: $e');
+      debugPrint(AppCopy.label('Error opening file externally: {value1}', {'value1': (e).toString()}));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -275,7 +275,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
         message: AppCopy.text(
           'text.could_not_load_this_pdf_in_the_app_the_link_may__abb77d3',
         ),
-        detail: 'Loading timed out after 45 seconds.',
+        detail: AppCopy.label('Loading timed out after 45 seconds.'),
         onDark: true,
         onRetry: _retryInApp,
         onRetryExternal: _openExternally,
@@ -404,7 +404,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
           message: AppCopy.text(
             'text.could_not_load_this_image_in_the_app_the_link_ma_b0e005c6',
           ),
-          detail: 'Loading timed out after 45 seconds.',
+          detail: AppCopy.label('Loading timed out after 45 seconds.'),
           icon: Icons.broken_image_outlined,
           onRetry: _retryInApp,
           onRetryExternal: _openExternally,
@@ -522,7 +522,7 @@ class _ErrorPane extends StatelessWidget {
                     ElevatedButton.icon(
                       onPressed: onRetry,
                       icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Retry'),
+                      label: Text(AppCopy.label('Retry')),
                     ),
                   if (onRetryExternal != null)
                     OutlinedButton.icon(

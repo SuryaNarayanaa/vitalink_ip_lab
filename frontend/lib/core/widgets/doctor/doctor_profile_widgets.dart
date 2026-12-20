@@ -1,3 +1,4 @@
+import 'package:frontend/core/widgets/common/language_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
 import 'package:frontend/app/routers.dart';
@@ -129,7 +130,7 @@ class DoctorProfileContent extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      'Edit',
+                      AppCopy.label('Edit'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -411,7 +412,7 @@ class DoctorActionButtons extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ProfileSectionLabel(title: 'Account'),
+        ProfileSectionLabel(title: AppCopy.label('Account')),
         ProfileGroupedCard(
           quiet: true,
           child: Column(
@@ -435,6 +436,7 @@ class DoctorActionButtons extends StatelessWidget {
                   );
                 },
               ),
+              const LanguagePicker(),
               ProfileActionTile(
                 icon: Icons.lock_outline_rounded,
                 title: AppCopy.text('text.change_password_87f6bf6e'),

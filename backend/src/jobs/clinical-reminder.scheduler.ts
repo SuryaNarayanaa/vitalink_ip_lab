@@ -205,7 +205,7 @@ export async function runClinicalReminderPass(now = new Date()): Promise<Reminde
           user_type: 'PATIENT',
           is_active: true,
         })
-          .select('_id profile_id user_type is_active')
+          .select('_id profile_id user_type is_active preferred_locale')
           .lean(),
         assignedDoctorIds.length > 0
           ? User.find({
@@ -216,7 +216,7 @@ export async function runClinicalReminderPass(now = new Date()): Promise<Reminde
                 { profile_id: { $in: assignedDoctorIds } },
               ],
             })
-              .select('_id profile_id user_type is_active')
+              .select('_id profile_id user_type is_active preferred_locale')
               .lean()
           : Promise.resolve([]),
       ])
@@ -256,8 +256,8 @@ export async function runClinicalReminderPass(now = new Date()): Promise<Reminde
           if (lastInrKey && lastInrKey <= inrCutoffKey) {
             const created = await createReminder({
               userId: patientUserId, key: `inr:${patientUserId}:${dueWindow}`, type: NotificationType.INR_REMINDER,
-              title: copy('notification.inr.title'), message: copy('notification.inr.message'),
-              data: { route: 'patient-update-inr', patientId, reminderType: 'inr', dueWindow },
+              title: copy('notification.inr.title', {}, patientUser.preferred_locale), message: copy('notification.inr.message', {}, patientUser.preferred_locale),
+              data: { route: 'patient-update-inr', patientId, reminderType: 'inr', template_key: 'inr', dueWindow },
               deliveryValidUntil,
               expiresAt,
             })
@@ -268,8 +268,8 @@ export async function runClinicalReminderPass(now = new Date()): Promise<Reminde
           if (reviewDateKey && reviewDateKey >= dueWindow && reviewDateKey <= reviewHorizonKey) {
             const created = await createReminder({
               userId: patientUserId, key: `review:${patientUserId}:${reviewDateKey}`, type: NotificationType.APPOINTMENT_REMINDER,
-              title: copy('notification.review.title'), message: copy('notification.review.message', { date: reviewDateKey }),
-              data: { route: 'patient-details', patientId, reminderType: 'review', dueWindow },
+              title: copy('notification.review.title', {}, patientUser.preferred_locale), message: copy('notification.review.message', { date: reviewDateKey }, patientUser.preferred_locale),
+              data: { route: 'patient-details', patientId, reminderType: 'review', template_key: 'review', date: reviewDateKey, dueWindow },
               // Appointment reminders remain clinically relevant throughout the
               // review date, not merely on the first lead-window scheduler day.
               deliveryValidUntil: endOfLocalClinicalDateKey(reviewDateKey, config.dosageReminderTimezone),
@@ -311,15 +311,19 @@ export async function runClinicalReminderPass(now = new Date()): Promise<Reminde
                 }
               }
               for (const userId of recipients) {
+                const language = userId === patientUserId
+                  ? patientUser.preferred_locale : doctorByLookupId.get(userId)?.preferred_locale
                 // Avoid patient names in notification copy that may also reach push providers.
                 // In-app record stays informative without PHI; FCM body is generic at send time.
                 const created = await createReminder({
                   userId, key: `missed-dose:${userId}:${patientId}:${dueWindow}`, type: NotificationType.CRITICAL_ALERT,
-                  title: copy('notification.missed.title'),
+                  title: copy('notification.missed.title', {}, language),
                   message: userId === patientUserId
-                    ? copy('notification.missed.patient', { count: missed, days: config.missedDoseEscalationWindowDays })
-                    : copy('notification.missed.doctor', { count: missed, days: config.missedDoseEscalationWindowDays }),
-                  data: { route: userId === patientUserId ? 'patient-take-dosage' : 'doctor-dashboard', patientId, reminderType: 'missed-dose', dueWindow },
+                    ? copy('notification.missed.patient', { count: missed, days: config.missedDoseEscalationWindowDays }, language)
+                    : copy('notification.missed.doctor', { count: missed, days: config.missedDoseEscalationWindowDays }, language),
+                  data: { route: userId === patientUserId ? 'patient-take-dosage' : 'doctor-dashboard', patientId, reminderType: 'missed-dose', dueWindow,
+                    template_key: userId === patientUserId ? 'missed.patient' : 'missed.doctor',
+                    count: String(missed), days: String(config.missedDoseEscalationWindowDays) },
                   deliveryValidUntil,
                   expiresAt,
                 })

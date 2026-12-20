@@ -1,3 +1,5 @@
+import 'package:frontend/core/di/theme.dart';
+import 'package:frontend/core/widgets/common/language_picker.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -142,6 +144,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       body: SafeArea(
         child: Column(
           children: [
+            const LanguagePicker(),
             // Skip Button
             Align(
               alignment: Alignment.topRight,
@@ -189,7 +192,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   // Back Button
                   _buildNavButton(
                     icon: Icons.chevron_left,
-                    tooltip: 'Previous',
+                    tooltip: AppCopy.label('Previous'),
                     onTap: _previousPage,
                     isVisible: _currentPage > 0,
                   ),
@@ -206,8 +209,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   _buildNavButton(
                     icon: Icons.chevron_right,
                     tooltip: _currentPage < _pages.length - 1
-                        ? 'Next'
-                        : 'Finish',
+                        ? AppCopy.label('Next')
+                        : AppCopy.label('Finish'),
                     onTap: _nextPage,
                     isVisible: true,
                   ),
@@ -304,7 +307,7 @@ class OnboardingContent extends StatelessWidget {
                     fontSize: 28,
                     fontWeight: FontWeight.w900,
                     color: Colors.black,
-                  ),
+                  ).withIndicFallback(),
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -315,7 +318,7 @@ class OnboardingContent extends StatelessWidget {
                     fontWeight: FontWeight.w400,
                     color: Colors.black54,
                     height: 1.5,
-                  ),
+                  ).withIndicFallback(),
                 ),
               ],
             ),

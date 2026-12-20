@@ -24,8 +24,8 @@ class DoctorBottomNavBar extends StatelessWidget {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
-              const SnackBar(
-                content: Text('Select a patient first to view their reports.'),
+              SnackBar(
+                content: Text(AppCopy.label('Select a patient first to view their reports.')),
                 duration: Duration(seconds: 2),
               ),
             );
@@ -47,7 +47,7 @@ class DoctorBottomNavBar extends StatelessWidget {
           label: AppCopy.text('text.reports_769d4ae8'),
           tooltip: reportsEnabled
               ? AppCopy.text('text.reports_769d4ae8')
-              : 'Select a patient first to view reports',
+              : AppCopy.label('Select a patient first to view reports'),
           enabled: reportsEnabled,
         ),
         PortalNavDestination(
