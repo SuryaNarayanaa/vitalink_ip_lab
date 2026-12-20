@@ -1,4 +1,30 @@
 # Documentation validation report
+## Portal read, auth & compression performance — Pass 3, 2026-12-20
+
+Extended Pass 2's two-read architecture across login, token refresh, admin RBAC middleware, doctor detail/reports/profile, full patient profile, update summary, `/auth/me`, and global admin dashboard stats, and added zero-dependency gzip compression (`backend/src/middlewares/compression.middleware.ts`) for non-`/auth/` JSON `GET` responses ≥ 1 KB (skipping SSE streams and strong-`ETag` responses while preserving `Cache-Control: no-store`).
+
+Ran a paired authenticated comparison (`Pass 2` at `96dadcf` vs `Pass 3`) against the configured MongoDB Atlas database (Atlas ping `42.4 ms` → `41.8 ms`), alternating build order across 2 warm-ups and 15 timed rounds for all 8 GET workflows (240 timed GET requests), 3 paired login rounds per account (`PAT001` & `DOC001`), and 2 paired token-refresh rounds.
+
+| Workflow | Pass 2 avg (reads) | Pass 3 avg (reads) | Latency delta | Wire size (Pass 2 → Pass 3) | Data matches |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Doctor login (`POST /auth/login`) | 921.5 ms (12) | 440.3 ms (5) | 52.2% faster | uncompressed (`/auth/*`) | 3/3 |
+| Patient login (`POST /auth/login`) | 820.7 ms (12) | 442.5 ms (5) | 46.1% faster | uncompressed (`/auth/*`) | 3/3 |
+| Token refresh (`POST /auth/refresh`) | 221.4 ms (4) | 136.4 ms (2) | 38.4% faster | uncompressed (`/auth/*`) | 2/2 |
+| Full patient profile (`GET /patient/profile`) | 254.2 ms (7) | 92.7 ms (2) | 63.5% faster | 8,547 B → 2,535 B (−70.3%) | 15/15 |
+| Doctor profile (`GET /doctors/profile`) | 212.6 ms (5) | 97.6 ms (2) | 54.1% faster | 809 B (< 1 KB) | 15/15 |
+| Doctor reports (`GET /doctors/patients/{op}/reports`) | 130.2 ms (3) | 89.4 ms (2) | 31.3% faster | 6,347 B → 1,478 B (−76.7%) | 15/15 |
+| Doctor patient detail (`GET /doctors/patients/{op}`) | 132.2 ms (3) | 92.9 ms (2) | 29.7% faster | 12,719 B → 2,780 B (−78.1%) | 15/15 |
+| Session identity (`GET /auth/me`) | 129.2 ms (3) | 87.9 ms (2) | 31.9% faster | uncompressed (`/auth/*`) | 15/15 |
+| Doctor roster (`GET /doctors/patients`, 54 pts) | 136.4 ms (2) | 128.1 ms (2) | 6.1% faster | 39,080 B → 4,515 B (−88.4%) | 15/15 |
+| Dosage calendar (`GET /patient/dosage-calendar`) | 91.9 ms (2) | 90.3 ms (2) | 1.7% faster | 23,812 B → 2,096 B (−91.2%) | 15/15 |
+| Doctor updates summary (`GET /patient/doctor-updates/summary`) | 87.0 ms (3) | 87.5 ms (2) | −1 DB read | 421 B (< 1 KB) | 15/15 |
+
+All 120 paired GET comparisons matched identically (ignoring 3 legacy unpersisted `health_logs._id` values on `PAT001`). Zero clinical collections were written; all benchmark sessions were logged out and verified revoked.
+
+- Backend TypeScript build (`npm.cmd run build`) and 22 backend Jest suites (`compression.middleware`, `systemconfig-runtime`, `doctor-attention`, `admin-role-policy-unit`, `admin-role-policy-integration`, `patientcontroller`, `doctorcontroller`, `authcontroller`, `admin-critical-regressions`, `workstream-a-hardening`, `admincontroller`, `statisticscontroller`, `statistics-access-wave2`, `phoneverification`, `devicetoken`, `schedulers.unit`, `admin-access-unit`, `admin-lifecycle-enforcement`, `admin-protected-surfaces-wave2`, `admin-rbac-v2-route-enforcement`, `admin-totp-bootstrap-unit`, `admin-totp-recovery` — 496/496 tests) passed completely against the isolated MongoDB replica set.
+- Documentation checks passed: `python scripts/docs/validate_docs.py` (131 local links, 123/123 API operations, 20/20 models, identical OpenAPI copies), `mkdocs build --strict`, and `git diff --check`.
+- Hosted server deployment latency and physical-device rendering remain unverified; see [deployment and device verification](open-questions.md#portal-latency-2026-12-20).
+
 ## Role-specific animated vector onboarding redesign, 2026-12-20
 
 Redesigned first-run onboarding (`frontend/lib/features/onboarding/onboarding_page.dart`, `models/onboarding_models.dart`, `widgets/onboarding_controls.dart`, `widgets/patient_onboarding_scenes.dart`, `widgets/doctor_onboarding_scenes.dart`, and seven hand-authored `viewBox`-only clinical SVGs in `frontend/assets/onboarding/*.svg`) with distinct interactive three-step experiences for patients and doctors on the shared `ProfilePalette` slate/indigo surface, removing runtime `GoogleFonts` network fetches and replacing flat raster artwork with bounded staggered vector stroke draw-on and motion-along-path previews using synthetic local data.

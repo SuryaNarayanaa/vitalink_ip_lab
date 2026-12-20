@@ -434,6 +434,11 @@ async function getPatientHome(req: Request) {
 	} }
 }
 
+const fullDoctorProfileFields = {
+	_id: 1, name: 1, department: 1, contact_number: 1,
+	profile_picture_url: 1, profile_picture_file_asset_id: 1, hospital_id: 1, createdAt: 1,
+}
+
 export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 	if (req.query.view === 'home') {
 		const patient = await getPatientHome(req)
@@ -441,35 +446,90 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 		res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', { patient }))
 		return
 	}
-	const { user_id } = req.user
-	const user = await User.findById(user_id).populate({
-		path: 'profile_id',
-		populate: {
-			path: 'assigned_doctor_id',
-			// refPath population requires user_type_model to remain selected.
-			select: 'login_id user_type user_type_model profile_id is_active',
-			populate: {
-				path: 'profile_id',
-				select: 'name department contact_number profile_picture_url profile_picture_file_asset_id hospital_id createdAt',
-			}
-		}
-	})
-	if (!user || user.user_type !== UserType.PATIENT) {
+	const userIdStr = String(req.user.user_id)
+	if (!mongoose.Types.ObjectId.isValid(userIdStr)) {
 		throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
 	}
 
-	const patientData = user.toObject() as any
-	delete patientData.password
-	delete patientData.salt
-	delete patientData.password_history
-	delete patientData.admin_mfa
-	delete patientData.failed_login_attempts
-	delete patientData.locked_until
-	delete patientData.last_failed_login_at
-	delete patientData.security_version
-	if (patientData.profile_id && typeof patientData.profile_id === 'object') {
-		patientData.profile_id = sanitizePatientProfileForResponse(patientData.profile_id)
+	const [row] = await User.aggregate([
+		{ $match: { _id: new mongoose.Types.ObjectId(userIdStr), user_type: UserType.PATIENT } },
+		{
+			$project: {
+				password: 0, salt: 0, password_history: 0, admin_mfa: 0,
+				failed_login_attempts: 0, locked_until: 0, last_failed_login_at: 0, security_version: 0,
+			},
+		},
+		{
+			$lookup: {
+				from: PatientProfile.collection.name,
+				localField: 'profile_id',
+				foreignField: '_id',
+				as: '_profile',
+			},
+		},
+		{ $addFields: { _profileDoc: { $arrayElemAt: ['$_profile', 0] } } },
+		{
+			$lookup: {
+				from: User.collection.name,
+				localField: '_profileDoc.assigned_doctor_id',
+				foreignField: '_id',
+				pipeline: [
+					{ $project: { login_id: 1, user_type: 1, user_type_model: 1, profile_id: 1, is_active: 1 } },
+				],
+				as: '_doctor',
+			},
+		},
+		{
+			$lookup: {
+				from: DoctorProfile.collection.name,
+				localField: '_doctor.profile_id',
+				foreignField: '_id',
+				pipeline: [{ $project: fullDoctorProfileFields }],
+				as: '_doctorProfile',
+			},
+		},
+		{
+			$lookup: {
+				from: Notification.collection.name,
+				let: { uid: '$_id' },
+				pipeline: [
+					{
+						$match: {
+							$expr: { $eq: ['$user_id', '$$uid'] },
+							type: NotificationType.DOCTOR_UPDATE,
+							push_delivery_cancelled_at: { $exists: false },
+						},
+					},
+					{
+						$facet: {
+							latest: [{ $sort: { createdAt: -1 } }, { $limit: 1 }],
+							unread: [{ $match: { is_read: false } }, { $count: 'n' }],
+						},
+					},
+				],
+				as: '_doctorUpdates',
+			},
+		},
+		{ $project: { _profile: 0 } },
+	])
+
+	if (!row) {
+		throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
 	}
+
+	const { _profileDoc, _doctor, _doctorProfile, _doctorUpdates, ...patientData } = row
+	const hydratedProfile = _profileDoc
+		? sanitizePatientProfileForResponse(PatientProfile.hydrate(_profileDoc).toObject())
+		: null
+	const doctorUser = _doctor?.[0]
+	const doctorProfile = _doctorProfile?.[0] ?? null
+	if (hydratedProfile) {
+		hydratedProfile.assigned_doctor_id = doctorUser
+			? { ...doctorUser, profile_id: doctorProfile }
+			: null
+	}
+	patientData.profile_id = hydratedProfile
+
 	const patientProfile = patientData.profile_id
 	const assignedDoctor = patientProfile?.assigned_doctor_id
 	const assignedDoctorProfile = assignedDoctor?.profile_id
@@ -481,43 +541,41 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 	}
 	setNoStore(res)
 
-	const [latestDoctorNotification, unreadDoctorUpdates] = await Promise.all([
-		Notification.findOne({
-			user_id: user._id,
-			type: NotificationType.DOCTOR_UPDATE,
-			push_delivery_cancelled_at: { $exists: false },
-		}).sort({ createdAt: -1 }).lean(),
-		Notification.countDocuments({
-			user_id: user._id,
-			type: NotificationType.DOCTOR_UPDATE,
-			is_read: false,
-			push_delivery_cancelled_at: { $exists: false },
-		})
+	const [patientPicUrl, doctorPicUrl] = await Promise.all([
+		patientProfile?.profile_picture_url
+			? resolveOptionalAssetDownloadUrl({
+				fileAssetId: patientProfile.profile_picture_file_asset_id,
+				legacyObjectKey: patientProfile.profile_picture_url,
+				hospitalId: patientProfile.hospital_id,
+				requesterHospitalId: patientProfile.hospital_id,
+				ownerUserId: patientData._id,
+				patientProfileId: patientProfile._id,
+				purpose: FileAssetPurpose.PATIENT_PROFILE_PICTURE,
+				legacyEligible: isLegacyFileReferenceEligible(patientProfile.createdAt),
+			}, { endpoint: 'getProfile', field: 'profile_picture_url' })
+			: Promise.resolve(undefined),
+		assignedDoctorProfile?.profile_picture_url
+			? resolveOptionalAssetDownloadUrl({
+				fileAssetId: assignedDoctorProfile.profile_picture_file_asset_id,
+				legacyObjectKey: assignedDoctorProfile.profile_picture_url,
+				hospitalId: assignedDoctorProfile.hospital_id,
+				requesterHospitalId: patientProfile.hospital_id,
+				ownerUserId: assignedDoctor._id,
+				purpose: FileAssetPurpose.DOCTOR_PROFILE_PICTURE,
+				legacyEligible: isLegacyFileReferenceEligible(assignedDoctorProfile.createdAt),
+			}, { endpoint: 'getProfile', field: 'assigned_doctor_id.profile_id.profile_picture_url' })
+			: Promise.resolve(undefined),
 	])
-
 	if (patientProfile?.profile_picture_url) {
-		patientProfile.profile_picture_url = await resolveOptionalAssetDownloadUrl({
-			fileAssetId: patientProfile.profile_picture_file_asset_id,
-			legacyObjectKey: patientProfile.profile_picture_url,
-			hospitalId: patientProfile.hospital_id,
-			requesterHospitalId: patientProfile.hospital_id,
-			ownerUserId: user._id,
-			patientProfileId: patientProfile._id,
-			purpose: FileAssetPurpose.PATIENT_PROFILE_PICTURE,
-			legacyEligible: isLegacyFileReferenceEligible(patientProfile.createdAt),
-		}, { endpoint: 'getProfile', field: 'profile_picture_url' })
+		patientProfile.profile_picture_url = patientPicUrl
 	}
 	if (assignedDoctorProfile?.profile_picture_url) {
-		assignedDoctorProfile.profile_picture_url = await resolveOptionalAssetDownloadUrl({
-			fileAssetId: assignedDoctorProfile.profile_picture_file_asset_id,
-			legacyObjectKey: assignedDoctorProfile.profile_picture_url,
-			hospitalId: assignedDoctorProfile.hospital_id,
-			requesterHospitalId: patientProfile.hospital_id,
-			ownerUserId: assignedDoctor._id,
-			purpose: FileAssetPurpose.DOCTOR_PROFILE_PICTURE,
-			legacyEligible: isLegacyFileReferenceEligible(assignedDoctorProfile.createdAt),
-		}, { endpoint: 'getProfile', field: 'assigned_doctor_id.profile_id.profile_picture_url' })
+		assignedDoctorProfile.profile_picture_url = doctorPicUrl
 	}
+
+	const updatesFacet = _doctorUpdates?.[0]
+	const latestDoctorNotification = updatesFacet?.latest?.[0] ?? null
+	const unreadDoctorUpdates = Number(updatesFacet?.unread?.[0]?.n ?? 0)
 
 	res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', {
 		patient: patientData,
@@ -1186,19 +1244,23 @@ export const getDoctorUpdatesSummary = asyncHandler(async (
 ) => {
 	const patientUser = await getPatientUserOrThrow(req.user.user_id, 'Patient not found', req.authUser)
 
-	const [latestDoctorNotification, unreadDoctorUpdates] = await Promise.all([
-		Notification.findOne({
-			user_id: patientUser._id,
-			type: NotificationType.DOCTOR_UPDATE,
-			push_delivery_cancelled_at: { $exists: false },
-		}).sort({ createdAt: -1 }).lean(),
-		Notification.countDocuments({
-			user_id: patientUser._id,
-			type: NotificationType.DOCTOR_UPDATE,
-			is_read: false,
-			push_delivery_cancelled_at: { $exists: false },
-		})
+	const [summaryFacet] = await Notification.aggregate([
+		{
+			$match: {
+				user_id: new mongoose.Types.ObjectId(String(patientUser._id)),
+				type: NotificationType.DOCTOR_UPDATE,
+				push_delivery_cancelled_at: { $exists: false },
+			},
+		},
+		{
+			$facet: {
+				latest: [{ $sort: { createdAt: -1 } }, { $limit: 1 }],
+				unread: [{ $match: { is_read: false } }, { $count: 'n' }],
+			},
+		},
 	])
+	const latestDoctorNotification = summaryFacet?.latest?.[0] ?? null
+	const unreadDoctorUpdates = Number(summaryFacet?.unread?.[0]?.n ?? 0)
 
 	setNoStore(res)
 	res.status(StatusCodes.OK).json(new ApiResponse(

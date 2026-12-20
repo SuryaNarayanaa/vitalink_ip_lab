@@ -291,30 +291,37 @@ export async function getAdminDashboardStats(access: AdminAccessContext) {
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
 
   if (!scope) {
-    const [totalDoctors, activeDoctors, totalPatients, activePatients, totalAuditLogs, recentDoctors, recentPatients] =
-      await Promise.all([
-        User.countDocuments({ user_type: UserType.DOCTOR }),
-        User.countDocuments({ user_type: UserType.DOCTOR, is_active: true }),
-        User.countDocuments({ user_type: UserType.PATIENT }),
-        User.countDocuments({ user_type: UserType.PATIENT, is_active: true }),
-        AuditLog.countDocuments({}),
-        User.countDocuments({ user_type: UserType.DOCTOR, createdAt: { $gte: thirtyDaysAgo } }),
-        User.countDocuments({ user_type: UserType.PATIENT, createdAt: { $gte: thirtyDaysAgo } }),
-      ])
+    const [roleBuckets, totalAuditLogs] = await Promise.all([
+      User.aggregate<{ _id: string; total: number; active: number; recent: number }>([
+        { $match: { user_type: { $in: [UserType.DOCTOR, UserType.PATIENT] } } },
+        {
+          $group: {
+            _id: '$user_type',
+            total: { $sum: 1 },
+            active: { $sum: { $cond: ['$is_active', 1, 0] } },
+            recent: { $sum: { $cond: [{ $gte: ['$createdAt', thirtyDaysAgo] }, 1, 0] } },
+          },
+        },
+      ]),
+      AuditLog.countDocuments({}),
+    ])
+    const byType = new Map(roleBuckets.map(bucket => [bucket._id, bucket]))
+    const doctors = byType.get(UserType.DOCTOR) ?? { total: 0, active: 0, recent: 0 }
+    const patients = byType.get(UserType.PATIENT) ?? { total: 0, active: 0, recent: 0 }
 
     return {
       scope: access.scope,
       doctors: {
-        total: totalDoctors,
-        active: activeDoctors,
-        inactive: totalDoctors - activeDoctors,
-        recent: recentDoctors,
+        total: doctors.total,
+        active: doctors.active,
+        inactive: doctors.total - doctors.active,
+        recent: doctors.recent,
       },
       patients: {
-        total: totalPatients,
-        active: activePatients,
-        inactive: totalPatients - activePatients,
-        recent: recentPatients,
+        total: patients.total,
+        active: patients.active,
+        inactive: patients.total - patients.active,
+        recent: patients.recent,
       },
       audit_logs: totalAuditLogs,
     }

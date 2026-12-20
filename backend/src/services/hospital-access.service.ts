@@ -1,13 +1,16 @@
 import type { PipelineStage } from 'mongoose'
 import { Types } from 'mongoose'
 import { getObjectIdString } from '@alias/utils/objectid'
-import { AdminProfile, DoctorProfile, Hospital, PatientProfile } from '@alias/models'
+import { AdminProfile, AdminRolePolicy, DoctorProfile, Hospital, PatientProfile } from '@alias/models'
 import { AdminRole } from '@alias/models/adminprofile.model'
 import { HospitalStatus } from '@alias/models/hospital.model'
 import { UserType } from '@alias/validators'
+import type { PreloadedAdminAccessSnapshot } from '@alias/types/auth-user'
 
 type Principal = { profile_id?: unknown; user_type?: UserType | string }
-export type HospitalAccess = { allowed: false } | { allowed: true; hospitalId?: string }
+export type HospitalAccess =
+  | { allowed: false }
+  | { allowed: true; hospitalId?: string; adminSnapshot?: PreloadedAdminAccessSnapshot }
 
 export const activeHospitalFilter = {
   status: HospitalStatus.ACTIVE,
@@ -16,9 +19,12 @@ export const activeHospitalFilter = {
 }
 
 export type HospitalAccessLookupDoc = {
+  _id?: Types.ObjectId | string
   hospital_id?: Types.ObjectId | string | null
   admin_role?: string
   has_active_hospital?: boolean
+  hospital?: { _id: Types.ObjectId | string; code?: unknown; status?: unknown } | null
+  policy?: unknown
 }
 
 /**
@@ -38,7 +44,7 @@ export function buildHospitalAccessLookupStages(
           localField: profileIdField,
           foreignField: '_id',
           pipeline: [
-            { $project: { _id: 0, hospital_id: 1, admin_role: 1 } },
+            { $project: { _id: 1, hospital_id: 1, admin_role: 1 } },
             {
               $addFields: {
                 _safe_hospital_id: {
@@ -51,15 +57,26 @@ export function buildHospitalAccessLookupStages(
                 from: Hospital.collection.name,
                 localField: '_safe_hospital_id',
                 foreignField: '_id',
-                pipeline: [{ $match: activeHospitalFilter }, { $project: { _id: 1 } }],
+                pipeline: [{ $match: activeHospitalFilter }, { $project: { _id: 1, code: 1, status: 1 } }],
                 as: 'active',
               },
             },
             {
+              $lookup: {
+                from: AdminRolePolicy.collection.name,
+                localField: 'admin_role',
+                foreignField: 'role_key',
+                as: 'policy',
+              },
+            },
+            {
               $project: {
+                _id: 1,
                 hospital_id: 1,
                 admin_role: 1,
                 has_active_hospital: { $gt: [{ $size: '$active' }, 0] },
+                hospital: { $arrayElemAt: ['$active', 0] },
+                policy: { $arrayElemAt: ['$policy', 0] },
               },
             },
           ],
@@ -111,12 +128,25 @@ export function interpretHospitalAccessLookup(
   if (!profile) return { allowed: false }
 
   if (userType === UserType.ADMIN) {
+    const adminSnapshot: PreloadedAdminAccessSnapshot | undefined = profile._id
+      ? {
+          profile: {
+            _id: profile._id,
+            admin_role: profile.admin_role,
+            hospital_id: profile.hospital_id,
+          },
+          hospital: profile.hospital ?? null,
+          policy: profile.policy,
+        }
+      : undefined
     if (!profile.hospital_id) {
       const role = profile.admin_role
-      return { allowed: role === AdminRole.APP_ADMIN || role === AdminRole.AUDITOR }
+      return role === AdminRole.APP_ADMIN || role === AdminRole.AUDITOR
+        ? { allowed: true, adminSnapshot }
+        : { allowed: false }
     }
     return profile.has_active_hospital
-      ? { allowed: true, hospitalId: String(profile.hospital_id) }
+      ? { allowed: true, hospitalId: String(profile.hospital_id), adminSnapshot }
       : { allowed: false }
   }
 

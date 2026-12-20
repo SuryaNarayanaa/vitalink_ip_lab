@@ -1,3 +1,4 @@
+import { Types } from 'mongoose'
 import { StatusCodes } from 'http-status-codes'
 import {
   ADMIN_POLICY_SCHEMA_VERSION,
@@ -6,12 +7,13 @@ import {
   normalizeAdminCapabilityMap,
 } from '@alias/constants/admin-capabilities'
 import AdminProfile from '@alias/models/adminprofile.model'
+import AdminRolePolicy from '@alias/models/adminrolepolicy.model'
 import Hospital, { HospitalStatus } from '@alias/models/hospital.model'
 import User from '@alias/models/user.model'
 import type { AuthUserSnapshot } from '@alias/types/auth-user'
 import type { AdminAccessContext, AdminRolePolicySnapshot } from '@alias/types/admin-access'
 import { ApiError } from '@alias/utils'
-import { getAdminRolePolicy } from './admin-role-policy.service'
+import { getAdminRolePolicy, parseAdminRolePolicySnapshot } from './admin-role-policy.service'
 
 export type AdminAccessUserRecord = {
   _id: unknown
@@ -137,24 +139,84 @@ export async function resolveAdminAccessContext(
   }
   if (!user || user.user_type !== 'ADMIN' || user.is_active !== true || !user.profile_id) throw forbidden()
 
-  const profile = await AdminProfile.findById(user.profile_id)
-    .select('_id admin_role hospital_id')
-    .lean() as AdminAccessProfileRecord | null
-  if (!profile || !isAdminRoleKey(profile.admin_role)) throw forbidden()
-
-  const hospitalId = objectIdString(profile.hospital_id)
-  let hospital: AdminAccessHospitalRecord | null = null
-  if (profile.admin_role === 'hospital_admin') {
-    if (!hospitalId) throw forbidden('Hospital Admin must be assigned to one active hospital')
-    hospital = await Hospital.findById(hospitalId)
-      .select('_id code status')
-      .lean() as AdminAccessHospitalRecord | null
-  } else if (hospitalId) {
-    throw forbidden(`${profile.admin_role === 'auditor' ? 'System Auditor' : 'Application Admin'} must not be assigned to a hospital`)
+  // Fast path: reuse the live profile, hospital, and policy joined during
+  // authenticate on this request (never cached across requests).
+  const preloaded = options.authUser?.admin_snapshot
+  if (preloaded && preloaded.profile && preloaded.policy !== undefined) {
+    const profile = preloaded.profile
+    if (!isAdminRoleKey(profile.admin_role)) throw forbidden()
+    const policy = parseAdminRolePolicySnapshot(preloaded.policy)
+    return buildAdminAccessContext({
+      user,
+      profile,
+      hospital: preloaded.hospital ?? null,
+      policy,
+    })
   }
 
-  const policy = await getAdminRolePolicy(profile.admin_role)
-  return buildAdminAccessContext({ user, profile, hospital, policy })
+  // Standalone path (service calls / tests without preloaded snapshot): load
+  // AdminProfile + Hospital + AdminRolePolicy in one round trip.
+  const profileId = objectIdString(user.profile_id)
+  if (!profileId || !Types.ObjectId.isValid(profileId)) throw forbidden()
+
+  const [row] = await AdminProfile.aggregate<{
+    _id: Types.ObjectId
+    admin_role?: unknown
+    hospital_id?: Types.ObjectId | null
+    hospital?: AdminAccessHospitalRecord | null
+    policy?: unknown
+  }>([
+    { $match: { _id: new Types.ObjectId(profileId) } },
+    { $project: { _id: 1, admin_role: 1, hospital_id: 1 } },
+    {
+      $addFields: {
+        _safe_hospital_id: {
+          $cond: [{ $eq: [{ $type: '$hospital_id' }, 'objectId'] }, '$hospital_id', null],
+        },
+      },
+    },
+    {
+      $lookup: {
+        from: Hospital.collection.name,
+        localField: '_safe_hospital_id',
+        foreignField: '_id',
+        pipeline: [{ $project: { _id: 1, code: 1, status: 1 } }],
+        as: 'hospital',
+      },
+    },
+    {
+      $lookup: {
+        from: AdminRolePolicy.collection.name,
+        localField: 'admin_role',
+        foreignField: 'role_key',
+        as: 'policy',
+      },
+    },
+    {
+      $project: {
+        _id: 1,
+        admin_role: 1,
+        hospital_id: 1,
+        hospital: { $arrayElemAt: ['$hospital', 0] },
+        policy: { $arrayElemAt: ['$policy', 0] },
+      },
+    },
+  ])
+  if (!row || !isAdminRoleKey(row.admin_role)) throw forbidden()
+
+  const hospitalId = objectIdString(row.hospital_id)
+  let hospital: AdminAccessHospitalRecord | null = null
+  if (row.admin_role === 'hospital_admin') {
+    if (!hospitalId) throw forbidden('Hospital Admin must be assigned to one active hospital')
+    hospital = row.hospital ?? null
+  } else if (hospitalId) {
+    throw forbidden(`${row.admin_role === 'auditor' ? 'System Auditor' : 'Application Admin'} must not be assigned to a hospital`)
+  }
+
+  const policy = row.policy
+    ? parseAdminRolePolicySnapshot(row.policy)
+    : await getAdminRolePolicy(row.admin_role)
+  return buildAdminAccessContext({ user, profile: row, hospital, policy })
 }
 
 export const getAdminAccessContext = resolveAdminAccessContext

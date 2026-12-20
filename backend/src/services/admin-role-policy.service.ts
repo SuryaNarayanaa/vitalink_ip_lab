@@ -174,6 +174,10 @@ function validateMutationMetadata(input: {
   }
 }
 
+export function parseAdminRolePolicySnapshot(document: unknown): AdminRolePolicySnapshot {
+  return toSnapshot(document)
+}
+
 function toSnapshot(document: any): AdminRolePolicySnapshot {
   try {
     const roleKey = document?.role_key as AdminRoleKey

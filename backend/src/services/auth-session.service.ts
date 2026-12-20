@@ -1,10 +1,15 @@
 import crypto from 'crypto'
 import mongoose from 'mongoose'
-import { AuthSession, User } from '@alias/models'
+import { AuthSession, SystemConfig, User } from '@alias/models'
 import { AuthSessionRevocationReason } from '@alias/models/authsession.model'
 import { generateToken } from '@alias/utils/jwt.utils'
 import { UserType } from '@alias/validators'
-import { hasActiveHospitalAccess } from './hospital-access.service'
+import {
+  buildHospitalAccessLookupStages,
+  hasActiveHospitalAccess,
+  interpretHospitalAccessLookup,
+  type HospitalAccessLookupDoc,
+} from './hospital-access.service'
 import { getSessionTimeoutMinutes, MAX_SESSION_TIMEOUT_MINUTES } from './config.service'
 import { config } from '@alias/config'
 import logger from '@alias/utils/logger'
@@ -65,6 +70,71 @@ export const getSessionExpiry = (timeoutMinutes: number) =>
 export const getRefreshTokenExpiry = () =>
   new Date(Date.now() + config.refreshTokenExpiryDays * 24 * 60 * 60 * 1000)
 
+async function loadEligibleSessionUser(
+  userId: mongoose.Types.ObjectId | string,
+  userType: UserType,
+  expectedSecurityVersion: number,
+  includeTimeout: boolean,
+): Promise<{ securityVersion: number; timeoutMinutes?: number } | null> {
+  const userIdStr = String(userId)
+  if (!mongoose.Types.ObjectId.isValid(userIdStr)) return null
+
+  const svMatch = expectedSecurityVersion === 0
+    ? { $or: [{ security_version: 0 }, { security_version: { $exists: false } }] }
+    : { security_version: expectedSecurityVersion }
+
+  const pipeline: mongoose.PipelineStage[] = [
+    {
+      $match: {
+        _id: new mongoose.Types.ObjectId(userIdStr),
+        user_type: userType,
+        is_active: true,
+        ...svMatch,
+      },
+    },
+    {
+      $project: {
+        security_version: 1,
+        _safe_profile_id: {
+          $cond: [{ $eq: [{ $type: '$profile_id' }, 'objectId'] }, '$profile_id', null],
+        },
+      },
+    },
+    ...buildHospitalAccessLookupStages(userType),
+    ...(includeTimeout ? [{
+      $lookup: {
+        from: SystemConfig.collection.name,
+        pipeline: [
+          { $match: { is_active: true } },
+          { $project: { _id: 0, session_timeout_minutes: 1 } },
+          { $limit: 1 },
+        ],
+        as: 'systemConfig',
+      },
+    }] : []),
+    { $project: { _safe_profile_id: 0 } },
+  ]
+
+  const [row] = await User.aggregate<{
+    security_version?: number
+    hospitalAccess?: HospitalAccessLookupDoc[]
+    systemConfig?: Array<{ session_timeout_minutes?: number }>
+  }>(pipeline)
+
+  if (!row) return null
+  if (!interpretHospitalAccessLookup(userType, row.hospitalAccess).allowed) return null
+
+  const rawTimeout = row.systemConfig?.[0]?.session_timeout_minutes
+  const timeoutMinutes = typeof rawTimeout === 'number' && Number.isFinite(rawTimeout) && rawTimeout >= 1
+    ? rawTimeout
+    : undefined
+
+  return {
+    securityVersion: Number(row.security_version || 0),
+    timeoutMinutes,
+  }
+}
+
 export const createAuthSession = async ({
   user,
   ipAddress,
@@ -75,18 +145,14 @@ export const createAuthSession = async ({
   userAgent?: string | string[]
 }) => {
   const normalizedUserType = user.user_type as UserType
-  const currentUser = await User.findOne({
-    _id: user._id,
-    user_type: normalizedUserType,
-    is_active: true,
-    security_version: Number(user.security_version || 0),
-  }).select('security_version is_active user_type profile_id').lean()
-  if (!currentUser || !await hasActiveHospitalAccess(currentUser)) return null
-  const securityVersion = Number(currentUser.security_version || 0)
+  const expectedSecurityVersion = Number(user.security_version || 0)
+  const preCheck = await loadEligibleSessionUser(user._id, normalizedUserType, expectedSecurityVersion, true)
+  if (!preCheck) return null
+  const securityVersion = preCheck.securityVersion
 
   const accessTokenId = crypto.randomUUID()
   const refreshToken = crypto.randomBytes(REFRESH_TOKEN_BYTES).toString('base64url')
-  const timeoutMinutes = await getSessionTimeoutMinutes()
+  const timeoutMinutes = preCheck.timeoutMinutes ?? await getSessionTimeoutMinutes()
   const accessExpiresAt = getSessionExpiry(timeoutMinutes)
   const refreshExpiresAt = getRefreshTokenExpiry()
 
@@ -105,13 +171,8 @@ export const createAuthSession = async ({
   // Session persistence and tenant lifecycle are separate documents. Recheck
   // after persistence: a suspension that began before creation is caught here;
   // one that begins afterward will observe this row in its revocation scan.
-  const finalUser = await User.findOne({
-    _id: user._id,
-    user_type: normalizedUserType,
-    is_active: true,
-    security_version: securityVersion,
-  }).select('security_version is_active user_type profile_id').lean()
-  if (!finalUser || !await hasActiveHospitalAccess(finalUser)) {
+  const postCheck = await loadEligibleSessionUser(user._id, normalizedUserType, securityVersion, false)
+  if (!postCheck) {
     await AuthSession.updateOne(
       { _id: session._id, revoked_at: { $exists: false } },
       { $set: { revoked_at: new Date(), revoked_reason: AuthSessionRevocationReason.ACCOUNT_DISABLED } },
@@ -223,13 +284,53 @@ export const refreshAuthSession = async ({
   userAgent?: string | string[]
 }) => {
   const refreshTokenHash = hashRefreshToken(refreshToken)
-  const session = await AuthSession.findOne({
-    refresh_token_hash: refreshTokenHash,
-    revoked_at: { $exists: false },
-    expires_at: { $gt: new Date() },
-  })
+  const now = new Date()
+  const [sessionRow] = await AuthSession.aggregate<{
+    _id: mongoose.Types.ObjectId
+    user_id: mongoose.Types.ObjectId
+    user_type: UserType | string
+    security_version?: number
+    expires_at: Date
+    user?: Array<{
+      _id: mongoose.Types.ObjectId
+      is_active?: boolean
+      user_type?: UserType | string
+      profile_id?: mongoose.Types.ObjectId
+      security_version?: number
+    }>
+    systemConfig?: Array<{ session_timeout_minutes?: number }>
+  }>([
+    {
+      $match: {
+        refresh_token_hash: refreshTokenHash,
+        revoked_at: { $exists: false },
+        expires_at: { $gt: now },
+      },
+    },
+    { $project: { _id: 1, user_id: 1, user_type: 1, security_version: 1, expires_at: 1 } },
+    {
+      $lookup: {
+        from: User.collection.name,
+        localField: 'user_id',
+        foreignField: '_id',
+        pipeline: [{ $project: { is_active: 1, user_type: 1, profile_id: 1, security_version: 1 } }],
+        as: 'user',
+      },
+    },
+    {
+      $lookup: {
+        from: SystemConfig.collection.name,
+        pipeline: [
+          { $match: { is_active: true } },
+          { $project: { _id: 0, session_timeout_minutes: 1 } },
+          { $limit: 1 },
+        ],
+        as: 'systemConfig',
+      },
+    },
+  ])
 
-  if (!session) {
+  if (!sessionRow) {
     // A token that was valid before rotation is evidence that the session
     // family may have been copied. Revoke the current family instead of merely
     // returning 401 and leaving the attacker's newer token usable.
@@ -237,10 +338,10 @@ export const refreshAuthSession = async ({
     return null
   }
 
-  const user = await User.findById(session.user_id).select('is_active user_type profile_id security_version').lean()
+  const user = sessionRow.user?.[0]
   if (
-    !user || !user.is_active || user.user_type !== session.user_type ||
-    Number(user.security_version || 0) !== Number(session.security_version || 0) ||
+    !user || !user.is_active || user.user_type !== sessionRow.user_type ||
+    Number(user.security_version || 0) !== Number(sessionRow.security_version || 0) ||
     !await hasActiveHospitalAccess(user)
   ) {
     return null
@@ -249,14 +350,17 @@ export const refreshAuthSession = async ({
   const accessTokenId = crypto.randomUUID()
   const replacementRefreshToken = crypto.randomBytes(REFRESH_TOKEN_BYTES).toString('base64url')
   const replacementRefreshTokenHash = hashRefreshToken(replacementRefreshToken)
-  const timeoutMinutes = await getSessionTimeoutMinutes()
+  const rawTimeout = sessionRow.systemConfig?.[0]?.session_timeout_minutes
+  const timeoutMinutes = typeof rawTimeout === 'number' && Number.isFinite(rawTimeout) && rawTimeout >= 1
+    ? rawTimeout
+    : await getSessionTimeoutMinutes()
   const accessExpiresAt = new Date(Math.min(
     getSessionExpiry(timeoutMinutes).getTime(),
-    session.expires_at.getTime(),
+    new Date(sessionRow.expires_at).getTime(),
   ))
   const rotatedSession = await AuthSession.findOneAndUpdate(
     {
-      _id: session._id,
+      _id: sessionRow._id,
       refresh_token_hash: refreshTokenHash,
       revoked_at: { $exists: false },
       expires_at: { $gt: new Date() },

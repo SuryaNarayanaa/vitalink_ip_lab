@@ -33,19 +33,16 @@ describe('Wave 2 statistics access context', () => {
   afterEach(() => jest.restoreAllMocks())
 
   test('global dashboard returns non-clinical aggregate counts', async () => {
-    jest.spyOn(User, 'countDocuments')
-      .mockResolvedValueOnce(8)
-      .mockResolvedValueOnce(7)
-      .mockResolvedValueOnce(40)
-      .mockResolvedValueOnce(35)
-      .mockResolvedValueOnce(2)
-      .mockResolvedValueOnce(6)
+    jest.spyOn(User, 'aggregate').mockResolvedValueOnce([
+      { _id: 'DOCTOR', total: 8, active: 7, recent: 2 },
+      { _id: 'PATIENT', total: 40, active: 35, recent: 6 },
+    ] as any)
     jest.spyOn(AuditLog, 'countDocuments').mockResolvedValue(12)
 
     await expect(getAdminDashboardStats(globalAccess)).resolves.toMatchObject({
       scope: 'global',
-      doctors: { total: 8, active: 7, recent: 2 },
-      patients: { total: 40, active: 35, recent: 6 },
+      doctors: { total: 8, active: 7, inactive: 1, recent: 2 },
+      patients: { total: 40, active: 35, inactive: 5, recent: 6 },
       audit_logs: 12,
     })
   })

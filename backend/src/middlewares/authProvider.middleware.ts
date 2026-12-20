@@ -12,7 +12,7 @@ import {
 } from '@alias/services/hospital-access.service'
 import { ApiError } from '@alias/utils'
 import { getPasswordPolicyState } from '@alias/services/password.service'
-import type { AuthUserSnapshot } from '@alias/types/auth-user'
+import type { AuthUserSnapshot, PreloadedAdminAccessSnapshot } from '@alias/types/auth-user'
 
 type VerifiedJwtPayload = NonNullable<ReturnType<typeof verifyToken>>
 
@@ -154,7 +154,17 @@ function evaluateAuthLookupRow(
   }
 
   const { session: _session, hospitalAccess: _hospitalAccess, systemConfig: _systemConfig, ...user } = row
-  return { payload, user, hospitalId: access.hospitalId }
+  return {
+    payload,
+    user,
+    hospitalId: access.hospitalId,
+    ...(access.adminSnapshot ? { adminSnapshot: access.adminSnapshot } : {}),
+  } as {
+    payload: VerifiedJwtPayload
+    user: typeof user
+    hospitalId: string | undefined
+    adminSnapshot?: PreloadedAdminAccessSnapshot
+  }
 }
 
 /**
@@ -227,7 +237,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     const path = req.originalUrl.split('?')[0]
     const allowPasswordChangeRequired = /\/auth\/(?:me|logout|change-password|admin\/mfa\/totp\/(?:setup|status|activate))\/*$/.test(path)
     const preloaded = takePreloadedAuth(req, token)
-    const { payload, user, hospitalId } = preloaded
+    const { payload, user, hospitalId, adminSnapshot } = preloaded
       ? evaluateAuthLookupRow(preloaded.payload, preloaded.row, { allowPasswordChangeRequired })
       : await validateAuthToken(token, undefined, { allowPasswordChangeRequired })
     req.user = payload
@@ -240,6 +250,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
       profile_id: user.profile_id as AuthUserSnapshot['profile_id'],
       is_active: Boolean(user.is_active),
       hospital_id: hospitalId,
+      ...(adminSnapshot ? { admin_snapshot: adminSnapshot } : {}),
       security_version: Number(user.security_version || 0),
       must_change_password: Boolean((user as { must_change_password?: boolean }).must_change_password),
       password_changed_at: (user as { password_changed_at?: Date | string | null }).password_changed_at,

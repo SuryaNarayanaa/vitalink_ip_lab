@@ -1,7 +1,8 @@
+import mongoose from 'mongoose'
 import { Request, Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
 import { asyncHandler, ApiError, ApiResponse } from '@alias/utils'
-import { AdminMfaChallenge, AuditLog, DoctorProfile, OtpChallenge, PatientProfile, User } from '@alias/models'
+import { AdminMfaChallenge, AdminProfile, AuditLog, DoctorProfile, Hospital, OtpChallenge, PatientProfile, User } from '@alias/models'
 import {
   OtpChallengePurpose,
   OtpChallengeStatus,
@@ -49,7 +50,7 @@ import {
   revokeAuthSessionById,
   revokeAuthSessionByRefreshToken,
 } from '@alias/services/auth-session.service'
-import { hasActiveHospitalAccess } from '@alias/services/hospital-access.service'
+import { activeHospitalFilter, hasActiveHospitalAccess } from '@alias/services/hospital-access.service'
 import {
   getPasswordPolicyState,
   setUserPasswordWithPolicy,
@@ -84,11 +85,12 @@ const createAuthAuditLog = async (
   success: boolean,
   description: string,
   errorMessage?: string,
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, unknown>,
+  preResolvedScope?: Awaited<ReturnType<typeof snapshotUserAuditScope>>,
 ) => {
   if (!user?._id || !user?.user_type) return
 
-  const scope = await snapshotUserAuditScope(user)
+  const scope = preResolvedScope ?? await snapshotUserAuditScope(user)
   await AuditLog.create({
     ...scope,
     user_id: user._id,
@@ -138,6 +140,92 @@ const sanitizeAuthUser = (user: any) => {
   return safeUser
 }
 
+async function loadPopulatedAuthUser(
+  userId: unknown,
+  userType: UserType | string,
+  populateHospital: boolean,
+) {
+  const userIdStr = String(userId)
+  if (!mongoose.Types.ObjectId.isValid(userIdStr)) return null
+
+  const profileModel = userType === UserType.DOCTOR
+    ? DoctorProfile
+    : userType === UserType.PATIENT
+      ? PatientProfile
+      : userType === UserType.ADMIN
+        ? AdminProfile
+        : null
+  if (!profileModel) {
+    return User.findById(userIdStr).select('-password -salt').lean()
+  }
+
+  const profilePipeline: mongoose.PipelineStage.FacetPipelineStage[] = populateHospital
+    ? [
+        {
+          $addFields: {
+            _safe_hospital_id: {
+              $cond: [{ $eq: [{ $type: '$hospital_id' }, 'objectId'] }, '$hospital_id', null],
+            },
+          },
+        },
+        {
+          $lookup: {
+            from: Hospital.collection.name,
+            localField: '_safe_hospital_id',
+            foreignField: '_id',
+            pipeline: [{ $project: { code: 1, name: 1, status: 1 } }],
+            as: '_hospital',
+          },
+        },
+        {
+          $addFields: {
+            hospital_id: {
+              $ifNull: [{ $arrayElemAt: ['$_hospital', 0] }, '$hospital_id'],
+            },
+          },
+        },
+        { $project: { _safe_hospital_id: 0, _hospital: 0 } },
+      ]
+    : []
+
+  const [row] = await User.aggregate([
+    { $match: { _id: new mongoose.Types.ObjectId(userIdStr) } },
+    { $project: { password: 0, salt: 0, password_history: 0 } },
+    {
+      $lookup: {
+        from: profileModel.collection.name,
+        localField: 'profile_id',
+        foreignField: '_id',
+        pipeline: profilePipeline,
+        as: '_profile',
+      },
+    },
+    {
+      $addFields: {
+        profile_id: { $ifNull: [{ $arrayElemAt: ['$_profile', 0] }, null] },
+      },
+    },
+    { $project: { _profile: 0 } },
+  ])
+  return row ?? null
+}
+
+function buildAuditScopeFromPopulatedUser(populatedUser: any): Awaited<ReturnType<typeof snapshotUserAuditScope>> | undefined {
+  const profile = populatedUser?.profile_id
+  if (!profile || typeof profile !== 'object') return undefined
+  const rawHospital = profile.hospital_id
+  const hospitalId = rawHospital && typeof rawHospital === 'object' && '_id' in rawHospital
+    ? rawHospital._id
+    : rawHospital
+  return {
+    scope_version: 1,
+    event_hospital_id: hospitalId,
+    resource_hospital_id: hospitalId,
+    actor_hospital_id: hospitalId,
+    actor_role: profile.admin_role ?? populatedUser.user_type,
+  }
+}
+
 const getSessionPayload = async (req: Request, user: any) => {
   const sessionPayload = await createAuthSession({
     user,
@@ -145,11 +233,13 @@ const getSessionPayload = async (req: Request, user: any) => {
     userAgent: req.headers['user-agent'],
   })
   if (!sessionPayload) throw new ApiError(StatusCodes.UNAUTHORIZED, 'Account state changed before session creation')
-  const populatedUser = await User.findById(user._id)
-    .populate({ path: 'profile_id', populate: { path: 'hospital_id', select: 'code name status' } })
-    .select('-password -salt')
+  const populatedUser = await loadPopulatedAuthUser(user._id, user.user_type, true)
 
-  return { ...sessionPayload, user: sanitizeAuthUser(populatedUser) }
+  return {
+    ...sessionPayload,
+    user: sanitizeAuthUser(populatedUser),
+    _auditScope: buildAuditScopeFromPopulatedUser(populatedUser),
+  }
 }
 
 const bestEffortCreateAuthAuditLog = async (...args: Parameters<typeof createAuthAuditLog>) => {
@@ -199,9 +289,9 @@ const getAuditedSessionPayload = async (
   description: string,
   metadata?: Record<string, unknown>,
 ) => {
-  const payload = await getSessionPayload(req, user)
+  const { _auditScope, ...payload } = await getSessionPayload(req, user)
   try {
-    await createAuthAuditLog(req, user, AuditAction.LOGIN, true, description, undefined, metadata)
+    await createAuthAuditLog(req, user, AuditAction.LOGIN, true, description, undefined, metadata, _auditScope)
   } catch (error) {
     // A successful LOGIN audit is part of completing authentication. If the
     // immutable record cannot be written, retire the just-created session so
@@ -228,6 +318,71 @@ const getAuditedSessionPayload = async (
     throw new ApiError(StatusCodes.SERVICE_UNAVAILABLE, 'Unable to complete login securely')
   }
   return payload
+}
+
+async function resolveLoginHospitalAndPhone(user: any): Promise<{
+  hasHospitalAccess: boolean
+  phoneState?: { phoneNumber?: string; storedPhoneNumber?: string; isVerified: boolean }
+}> {
+  if (!OTP_ELIGIBLE_USER_TYPES.has(user.user_type as UserType)) {
+    return { hasHospitalAccess: await hasActiveHospitalAccess(user) }
+  }
+  const profileIdStr = user.profile_id ? String(user.profile_id) : ''
+  if (!mongoose.Types.ObjectId.isValid(profileIdStr)) {
+    return { hasHospitalAccess: false }
+  }
+
+  const isDoctor = user.user_type === UserType.DOCTOR
+  const model = isDoctor ? DoctorProfile : PatientProfile
+  const projection = isDoctor
+    ? { _id: 0, hospital_id: 1, contact_number: 1, phone_verification: 1 }
+    : { _id: 0, hospital_id: 1, 'demographics.phone': 1, 'demographics.phone_verification': 1 }
+
+  const [row] = await model.aggregate<{
+    hospital_id?: mongoose.Types.ObjectId
+    contact_number?: string
+    phone_verification?: { status?: string }
+    demographics?: { phone?: string; phone_verification?: { status?: string } }
+    active?: Array<{ _id: mongoose.Types.ObjectId }>
+  }>([
+    { $match: { _id: new mongoose.Types.ObjectId(profileIdStr) } },
+    { $project: projection },
+    {
+      $addFields: {
+        _safe_hospital_id: {
+          $cond: [{ $eq: [{ $type: '$hospital_id' }, 'objectId'] }, '$hospital_id', null],
+        },
+      },
+    },
+    {
+      $lookup: {
+        from: Hospital.collection.name,
+        localField: '_safe_hospital_id',
+        foreignField: '_id',
+        pipeline: [{ $match: activeHospitalFilter }, { $project: { _id: 1 } }],
+        as: 'active',
+      },
+    },
+    { $project: { _safe_hospital_id: 0 } },
+  ])
+
+  if (!row || !row.active?.length) {
+    return { hasHospitalAccess: false }
+  }
+
+  const storedPhoneNumber = isDoctor ? row.contact_number : row.demographics?.phone
+  const isVerified = isDoctor
+    ? row.phone_verification?.status === 'VERIFIED'
+    : row.demographics?.phone_verification?.status === 'VERIFIED'
+
+  return {
+    hasHospitalAccess: true,
+    phoneState: {
+      phoneNumber: storedPhoneNumber ? normalizeIndianPrimaryPhoneNumber(storedPhoneNumber) : undefined,
+      storedPhoneNumber,
+      isVerified,
+    },
+  }
 }
 
 const getRegisteredPhoneState = async (user: any): Promise<{
@@ -422,7 +577,7 @@ export const loginController = asyncHandler(async (req: Request<{}, {}, LoginInp
     )
     throw new ApiError(StatusCodes.UNAUTHORIZED, 'Invalid credentials')
   }
-  const hasHospitalAccess = await hasActiveHospitalAccess(user)
+  const { hasHospitalAccess, phoneState: loginPhoneState } = await resolveLoginHospitalAndPhone(user)
   if (!hasHospitalAccess) {
     await bestEffortCreateAuthAuditLog(
       req,
@@ -481,7 +636,7 @@ export const loginController = asyncHandler(async (req: Request<{}, {}, LoginInp
   // verification succeeds (or password-only login completes below).
 
   if (OTP_ELIGIBLE_USER_TYPES.has(user.user_type as UserType)) {
-    const { phoneNumber, isVerified } = await getRegisteredPhoneState(user)
+    const { phoneNumber, isVerified } = loginPhoneState ?? await getRegisteredPhoneState(user)
     if (!phoneNumber) {
       throw new ApiError(StatusCodes.CONFLICT, 'Registered phone number is required for OTP verification')
     }
@@ -628,10 +783,14 @@ export const loginController = asyncHandler(async (req: Request<{}, {}, LoginInp
     }
   }
 
+  const loginAt = new Date()
   user.failed_login_attempts = 0
   user.locked_until = undefined
-  user.last_login_at = new Date()
-  await user.save()
+  user.last_login_at = loginAt
+  await User.updateOne(
+    { _id: user._id },
+    { $set: { failed_login_attempts: 0, last_login_at: loginAt }, $unset: { locked_until: 1 } },
+  )
 
   const sessionPayload = await getAuditedSessionPayload(
     req,
@@ -865,7 +1024,7 @@ export const getMeController = asyncHandler(async (req: Request, res: Response) 
     throw new ApiError(StatusCodes.UNAUTHORIZED, 'User not authenticated')
   }
 
-  const user = await User.findById(req.user.user_id).populate('profile_id').select('-password -salt').lean()
+  const user = await loadPopulatedAuthUser(req.user.user_id, req.user.user_type, false)
   if (!user) {
     throw new ApiError(StatusCodes.NOT_FOUND, 'User not found')
   }

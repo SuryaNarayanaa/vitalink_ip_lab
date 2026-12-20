@@ -304,6 +304,45 @@ async function createPatientProfileAndUser(
   }
 }
 
+const loadPatientWithProfile = async <T = any>(
+  op_num: string,
+  profileProjection?: Record<string, 0 | 1>,
+): Promise<{ patientUser: { _id: mongoose.Types.ObjectId; profile_id: mongoose.Types.ObjectId; login_id: string }; patient: T }> => {
+  const normalizedOpNum = normalizeLoginId(op_num)
+  const profilePipeline: mongoose.PipelineStage.FacetPipelineStage[] = profileProjection
+    ? [{ $project: profileProjection }]
+    : []
+  const rows = await User.aggregate([
+    { $match: { login_id: normalizedOpNum, user_type: UserType.PATIENT } },
+    { $limit: 2 },
+    { $project: { _id: 1, profile_id: 1, login_id: 1 } },
+    {
+      $lookup: {
+        from: PatientProfile.collection.name,
+        localField: 'profile_id',
+        foreignField: '_id',
+        pipeline: profilePipeline,
+        as: '_profile',
+      },
+    },
+  ])
+  if (rows.length === 0) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
+  }
+  if (rows.length > 1) {
+    throw new ApiError(StatusCodes.CONFLICT, 'Multiple patient accounts found for this OP number. Please contact support.')
+  }
+  const { _profile, ...patientUser } = rows[0]
+  const rawProfile = _profile?.[0]
+  if (!rawProfile) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
+  }
+  const patient = profileProjection
+    ? PatientProfile.hydrate(rawProfile, profileProjection).toObject()
+    : PatientProfile.hydrate(rawProfile).toObject()
+  return { patientUser, patient: patient as T }
+}
+
 const getPatientUserOrThrow = async (op_num: string) => {
   const normalizedOpNum = normalizeLoginId(op_num)
   const patientUsers = await User.find({ login_id: normalizedOpNum, user_type: UserType.PATIENT }).limit(2)
@@ -468,8 +507,7 @@ export const viewPatient = asyncHandler(async (req: Request, res: Response) => {
   const { op_num } = req.params
   const { user_id } = req.user
   const doctor = await getDoctorUserOrThrow(user_id, req.authUser)
-  const patientUser = await getPatientUserOrThrow(op_num)
-  const patient = await getPatientProfileOrThrow(patientUser.profile_id)
+  const { patientUser, patient } = await loadPatientWithProfile(op_num)
   if (!isDoctorOwnerOfPatient(patient, doctor)) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Patient Access')
   }
@@ -891,13 +929,13 @@ export const getReports = asyncHandler(async (
   const { op_num } = req.params
 
   const doctor = await getDoctorUserOrThrow(req.user.user_id, req.authUser)
-  const patientUser = await getPatientUserOrThrow(op_num)
-  const patient = await PatientProfile.findById(patientUser.profile_id).select(
-    'assigned_doctor_id hospital_id inr_history medical_config.target_inr',
-  )
-  if (!patient) {
-    throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
-  }
+  const { patientUser, patient } = await loadPatientWithProfile(op_num, {
+    _id: 1,
+    assigned_doctor_id: 1,
+    hospital_id: 1,
+    inr_history: 1,
+    'medical_config.target_inr': 1,
+  })
   if (!isDoctorOwnerOfPatient(patient, doctor)) {
     throw new ApiError(StatusCodes.FORBIDDEN, 'Unauthorized Doctor to View The Patient')
   }
@@ -1170,12 +1208,88 @@ export const UpdateInstructions = asyncHandler(async (
 })
 
 export const getProfile = asyncHandler(async (req: Request, res: Response) => {
-  const doctor = await User.findById(req.user.user_id).populate('profile_id')
-  if (!doctor || doctor.user_type !== UserType.DOCTOR) {
+  const userIdStr = String(req.user.user_id)
+  if (!mongoose.Types.ObjectId.isValid(userIdStr)) {
     throw new ApiError(StatusCodes.NOT_FOUND, 'Doctor not found')
   }
 
-  const doctorProfile = doctor.profile_id as typeof DoctorProfile.prototype
+  const [doctorRow] = await User.aggregate([
+    { $match: { _id: new mongoose.Types.ObjectId(userIdStr), user_type: UserType.DOCTOR } },
+    {
+      $project: {
+        password: 0,
+        salt: 0,
+        password_history: 0,
+        admin_mfa: 0,
+        failed_login_attempts: 0,
+        locked_until: 0,
+        last_failed_login_at: 0,
+      },
+    },
+    {
+      $lookup: {
+        from: DoctorProfile.collection.name,
+        localField: 'profile_id',
+        foreignField: '_id',
+        as: '_doctorProfile',
+      },
+    },
+    {
+      $addFields: {
+        _profileDoc: { $arrayElemAt: ['$_doctorProfile', 0] },
+      },
+    },
+    {
+      $lookup: {
+        from: PatientProfile.collection.name,
+        let: {
+          docUserId: '$_id',
+          docProfileId: '$profile_id',
+          docHospitalId: '$_profileDoc.hospital_id',
+        },
+        pipeline: [
+          {
+            $match: {
+              account_status: 'Active',
+              $expr: {
+                $and: [
+                  { $eq: [{ $type: '$$docHospitalId' }, 'objectId'] },
+                  { $eq: ['$hospital_id', '$$docHospitalId'] },
+                  { $in: ['$assigned_doctor_id', ['$$docUserId', '$$docProfileId']] },
+                ],
+              },
+            },
+          },
+          { $project: { _id: 1 } },
+          {
+            $lookup: {
+              from: User.collection.name,
+              localField: '_id',
+              foreignField: 'profile_id',
+              pipeline: [
+                { $match: { user_type: UserType.PATIENT, is_active: true } },
+                { $project: { _id: 1 } },
+                { $limit: 1 },
+              ],
+              as: '_activeAccount',
+            },
+          },
+          { $match: { '_activeAccount.0': { $exists: true } } },
+          { $count: 'n' },
+        ],
+        as: '_patientCount',
+      },
+    },
+    { $project: { _doctorProfile: 0 } },
+  ])
+
+  if (!doctorRow) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Doctor not found')
+  }
+
+  const { _profileDoc, _patientCount, ...doctorAccount } = doctorRow
+  const doctorProfile = _profileDoc ? DoctorProfile.hydrate(_profileDoc).toObject() : null
+  const patientsCount = Number(_patientCount?.[0]?.n ?? 0)
   let profilePictureUrl = null
 
   if (doctorProfile?.profile_picture_url) {
@@ -1184,37 +1298,13 @@ export const getProfile = asyncHandler(async (req: Request, res: Response) => {
       legacyObjectKey: doctorProfile.profile_picture_url,
       hospitalId: doctorProfile.hospital_id,
       requesterHospitalId: doctorProfile.hospital_id,
-      ownerUserId: doctor._id,
+      ownerUserId: doctorAccount._id,
       purpose: FileAssetPurpose.DOCTOR_PROFILE_PICTURE,
       legacyEligible: isLegacyFileReferenceEligible(doctorProfile.createdAt),
     }, { route: 'getProfile', resourceId: String(doctorProfile._id) })
   }
 
-  let patientsCount = 0
-  if (doctorProfile?.hospital_id) {
-    const activePatientProfiles = await PatientProfile.find({
-      assigned_doctor_id: { $in: getDoctorOwnershipIds(doctor) },
-      hospital_id: doctorProfile.hospital_id,
-      account_status: 'Active',
-    }).select('_id').lean()
-    if (activePatientProfiles.length > 0) {
-      patientsCount = await User.countDocuments({
-        profile_id: { $in: activePatientProfiles.map(p => p._id) },
-        user_type: UserType.PATIENT,
-        is_active: true,
-      })
-    }
-  }
-
-  const doctorData = stripInternalFields(doctor) as any
-  delete doctorData.password
-  delete doctorData.salt
-  delete doctorData.password_history
-  delete doctorData.admin_mfa
-  delete doctorData.failed_login_attempts
-  delete doctorData.locked_until
-  delete doctorData.last_failed_login_at
-
+  const doctorData = stripInternalFields(doctorAccount) as any
   const sanitizedProfile = doctorProfile ? stripInternalFields(doctorProfile) : undefined
 
   const response = {

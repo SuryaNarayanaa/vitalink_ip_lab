@@ -16,6 +16,7 @@ import { getNotificationDeliveryWorkerHealth } from './jobs/notification-deliver
 import { apiLimiter, authLimiter } from "./config/ratelimiter";
 import { apiVersionHeaders, legacyApiHeaders } from "./middlewares/apiVersion.middleware";
 import { enforceSystemFeatureFlags } from './middlewares/systemConfig.middleware'
+import { compressJsonResponses } from './middlewares/compression.middleware'
 
 import { safeRequestUrl } from './utils/request-log'
 
@@ -88,6 +89,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 })
 
 app.use(express.json({ limit: config.jsonBodyLimit }));
+app.use(compressJsonResponses);
 
 app.get("/", (req, res) => {
   return res.json(new ApiResponse(StatusCodes.OK, "The Api is running", {

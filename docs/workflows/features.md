@@ -62,7 +62,7 @@ Flutter loads the patient identity, care plan, monitoring cards, latest INR and 
 
 Calendar and missed-dose reads select only the therapy start, weekly schedule and recorded doses. The missed-dose list follows the schedule in date order through yesterday in the clinical timezone. The calendar retains the full history from therapy start.
 
-Similarly, `GET /doctors/patients` reuses the request-scoped `hospital_id` validated during authentication and loads assigned active patients, attention-window doses, minimal INR summary fields, and active patient `login_id` values in one MongoDB aggregation.
+Similarly, `GET /doctors/patients` reuses the request-scoped `hospital_id` validated during authentication and loads assigned active patients, attention-window doses, minimal INR summary fields, and active patient `login_id` values in one MongoDB aggregation. Full patient profile (`GET /patient/profile`), doctor update summary (`GET /patient/doctor-updates/summary`), doctor profile (`GET /doctors/profile`), doctor patient detail and reports (`GET /doctors/patients/{op_num}`, `GET /doctors/patients/{op_num}/reports`), and `GET /auth/me` likewise combine their lookups into a single aggregation after authentication (with optional profile-picture URL signing executed concurrently via `Promise.all`), while global admin dashboard stats (`GET /statistics/admin`) aggregate doctor and patient totals, active counts, and 30-day counts in one `User` pass. Non-`/auth/` JSON `GET` responses of at least 1 KB are gzip-compressed when requested via `Accept-Encoding: gzip` (excluding SSE streams and strong-`ETag` responses).
 
 ## Patient INR report upload
 
