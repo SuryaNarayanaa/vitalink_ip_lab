@@ -277,7 +277,7 @@ describe('Auth Routes', () => {
             expect(response.data.data.challenge.challenge_id).toBeDefined();
             expect(response.data.data.challenge.phone.masked).toBe('********4444');
             expect(response.data.data.challenge.phone.masked).not.toContain('9000004444');
-            expect(mockStartVerification).toHaveBeenCalledWith('+919000004444', 'sms');
+            expect(mockStartVerification).toHaveBeenCalledWith('+919000004444', 'sms', 'en');
 
             const savedChallenge = await OtpChallenge.findById(response.data.data.challenge.challenge_id);
             expect(savedChallenge?.user_id.toString()).toBe(unverifiedPatientUser._id.toString());
@@ -304,7 +304,7 @@ describe('Auth Routes', () => {
             expect(response.status).toBe(202);
             expect(response.data.data.auth_status).toBe('OTP_REQUIRED');
             expect(response.data.data.challenge.phone.masked).toBe('********3333');
-            expect(mockStartVerification).toHaveBeenCalledWith('+919000003333', 'sms');
+            expect(mockStartVerification).toHaveBeenCalledWith('+919000003333', 'sms', 'en');
         });
 
         test('should login admin without phone OTP behavior', async () => {
@@ -976,7 +976,7 @@ describe('Auth Routes', () => {
 
             expect(response.status).toBe(200);
             expect(response.data.data.auth_status).toBe('OTP_REQUIRED');
-            expect(mockStartVerification).toHaveBeenCalledWith('+919000003333', 'sms');
+            expect(mockStartVerification).toHaveBeenCalledWith('+919000003333', 'sms', 'en');
         });
 
         test('should normalize a legacy patient phone number for first-login OTP', async () => {
@@ -995,7 +995,7 @@ describe('Auth Routes', () => {
 
             expect(loginResponse.status).toBe(202);
             expect(loginResponse.data.data.auth_status).toBe('OTP_REQUIRED');
-            expect(mockStartVerification).toHaveBeenCalledWith('+919000004444', 'sms');
+            expect(mockStartVerification).toHaveBeenCalledWith('+919000004444', 'sms', 'en');
 
             const verificationResponse = await api.post('/api/auth/login/otp/verify', {
                 challenge_id: loginResponse.data.data.challenge.challenge_id,
