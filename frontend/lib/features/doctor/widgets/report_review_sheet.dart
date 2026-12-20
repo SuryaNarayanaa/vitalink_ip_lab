@@ -6,8 +6,9 @@ import 'package:frontend/core/widgets/common/api_error_state.dart';
 import 'package:frontend/core/widgets/common/file_preview_modal.dart';
 
 /// Owns its controller until the route has actually unmounted, including exit animation.
-/// Compact header, animated clinical sign-off card, auto-scroll on focus, and a
-/// shadowed sticky footer keep Save review clear of the soft keyboard.
+/// Compact header, explicit review outcomes (Cancel / Save notes only / Save and mark
+/// reviewed), auto-scroll on focus, and a shadowed sticky footer keep actions clear of
+/// the soft keyboard while preventing accidental or no-op saves.
 class ReportReviewSheet extends StatefulWidget {
   final String initialNotes;
   final String? summary;
@@ -36,14 +37,25 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
   );
   final FocusNode _notesFocus = FocusNode();
   final GlobalKey _notesFieldKey = GlobalKey();
-  late bool _markReviewed = widget.isAlreadyReviewed;
   bool _saving = false;
+  bool _savingMarkReviewed = false;
+  bool _lastAttemptMarkReviewed = false;
   Object? _error;
+
+  bool get _notesChanged => _notes.text.trim() != widget.initialNotes.trim();
 
   @override
   void initState() {
     super.initState();
     _notesFocus.addListener(_onNotesFocusChange);
+    _notes.addListener(_onNotesTextChange);
+  }
+
+  void _onNotesTextChange() {
+    if (!mounted) return;
+    setState(() {
+      if (_error != null) _error = null;
+    });
   }
 
   void _onNotesFocusChange() {
@@ -65,18 +77,23 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
     _notesFocus
       ..removeListener(_onNotesFocusChange)
       ..dispose();
-    _notes.dispose();
+    _notes
+      ..removeListener(_onNotesTextChange)
+      ..dispose();
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<void> _save({required bool markReviewed}) async {
     if (_saving) return;
+    if (!markReviewed && !_notesChanged) return;
     setState(() {
       _saving = true;
+      _savingMarkReviewed = markReviewed;
+      _lastAttemptMarkReviewed = markReviewed;
       _error = null;
     });
     try {
-      await widget.onSave(_notes.text.trim(), _markReviewed);
+      await widget.onSave(_notes.text.trim(), markReviewed);
       if (mounted) {
         if (!AppMotion.reduce(context)) HapticFeedback.mediumImpact();
         Navigator.of(context).pop(true);
@@ -85,6 +102,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
       if (mounted) {
         setState(() {
           _saving = false;
+          _savingMarkReviewed = false;
           _error = e;
         });
       }
@@ -101,7 +119,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
-    final isConfirming = _markReviewed && !widget.isAlreadyReviewed;
+    final canSaveNotesOnly = _notesChanged && !_saving;
 
     return PopScope(
       canPop: !_saving,
@@ -244,17 +262,6 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                               ],
                             ),
                           ),
-                        ] else if (!keyboardOpen) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            AppCopy.text(
-                              'text.read_the_report_add_notes_and_explicitly_record__9f27f050',
-                            ),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF6B7280),
-                            ),
-                          ),
                         ],
                         SizedBox(height: keyboardOpen ? 10 : 14),
                         KeyedSubtree(
@@ -265,7 +272,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                             enabled: !_saving,
                             maxLines: keyboardOpen ? 3 : 4,
                             maxLength: 4000,
-                            scrollPadding: const EdgeInsets.only(bottom: 72),
+                            scrollPadding: const EdgeInsets.only(bottom: 88),
                             decoration: InputDecoration(
                               isDense: keyboardOpen,
                               labelText: AppCopy.text(
@@ -282,82 +289,70 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                             ),
                           ),
                         ),
-                        SizedBox(height: keyboardOpen ? 8 : 12),
-                        AnimatedContainer(
-                          duration: reduce ? Duration.zero : AppMotion.state,
-                          curve: AppMotion.easeOutExpo,
-                          decoration: BoxDecoration(
-                            color: isConfirming
-                                ? const Color(0xFFECFDF5)
-                                : const Color(0xFFF9FAFB),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isConfirming
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFFE5E7EB),
-                              width: isConfirming ? 1.5 : 1,
+                        if (!keyboardOpen) ...[
+                          const SizedBox(height: 10),
+                          AnimatedContainer(
+                            duration: reduce ? Duration.zero : AppMotion.state,
+                            curve: AppMotion.easeOutExpo,
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
                             ),
-                          ),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            borderRadius: BorderRadius.circular(14),
-                            clipBehavior: Clip.antiAlias,
-                            child: SwitchListTile(
-                              dense: keyboardOpen,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 2,
+                            decoration: BoxDecoration(
+                              color: widget.isAlreadyReviewed
+                                  ? const Color(0xFFECFDF5)
+                                  : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: widget.isAlreadyReviewed
+                                    ? const Color(0xFFA7F3D0)
+                                    : const Color(0xFFE2E8F0),
                               ),
-                              secondary: Icon(
-                                _markReviewed
-                                    ? Icons.verified_rounded
-                                    : Icons.assignment_turned_in_outlined,
-                                color: _markReviewed
-                                    ? const Color(0xFF059669)
-                                    : const Color(0xFF6B7280),
-                              ),
-                              title: Text(
-                                widget.isAlreadyReviewed
-                                    ? AppCopy.label('Report already reviewed')
-                                    : AppCopy.text(
-                                        'text.record_report_review_d6af738a',
-                                      ),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: isConfirming
-                                      ? const Color(0xFF065F46)
-                                      : const Color(0xFF1F2937),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  widget.isAlreadyReviewed
+                                      ? Icons.verified_rounded
+                                      : Icons.pending_actions_rounded,
+                                  size: 18,
+                                  color: widget.isAlreadyReviewed
+                                      ? const Color(0xFF059669)
+                                      : const Color(0xFF4F46E5),
                                 ),
-                              ),
-                              subtitle: keyboardOpen
-                                  ? null
-                                  : Text(
-                                      widget.isAlreadyReviewed
-                                          ? AppCopy.label('This report has already been recorded as reviewed.')
-                                          : AppCopy.text(
-                                              'text.confirms_you_have_reviewed_this_report_6e215a6a',
-                                            ),
-                                      style: const TextStyle(fontSize: 12.5),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    widget.isAlreadyReviewed
+                                        ? AppCopy.label(
+                                            'This report has already been recorded as reviewed.',
+                                          )
+                                        : AppCopy.label(
+                                            'Saving notes only keeps this report pending. Use Save and mark reviewed to complete review.',
+                                          ),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                      fontWeight: FontWeight.w500,
+                                      color: widget.isAlreadyReviewed
+                                          ? const Color(0xFF065F46)
+                                          : const Color(0xFF475569),
                                     ),
-                              value: _markReviewed,
-                              activeThumbColor: const Color(0xFF059669),
-                              onChanged: (_saving || widget.isAlreadyReviewed)
-                                  ? null
-                                  : (value) {
-                                      if (!reduce) {
-                                        HapticFeedback.selectionClick();
-                                      }
-                                      setState(() => _markReviewed = value);
-                                    },
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
+                        ],
                         if (_error != null) ...[
                           const SizedBox(height: 8),
                           ApiErrorState(
                             error: _error,
-                            onRetry: _save,
+                            onRetry: () => _save(
+                              markReviewed: _lastAttemptMarkReviewed,
+                            ),
                             compact: true,
                           ),
                         ],
@@ -385,87 +380,215 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                     20,
                     keyboardOpen ? 10 : 16,
                   ),
-                  child: Row(
-                    children: [
-                      if (keyboardOpen) ...[
-                        OutlinedButton(
-                          onPressed: _saving
-                              ? null
-                              : () => FocusScope.of(context).unfocus(),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.keyboard_hide_rounded,
-                            size: 20,
-                          ),
+                  child: widget.isAlreadyReviewed
+                      ? _buildAlreadyReviewedFooter(
+                          keyboardOpen: keyboardOpen,
+                          canSaveNotesOnly: canSaveNotesOnly,
+                        )
+                      : _buildPendingFooter(
+                          keyboardOpen: keyboardOpen,
+                          canSaveNotesOnly: canSaveNotesOnly,
                         ),
-                        const SizedBox(width: 10),
-                      ],
-                      Expanded(
-                        child: AnimatedContainer(
-                          duration: reduce ? Duration.zero : AppMotion.state,
-                          curve: AppMotion.easeOutExpo,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: FilledButton(
-                            onPressed: _saving ? null : _save,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: isConfirming
-                                  ? const Color(0xFF059669)
-                                  : const Color(0xFF5940AB),
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: _saving
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        isConfirming
-                                            ? Icons.verified_rounded
-                                            : Icons.save_outlined,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        AppCopy.text(
-                                          'text.save_review_7041ccfc',
-                                        ),
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildAlreadyReviewedFooter({
+    required bool keyboardOpen,
+    required bool canSaveNotesOnly,
+  }) {
+    return Row(
+      children: [
+        if (keyboardOpen) ...[
+          _buildKeyboardDismissButton(),
+          const SizedBox(width: 10),
+        ] else ...[
+          OutlinedButton(
+            onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(AppCopy.text('text.cancel_35afca3b')),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: FilledButton(
+            key: const ValueKey('save-notes-only'),
+            onPressed: canSaveNotesOnly
+                ? () => _save(markReviewed: false)
+                : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF5940AB),
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.save_outlined, size: 18),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          AppCopy.label('Save notes'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPendingFooter({
+    required bool keyboardOpen,
+    required bool canSaveNotesOnly,
+  }) {
+    final markReviewedButton = FilledButton(
+      key: const ValueKey('save-and-mark-reviewed'),
+      onPressed: _saving ? null : () => _save(markReviewed: true),
+      style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFF059669),
+        padding: EdgeInsets.symmetric(
+          vertical: keyboardOpen ? 13 : 15,
+          horizontal: 14,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: (_saving && _savingMarkReviewed)
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: Colors.white,
+              ),
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.verified_rounded, size: 18),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    AppCopy.label('Save and mark reviewed'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+    );
+
+    final saveNotesButton = OutlinedButton(
+      key: const ValueKey('save-notes-only'),
+      onPressed: canSaveNotesOnly ? () => _save(markReviewed: false) : null,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFF4338CA),
+        padding: EdgeInsets.symmetric(
+          vertical: keyboardOpen ? 13 : 13,
+          horizontal: 12,
+        ),
+        side: BorderSide(
+          color: canSaveNotesOnly
+              ? const Color(0xFF6366F1)
+              : const Color(0xFFE5E7EB),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: (_saving && !_savingMarkReviewed)
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(
+              AppCopy.label('Save notes only'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+    );
+
+    if (keyboardOpen) {
+      return Row(
+        children: [
+          _buildKeyboardDismissButton(),
+          const SizedBox(width: 8),
+          Flexible(flex: 4, child: saveNotesButton),
+          const SizedBox(width: 8),
+          Expanded(flex: 6, child: markReviewedButton),
+        ],
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        markReviewedButton,
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).pop(false),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF4B5563),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  side: const BorderSide(color: Color(0xFFD1D5DB)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  AppCopy.text('text.cancel_35afca3b'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(flex: 2, child: saveNotesButton),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKeyboardDismissButton() {
+    return OutlinedButton(
+      onPressed: _saving ? null : () => FocusScope.of(context).unfocus(),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: const Icon(Icons.keyboard_hide_rounded, size: 20),
     );
   }
 }

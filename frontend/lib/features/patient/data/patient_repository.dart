@@ -67,12 +67,14 @@ class PatientRepository {
       final patient = _asStringKeyMap(data['patient']);
       final snapshot = _asStringKeyMap(patient?['profile_id']);
       final latest = _parseLatestINRData(snapshot);
+      final todayDose = _asStringKeyMap(data['today_dose']);
       return {
         'profile': profile,
         'history': _parseINRHistory(snapshot, includeFileUrls: false),
         'latestINR': latest['value'],
         'latestINRDate': latest['date'],
         'latestINRHasData': latest['hasData'],
+        if (todayDose != null) 'todayDose': todayDose,
       };
     }
   }
@@ -440,11 +442,13 @@ class PatientRepository {
         'inr': _toDouble(entry['inr_value']),
         'notes': entry['notes']?.toString() ?? '',
         'isCritical': isCritical,
+        'reviewStatus': entry['review_status']?.toString() ?? '',
         'fileUrl': includeFileUrls ? entry['file_url']?.toString() ?? '' : '',
         'uploadedAt': formatDate(entry['uploaded_at']),
         // Keep raw report field names so shared cards can resolve the range.
         'inr_value': entry['inr_value'],
         'is_critical': isCritical,
+        'review_status': entry['review_status'],
         'target_inr_min': resolved.min,
         'target_inr_max': resolved.max,
         'status': isCritical

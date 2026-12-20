@@ -40,8 +40,8 @@
     "notification.missed.doctor": "A patient on your roster has missed {count} scheduled doses in the last {days} days.",
     "notification.dosageUpdated.title": "Dosage updated",
     "notification.dosageUpdated.message": "Your weekly dosage plan was updated by your doctor.",
-    "notification.reportUpdated.title": "Report updated",
-    "notification.reportUpdated.message": "Your uploaded INR report has new doctor notes or status updates.",
+    "notification.reportUpdated.title": "Doctor note added",
+    "notification.reportUpdated.message": "Your doctor added notes to your INR report.",
     "notification.reviewUpdated.title": "Next review updated",
     "notification.reviewUpdated.message": "Your next review date was updated to {date}.",
     "notification.instructionsUpdated.title": "Instructions updated",
@@ -53,7 +53,11 @@
     "New INR report submitted": "New INR report submitted",
     "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.": "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.",
     "A patient case has been reassigned to your roster.": "A patient case has been reassigned to your roster.",
-    "Patient assigned to your roster": "Patient assigned to your roster"
+    "Patient assigned to your roster": "Patient assigned to your roster",
+    "Doctor Note Added": "Doctor Note Added",
+    "Your doctor added notes to your INR report.": "Your doctor added notes to your INR report.",
+    "notification.reportReviewed.title": "Report reviewed",
+    "notification.reportReviewed.message": "Your doctor reviewed your INR report."
   },
   "hi": {
     "New INR Report": "नई INR रिपोर्ट",
@@ -96,8 +100,8 @@
     "notification.missed.doctor": "आपके रोस्टर में एक मरीज पिछले {days} दिनों में {count} निर्धारित खुराकों से चूक गया है ।",
     "notification.dosageUpdated.title": "खुराक अद्यतन की गई",
     "notification.dosageUpdated.message": "आपकी साप्ताहिक खुराक योजना को आपके डॉक्टर द्वारा अद्यतन किया गया था ।",
-    "notification.reportUpdated.title": "रिपोर्ट अद्यतन की गई",
-    "notification.reportUpdated.message": "आपकी अपलोड की गई INR रिपोर्ट में नए डॉक्टर नोट्स या स्थिति अपडेट हैं ।",
+    "notification.reportUpdated.title": "डॉक्टर का नोट जोड़ा गया",
+    "notification.reportUpdated.message": "आपके डॉक्टर ने आपकी INR रिपोर्ट में नोट्स जोड़े हैं।",
     "notification.reviewUpdated.title": "अगली समीक्षा अद्यतन की गई",
     "notification.reviewUpdated.message": "आपकी अगली समीक्षा तिथि को {date} तक अद्यतन कर दिया गया था ।",
     "notification.instructionsUpdated.title": "निर्देश अद्यतन किए गए",
@@ -109,7 +113,11 @@
     "New INR report submitted": "नई INR रिपोर्ट जमा हुई",
     "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.": "{patient} ने INR मान {value} जमा किया है। निर्धारित लक्ष्य से तुलना के लिए रिपोर्ट खोलें।",
     "A patient case has been reassigned to your roster.": "एक मरीज़ आपकी सूची में स्थानांतरित किया गया है।",
-    "Patient assigned to your roster": "आपकी सूची में नया मरीज़"
+    "Patient assigned to your roster": "आपकी सूची में नया मरीज़",
+    "Doctor Note Added": "डॉक्टर का नोट जोड़ा गया",
+    "Your doctor added notes to your INR report.": "आपके डॉक्टर ने आपकी INR रिपोर्ट में नोट्स जोड़े हैं।",
+    "notification.reportReviewed.title": "रिपोर्ट की समीक्षा हो गई",
+    "notification.reportReviewed.message": "आपके डॉक्टर ने आपकी INR रिपोर्ट की समीक्षा की है।"
   },
   "kn": {
     "New INR Report": "ಹೊಸ INR ವರದಿ",
@@ -152,8 +160,8 @@
     "notification.missed.doctor": "ನಿಮ್ಮ ಪಟ್ಟಿಯಲ್ಲಿರುವ ರೋಗಿಯು ಕಳೆದ {days} ದಿನಗಳಲ್ಲಿ {count} ನಿಗದಿತ ಡೋಸ್ಗಳನ್ನು ತಪ್ಪಿಸಿಕೊಂಡಿದ್ದಾನೆ.",
     "notification.dosageUpdated.title": "ಡೋಸೇಜ್ ಅನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ",
     "notification.dosageUpdated.message": "ನಿಮ್ಮ ವೈದ್ಯರು ನಿಮ್ಮ ವಾರದ ಡೋಸೇಜ್ ಯೋಜನೆಯನ್ನು ನವೀಕರಿಸಿದ್ದಾರೆ.",
-    "notification.reportUpdated.title": "ವರದಿಯನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ",
-    "notification.reportUpdated.message": "ನೀವು ಅಪ್ಲೋಡ್ ಮಾಡಿದ INR ವರದಿಯಲ್ಲಿ ಹೊಸ ವೈದ್ಯರ ಟಿಪ್ಪಣಿಗಳು ಅಥವಾ ಸ್ಥಿತಿ ನವೀಕರಣಗಳಿವೆ.",
+    "notification.reportUpdated.title": "ವೈದ್ಯರ ಟಿಪ್ಪಣಿ ಸೇರಿಸಲಾಗಿದೆ",
+    "notification.reportUpdated.message": "ನಿಮ್ಮ ವೈದ್ಯರು ನಿಮ್ಮ INR ವರದಿಗೆ ಟಿಪ್ಪಣಿಗಳನ್ನು ಸೇರಿಸಿದ್ದಾರೆ.",
     "notification.reviewUpdated.title": "ಮುಂದಿನ ವಿಮರ್ಶೆ ನವೀಕರಿಸಲಾಗಿದೆ",
     "notification.reviewUpdated.message": "ನಿಮ್ಮ ಮುಂದಿನ ಪರಿಶೀಲನಾ ದಿನಾಂಕವನ್ನು {date}ಕ್ಕೆ ನವೀಕರಿಸಲಾಗಿದೆ.",
     "notification.instructionsUpdated.title": "ಸೂಚನೆಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ",
@@ -165,7 +173,11 @@
     "New INR report submitted": "ಹೊಸ INR ವರದಿ ಸಲ್ಲಿಸಲಾಗಿದೆ",
     "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.": "{patient} ಸಲ್ಲಿಸಿದ INR ಮೌಲ್ಯ {value}. ನಿಗದಿತ ಗುರಿಯೊಂದಿಗೆ ಹೋಲಿಸಲು ವರದಿಗಳನ್ನು ತೆರೆಯಿರಿ.",
     "A patient case has been reassigned to your roster.": "ಒಬ್ಬ ರೋಗಿಯನ್ನು ನಿಮ್ಮ ಪಟ್ಟಿಗೆ ವರ್ಗಾಯಿಸಲಾಗಿದೆ.",
-    "Patient assigned to your roster": "ನಿಮ್ಮ ಪಟ್ಟಿಗೆ ರೋಗಿಯನ್ನು ಸೇರಿಸಲಾಗಿದೆ"
+    "Patient assigned to your roster": "ನಿಮ್ಮ ಪಟ್ಟಿಗೆ ರೋಗಿಯನ್ನು ಸೇರಿಸಲಾಗಿದೆ",
+    "Doctor Note Added": "ವೈದ್ಯರ ಟಿಪ್ಪಣಿ ಸೇರಿಸಲಾಗಿದೆ",
+    "Your doctor added notes to your INR report.": "ನಿಮ್ಮ ವೈದ್ಯರು ನಿಮ್ಮ INR ವರದಿಗೆ ಟಿಪ್ಪಣಿಗಳನ್ನು ಸೇರಿಸಿದ್ದಾರೆ.",
+    "notification.reportReviewed.title": "ವರದಿಯನ್ನು ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
+    "notification.reportReviewed.message": "ನಿಮ್ಮ ವೈದ್ಯರು ನಿಮ್ಮ INR ವರದಿಯನ್ನು ಪರಿಶೀಲಿಸಿದ್ದಾರೆ."
   },
   "ml": {
     "New INR Report": "പുതിയ INR റിപ്പോർട്ട്",
@@ -208,8 +220,8 @@
     "notification.missed.doctor": "നിങ്ങളുടെ പട്ടികയിലെ ഒരു രോഗിക്ക് കഴിഞ്ഞ {days} ദിവസത്തിനുള്ളിൽ {count} ഷെഡ്യൂൾ ചെയ്ത ഡോസുകൾ നഷ്ടപ്പെട്ടു.",
     "notification.dosageUpdated.title": "അളവ് അപ്ഡേറ്റ് ചെയ്തു",
     "notification.dosageUpdated.message": "നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ പ്രതിവാര ഡോസേജ് പ്ലാൻ അപ്ഡേറ്റ് ചെയ്തു.",
-    "notification.reportUpdated.title": "റിപ്പോർട്ട് അപ്ഡേറ്റ് ചെയ്തു",
-    "notification.reportUpdated.message": "നിങ്ങൾ അപ്ലോഡ് ചെയ്ത INR റിപ്പോർട്ടിൽ പുതിയ ഡോക്ടർ കുറിപ്പുകളോ സ്റ്റാറ്റസ് അപ്ഡേറ്റുകളോ ഉണ്ട്.",
+    "notification.reportUpdated.title": "ഡോക്ടറുടെ കുറിപ്പ് ചേർത്തു",
+    "notification.reportUpdated.message": "നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ INR റിപ്പോർട്ടിൽ കുറിപ്പുകൾ ചേർത്തു.",
     "notification.reviewUpdated.title": "അടുത്ത അവലോകനം അപ്ഡേറ്റ് ചെയ്തു",
     "notification.reviewUpdated.message": "നിങ്ങളുടെ അടുത്ത അവലോകന തീയതി {date} ആയി അപ്ഡേറ്റ് ചെയ്തു.",
     "notification.instructionsUpdated.title": "നിർദ്ദേശങ്ങൾ അപ്ഡേറ്റ് ചെയ്തു",
@@ -221,7 +233,11 @@
     "New INR report submitted": "പുതിയ INR റിപ്പോർട്ട് സമർപ്പിച്ചു",
     "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.": "{patient} നൽകിയ INR മൂല്യം {value}. ലക്ഷ്യപരിധിയുമായി താരതമ്യം ചെയ്യാൻ റിപ്പോർട്ടുകൾ തുറക്കുക.",
     "A patient case has been reassigned to your roster.": "ഒരു രോഗിയെ നിങ്ങളുടെ പട്ടികയിലേക്ക് മാറ്റി.",
-    "Patient assigned to your roster": "നിങ്ങളുടെ പട്ടികയിൽ പുതിയ രോഗി"
+    "Patient assigned to your roster": "നിങ്ങളുടെ പട്ടികയിൽ പുതിയ രോഗി",
+    "Doctor Note Added": "ഡോക്ടറുടെ കുറിപ്പ് ചേർത്തു",
+    "Your doctor added notes to your INR report.": "നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ INR റിപ്പോർട്ടിൽ കുറിപ്പുകൾ ചേർത്തു.",
+    "notification.reportReviewed.title": "റിപ്പോർട്ട് അവലോകനം ചെയ്തു",
+    "notification.reportReviewed.message": "നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ INR റിപ്പോർട്ട് അവലോകനം ചെയ്തു."
   },
   "ta": {
     "New INR Report": "புதிய INR அறிக்கை",
@@ -264,8 +280,8 @@
     "notification.missed.doctor": "உங்கள் பட்டியலில் உள்ள ஒரு நோயாளி கடந்த {days} நாட்களில் {count} திட்டமிடப்பட்ட டோஸ்களை தவறவிட்டார்.",
     "notification.dosageUpdated.title": "டோஸ் புதுப்பிக்கப்பட்டது",
     "notification.dosageUpdated.message": "உங்கள் வாராந்திர டோஸ் திட்டம் உங்கள் மருத்துவரால் புதுப்பிக்கப்பட்டது.",
-    "notification.reportUpdated.title": "அறிக்கை புதுப்பிக்கப்பட்டது",
-    "notification.reportUpdated.message": "உங்கள் பதிவேற்றப்பட்ட INR அறிக்கையில் புதிய மருத்துவர் குறிப்புகள் அல்லது நிலை புதுப்பிப்புகள் உள்ளன.",
+    "notification.reportUpdated.title": "மருத்துவர் குறிப்பு சேர்க்கப்பட்டது",
+    "notification.reportUpdated.message": "உங்கள் மருத்துவர் உங்கள் INR அறிக்கையில் குறிப்புகளைச் சேர்த்துள்ளார்.",
     "notification.reviewUpdated.title": "அடுத்த மதிப்பாய்வு புதுப்பிக்கப்பட்டது",
     "notification.reviewUpdated.message": "உங்கள் அடுத்த மதிப்பாய்வு தேதி {date} ஆக புதுப்பிக்கப்பட்டது.",
     "notification.instructionsUpdated.title": "அறிவுறுத்தல்கள் புதுப்பிக்கப்பட்டன",
@@ -277,7 +293,11 @@
     "New INR report submitted": "புதிய INR அறிக்கை சமர்ப்பிக்கப்பட்டது",
     "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.": "{patient} சமர்ப்பித்த INR மதிப்பு {value}. இலக்கு வரம்புடன் ஒப்பிட அறிக்கைகளைத் திறக்கவும்.",
     "A patient case has been reassigned to your roster.": "ஒரு நோயாளி உங்கள் பட்டியலுக்கு மாற்றப்பட்டுள்ளார்.",
-    "Patient assigned to your roster": "உங்கள் பட்டியலில் புதிய நோயாளி"
+    "Patient assigned to your roster": "உங்கள் பட்டியலில் புதிய நோயாளி",
+    "Doctor Note Added": "மருத்துவர் குறிப்பு சேர்க்கப்பட்டது",
+    "Your doctor added notes to your INR report.": "உங்கள் மருத்துவர் உங்கள் INR அறிக்கையில் குறிப்புகளைச் சேர்த்துள்ளார்.",
+    "notification.reportReviewed.title": "அறிக்கை மதிப்பாய்வு செய்யப்பட்டது",
+    "notification.reportReviewed.message": "உங்கள் மருத்துவர் உங்கள் INR அறிக்கையை மதிப்பாய்வு செய்துள்ளார்."
   },
   "te": {
     "New INR Report": "కొత్త INR నివేదిక",
@@ -320,8 +340,8 @@
     "notification.missed.doctor": "మీ జాబితాలో ఉన్న ఒక రోగి గత {days} రోజుల్లో {count} షెడ్యూల్ మోతాదులను కోల్పోయారు.",
     "notification.dosageUpdated.title": "మోతాదు నవీకరించబడింది",
     "notification.dosageUpdated.message": "మీ వారపు మోతాదు ప్రణాళికను మీ వైద్యుడు నవీకరించారు.",
-    "notification.reportUpdated.title": "నివేదిక నవీకరించబడింది",
-    "notification.reportUpdated.message": "మీరు అప్లోడ్ చేసిన INR నివేదికలో కొత్త డాక్టర్ గమనికలు లేదా స్థితి నవీకరణలు ఉన్నాయి.",
+    "notification.reportUpdated.title": "వైద్యుని గమనిక జోడించబడింది",
+    "notification.reportUpdated.message": "మీ వైద్యుడు మీ INR నివేదికకు గమనికలను జోడించారు.",
     "notification.reviewUpdated.title": "తదుపరి సమీక్ష నవీకరించబడింది",
     "notification.reviewUpdated.message": "మీ తదుపరి సమీక్ష తేదీని {date}కి నవీకరించారు.",
     "notification.instructionsUpdated.title": "సూచనలు నవీకరించబడ్డాయి",
@@ -333,6 +353,10 @@
     "New INR report submitted": "కొత్త INR నివేదిక సమర్పించారు",
     "{patient} submitted an INR of {value}. Open Reports to review against their prescribed target.": "{patient} సమర్పించిన INR విలువ {value}. లక్ష్యంతో పోల్చడానికి నివేదికలు తెరవండి.",
     "A patient case has been reassigned to your roster.": "ఒక రోగిని మీ జాబితాకు మార్చారు.",
-    "Patient assigned to your roster": "మీ జాబితాలో కొత్త రోగి"
+    "Patient assigned to your roster": "మీ జాబితాలో కొత్త రోగి",
+    "Doctor Note Added": "వైద్యుని గమనిక జోడించబడింది",
+    "Your doctor added notes to your INR report.": "మీ వైద్యుడు మీ INR నివేదికకు గమనికలను జోడించారు.",
+    "notification.reportReviewed.title": "నివేదిక సమీక్షించబడింది",
+    "notification.reportReviewed.message": "మీ వైద్యుడు మీ INR నివేదికను సమీక్షించారు."
   }
 }

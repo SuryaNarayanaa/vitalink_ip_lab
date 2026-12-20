@@ -1000,11 +1000,11 @@
   "@uiNotificationDosageupdatedMessage": {
     "propertyKey": "notification.dosageUpdated.message"
   },
-  "uiNotificationReportupdatedTitle": "Report updated",
+  "uiNotificationReportupdatedTitle": "Doctor note added",
   "@uiNotificationReportupdatedTitle": {
     "propertyKey": "notification.reportUpdated.title"
   },
-  "uiNotificationReportupdatedMessage": "Your uploaded INR report has new doctor notes or status updates.",
+  "uiNotificationReportupdatedMessage": "Your doctor added notes to your INR report.",
   "@uiNotificationReportupdatedMessage": {
     "propertyKey": "notification.reportUpdated.message"
   },
@@ -1787,6 +1787,95 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "pushDoctorNoteAdded": "Doctor Note Added",
+  "pushYourDoctorAddedNotesToYourInrReport": "Your doctor added notes to your INR report.",
+  "uiNotificationReportreviewedTitle": "Report reviewed",
+  "@uiNotificationReportreviewedTitle": {
+    "propertyKey": "notification.reportReviewed.title"
+  },
+  "uiNotificationReportreviewedMessage": "Your doctor reviewed your INR report.",
+  "@uiNotificationReportreviewedMessage": {
+    "propertyKey": "notification.reportReviewed.message"
+  },
+  "uxOnePending": "1 pending",
+  "uxCountPending": "{value1} pending",
+  "@uxCountPending": {
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "uxAttachReportOptional": "Attach report (optional)",
+  "uxAwaitingDoctorReview": "Awaiting doctor review",
+  "uxChangeDate": "Change date",
+  "uxChooseDayOnCalendarToSave": "Choose a day on the calendar to save.",
+  "uxCurrentReviewDateValue": "Current review date: {value1}",
+  "@uxCurrentReviewDateValue": {
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "uxDosageHistory": "Dosage history",
+  "uxDosesNotRecorded": "Doses not recorded",
+  "uxMarkRead": "Mark read",
+  "uxNoPatientsMatchYourSearch": "No patients match your search.",
+  "uxNoUnrecordedDosesLast7Days": "No unrecorded doses in the last 7 days",
+  "uxNotesSavedReportStillAwaitsReview": "Notes saved. Report still awaits review.",
+  "uxOpenInrForm": "Open INR form",
+  "uxOpenPatientChart": "Open patient chart",
+  "uxOpenPatientQueue": "Open patient queue",
+  "uxOpenTodaysDose": "Open today's dose",
+  "uxOpenUpdate": "Open update",
+  "uxRecordedToday": "Recorded today",
+  "uxReportNotesUpdated": "Report notes updated",
+  "uxReviewReportsCount": "Review reports ({value1})",
+  "@uxReviewReportsCount": {
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "uxReviewDateShort": "Review {value1}",
+  "@uxReviewDateShort": {
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "uxSaveAndMarkReviewed": "Save and mark reviewed",
+  "uxSaveDate": "Save date",
+  "uxSaveNotes": "Save notes",
+  "uxSaveNotesOnly": "Save notes only",
+  "uxSavingNotesOnlyKeepsPending": "Saving notes only keeps this report pending. Use Save and mark reviewed to complete review.",
+  "uxSearchingAllAssignedPatients": "Searching all assigned patients",
+  "uxSelectedDateValue": "Selected date: {value1}",
+  "@uxSelectedDateValue": {
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "uxUnrecordedDosesLast7DaysSubtitle": "Unrecorded doses from the last 7 days.\nTap a date to record it as taken.",
+  "uxViewCarePlan": "View care plan",
+  "uxViewCareTeam": "View care team",
+  "uxViewInstructions": "View instructions",
+  "uxViewPrescription": "View prescription",
+  "uxViewReportFeedback": "View report feedback",
+  "uxViewReviewDate": "View review date",
+  "uxCountNotRecorded": "{value1} not recorded",
+  "@uxCountNotRecorded": {
+    "placeholders": {
+      "value1": {
+        "type": "String"
       }
     }
   }

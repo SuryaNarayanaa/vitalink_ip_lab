@@ -436,7 +436,7 @@ class DoctorActionButtons extends StatelessWidget {
                   );
                 },
               ),
-              const LanguagePicker(),
+              const LanguagePicker(profileTile: true),
               ProfileActionTile(
                 icon: Icons.lock_outline_rounded,
                 title: AppCopy.text('text.change_password_87f6bf6e'),

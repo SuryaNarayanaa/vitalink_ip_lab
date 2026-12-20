@@ -915,11 +915,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your weekly dosage plan was updated by your doctor.';
 
   @override
-  String get uiNotificationReportupdatedTitle => 'Report updated';
+  String get uiNotificationReportupdatedTitle => 'Doctor note added';
 
   @override
   String get uiNotificationReportupdatedMessage =>
-      'Your uploaded INR report has new doctor notes or status updates.';
+      'Your doctor added notes to your INR report.';
 
   @override
   String get uiNotificationReviewupdatedTitle => 'Next review updated';
@@ -2441,5 +2441,148 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 second',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get pushDoctorNoteAdded => 'Doctor Note Added';
+
+  @override
+  String get pushYourDoctorAddedNotesToYourInrReport =>
+      'Your doctor added notes to your INR report.';
+
+  @override
+  String get uiNotificationReportreviewedTitle => 'Report reviewed';
+
+  @override
+  String get uiNotificationReportreviewedMessage =>
+      'Your doctor reviewed your INR report.';
+
+  @override
+  String get uxOnePending => '1 pending';
+
+  @override
+  String uxCountPending(String value1) {
+    return '$value1 pending';
+  }
+
+  @override
+  String get uxAttachReportOptional => 'Attach report (optional)';
+
+  @override
+  String get uxAwaitingDoctorReview => 'Awaiting doctor review';
+
+  @override
+  String get uxChangeDate => 'Change date';
+
+  @override
+  String get uxChooseDayOnCalendarToSave =>
+      'Choose a day on the calendar to save.';
+
+  @override
+  String uxCurrentReviewDateValue(String value1) {
+    return 'Current review date: $value1';
+  }
+
+  @override
+  String get uxDosageHistory => 'Dosage history';
+
+  @override
+  String get uxDosesNotRecorded => 'Doses not recorded';
+
+  @override
+  String get uxMarkRead => 'Mark read';
+
+  @override
+  String get uxNoPatientsMatchYourSearch => 'No patients match your search.';
+
+  @override
+  String get uxNoUnrecordedDosesLast7Days =>
+      'No unrecorded doses in the last 7 days';
+
+  @override
+  String get uxNotesSavedReportStillAwaitsReview =>
+      'Notes saved. Report still awaits review.';
+
+  @override
+  String get uxOpenInrForm => 'Open INR form';
+
+  @override
+  String get uxOpenPatientChart => 'Open patient chart';
+
+  @override
+  String get uxOpenPatientQueue => 'Open patient queue';
+
+  @override
+  String get uxOpenTodaysDose => 'Open today\'s dose';
+
+  @override
+  String get uxOpenUpdate => 'Open update';
+
+  @override
+  String get uxRecordedToday => 'Recorded today';
+
+  @override
+  String get uxReportNotesUpdated => 'Report notes updated';
+
+  @override
+  String uxReviewReportsCount(String value1) {
+    return 'Review reports ($value1)';
+  }
+
+  @override
+  String uxReviewDateShort(String value1) {
+    return 'Review $value1';
+  }
+
+  @override
+  String get uxSaveAndMarkReviewed => 'Save and mark reviewed';
+
+  @override
+  String get uxSaveDate => 'Save date';
+
+  @override
+  String get uxSaveNotes => 'Save notes';
+
+  @override
+  String get uxSaveNotesOnly => 'Save notes only';
+
+  @override
+  String get uxSavingNotesOnlyKeepsPending =>
+      'Saving notes only keeps this report pending. Use Save and mark reviewed to complete review.';
+
+  @override
+  String get uxSearchingAllAssignedPatients =>
+      'Searching all assigned patients';
+
+  @override
+  String uxSelectedDateValue(String value1) {
+    return 'Selected date: $value1';
+  }
+
+  @override
+  String get uxUnrecordedDosesLast7DaysSubtitle =>
+      'Unrecorded doses from the last 7 days.\nTap a date to record it as taken.';
+
+  @override
+  String get uxViewCarePlan => 'View care plan';
+
+  @override
+  String get uxViewCareTeam => 'View care team';
+
+  @override
+  String get uxViewInstructions => 'View instructions';
+
+  @override
+  String get uxViewPrescription => 'View prescription';
+
+  @override
+  String get uxViewReportFeedback => 'View report feedback';
+
+  @override
+  String get uxViewReviewDate => 'View review date';
+
+  @override
+  String uxCountNotRecorded(String value1) {
+    return '$value1 not recorded';
   }
 }

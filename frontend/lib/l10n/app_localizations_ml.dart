@@ -928,11 +928,11 @@ class AppLocalizationsMl extends AppLocalizations {
       'നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ പ്രതിവാര ഡോസേജ് പ്ലാൻ അപ്ഡേറ്റ് ചെയ്തു.';
 
   @override
-  String get uiNotificationReportupdatedTitle => 'റിപ്പോർട്ട് അപ്ഡേറ്റ് ചെയ്തു';
+  String get uiNotificationReportupdatedTitle => 'ഡോക്ടറുടെ കുറിപ്പ് ചേർത്തു';
 
   @override
   String get uiNotificationReportupdatedMessage =>
-      'നിങ്ങൾ അപ്ലോഡ് ചെയ്ത INR റിപ്പോർട്ടിൽ പുതിയ ഡോക്ടർ കുറിപ്പുകളോ സ്റ്റാറ്റസ് അപ്ഡേറ്റുകളോ ഉണ്ട്.';
+      'നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ INR റിപ്പോർട്ടിൽ കുറിപ്പുകൾ ചേർത്തു.';
 
   @override
   String get uiNotificationReviewupdatedTitle =>
@@ -2476,5 +2476,151 @@ class AppLocalizationsMl extends AppLocalizations {
       one: '1 സെക്കൻഡ്',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get pushDoctorNoteAdded => 'ഡോക്ടറുടെ കുറിപ്പ് ചേർത്തു';
+
+  @override
+  String get pushYourDoctorAddedNotesToYourInrReport =>
+      'നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ INR റിപ്പോർട്ടിൽ കുറിപ്പുകൾ ചേർത്തു.';
+
+  @override
+  String get uiNotificationReportreviewedTitle => 'റിപ്പോർട്ട് അവലോകനം ചെയ്തു';
+
+  @override
+  String get uiNotificationReportreviewedMessage =>
+      'നിങ്ങളുടെ ഡോക്ടർ നിങ്ങളുടെ INR റിപ്പോർട്ട് അവലോകനം ചെയ്തു.';
+
+  @override
+  String get uxOnePending => '1 തീർപ്പാക്കാത്തത്';
+
+  @override
+  String uxCountPending(String value1) {
+    return '$value1 തീർപ്പാക്കാത്തത്';
+  }
+
+  @override
+  String get uxAttachReportOptional => 'റിപ്പോർട്ട് അറ്റാച്ച് ചെയ്യുക (ഓപ്ഷണൽ)';
+
+  @override
+  String get uxAwaitingDoctorReview =>
+      'ഡോക്ടറുടെ അവലോകനത്തിനായി കാത്തിരിക്കുന്നു';
+
+  @override
+  String get uxChangeDate => 'തീയതി മാറ്റുക';
+
+  @override
+  String get uxChooseDayOnCalendarToSave =>
+      'സേവ് ചെയ്യാൻ കലണ്ടറിൽ ഒരു ദിവസം തിരഞ്ഞെടുക്കുക.';
+
+  @override
+  String uxCurrentReviewDateValue(String value1) {
+    return 'നിലവിലെ അവലോകന തീയതി: $value1';
+  }
+
+  @override
+  String get uxDosageHistory => 'ഡോസേജ് ചരിത്രം';
+
+  @override
+  String get uxDosesNotRecorded => 'രേഖപ്പെടുത്താത്ത ഡോസുകൾ';
+
+  @override
+  String get uxMarkRead => 'വായിച്ചതായി അടയാളപ്പെടുത്തുക';
+
+  @override
+  String get uxNoPatientsMatchYourSearch =>
+      'നിങ്ങളുടെ തിരയലുമായി പൊരുത്തപ്പെടുന്ന രോഗികളൊന്നുമില്ല.';
+
+  @override
+  String get uxNoUnrecordedDosesLast7Days =>
+      'കഴിഞ്ഞ 7 ദിവസങ്ങളിൽ രേഖപ്പെടുത്താത്ത ഡോസുകളില്ല';
+
+  @override
+  String get uxNotesSavedReportStillAwaitsReview =>
+      'കുറിപ്പുകൾ സേവ് ചെയ്തു. റിപ്പോർട്ട് ഇപ്പോഴും അവലോകനത്തിനായി കാത്തിരിക്കുന്നു.';
+
+  @override
+  String get uxOpenInrForm => 'INR ഫോം തുറക്കുക';
+
+  @override
+  String get uxOpenPatientChart => 'രോഗിയുടെ ചാർട്ട് തുറക്കുക';
+
+  @override
+  String get uxOpenPatientQueue => 'രോഗികളുടെ പട്ടിക തുറക്കുക';
+
+  @override
+  String get uxOpenTodaysDose => 'ഇന്നത്തെ ഡോസ് തുറക്കുക';
+
+  @override
+  String get uxOpenUpdate => 'അപ്‌ഡേറ്റ് തുറക്കുക';
+
+  @override
+  String get uxRecordedToday => 'ഇന്ന് രേഖപ്പെടുത്തി';
+
+  @override
+  String get uxReportNotesUpdated => 'റിപ്പോർട്ട് കുറിപ്പുകൾ അപ്‌ഡേറ്റ് ചെയ്തു';
+
+  @override
+  String uxReviewReportsCount(String value1) {
+    return 'റിപ്പോർട്ടുകൾ അവലോകനം ചെയ്യുക ($value1)';
+  }
+
+  @override
+  String uxReviewDateShort(String value1) {
+    return 'അവലോകനം $value1';
+  }
+
+  @override
+  String get uxSaveAndMarkReviewed =>
+      'സേവ് ചെയ്ത് അവലോകനം ചെയ്തതായി അടയാളപ്പെടുത്തുക';
+
+  @override
+  String get uxSaveDate => 'തീയതി സേവ് ചെയ്യുക';
+
+  @override
+  String get uxSaveNotes => 'കുറിപ്പുകൾ സേവ് ചെയ്യുക';
+
+  @override
+  String get uxSaveNotesOnly => 'കുറിപ്പുകൾ മാത്രം സേവ് ചെയ്യുക';
+
+  @override
+  String get uxSavingNotesOnlyKeepsPending =>
+      'കുറിപ്പുകൾ മാത്രം സേവ് ചെയ്യുന്നത് ഈ റിപ്പോർട്ട് തീർപ്പാക്കാത്ത നിലയിൽ നിലനിർത്തും. അവലോകനം പൂർത്തിയാക്കാൻ സേവ് ചെയ്ത് അവലോകനം ചെയ്തതായി അടയാളപ്പെടുത്തുക ഉപയോഗിക്കുക.';
+
+  @override
+  String get uxSearchingAllAssignedPatients =>
+      'നിയോഗിക്കപ്പെട്ട എല്ലാ രോഗികളിലും തിരയുന്നു';
+
+  @override
+  String uxSelectedDateValue(String value1) {
+    return 'തിരഞ്ഞെടുത്ത തീയതി: $value1';
+  }
+
+  @override
+  String get uxUnrecordedDosesLast7DaysSubtitle =>
+      'കഴിഞ്ഞ 7 ദിവസങ്ങളിലെ രേഖപ്പെടുത്താത്ത ഡോസുകൾ.\nകഴിച്ചതായി രേഖപ്പെടുത്താൻ ഒരു തീയതിയിൽ ടാപ്പ് ചെയ്യുക.';
+
+  @override
+  String get uxViewCarePlan => 'പരിചരണ പദ്ധതി കാണുക';
+
+  @override
+  String get uxViewCareTeam => 'പരിചരണ സംഘത്തെ കാണുക';
+
+  @override
+  String get uxViewInstructions => 'നിർദ്ദേശങ്ങൾ കാണുക';
+
+  @override
+  String get uxViewPrescription => 'കുറിപ്പടി കാണുക';
+
+  @override
+  String get uxViewReportFeedback => 'റിപ്പോർട്ട് ഫീഡ്‌ബാക്ക് കാണുക';
+
+  @override
+  String get uxViewReviewDate => 'അവലോകന തീയതി കാണുക';
+
+  @override
+  String uxCountNotRecorded(String value1) {
+    return '$value1 രേഖപ്പെടുത്തിയില്ല';
   }
 }

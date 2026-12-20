@@ -141,6 +141,50 @@ describe('buildSafePushPayload (event-specific, PHI-free lock-screen copy)', () 
     })
   })
 
+  test('distinguishes doctor notes-only report updates from confirmed report reviews without leaking PHI', () => {
+    const notesOnly = buildSafePushPayload({
+      notificationId: 'notif-report-notes',
+      type: NotificationType.DOCTOR_UPDATE,
+      changeType: 'REPORT_UPDATED',
+      reviewOutcome: 'notes_updated',
+      changedFields: ['inr_history.notes'],
+      recipientUserType: 'PATIENT',
+      copy,
+    })
+    expect(notesOnly).toEqual({
+      title: 'Doctor Note Added',
+      body: 'Your doctor added notes to your INR report.',
+      data: { notification_id: 'notif-report-notes' },
+    })
+
+    const notesOnlyFromFields = buildSafePushPayload({
+      notificationId: 'notif-report-notes-2',
+      type: NotificationType.DOCTOR_UPDATE,
+      changeType: 'REPORT_UPDATED',
+      changedFields: ['inr_history.notes'],
+      recipientUserType: 'PATIENT',
+      copy,
+    })
+    expect(notesOnlyFromFields.title).toBe('Doctor Note Added')
+    expect(notesOnlyFromFields.body).toBe('Your doctor added notes to your INR report.')
+    expect(notesOnlyFromFields.data).toEqual({ notification_id: 'notif-report-notes-2' })
+
+    const reviewed = buildSafePushPayload({
+      notificationId: 'notif-report-reviewed',
+      type: NotificationType.DOCTOR_UPDATE,
+      changeType: 'REPORT_UPDATED',
+      reviewOutcome: 'reviewed',
+      changedFields: ['inr_history.notes', 'inr_history.review_status'],
+      recipientUserType: 'PATIENT',
+      copy,
+    })
+    expect(reviewed).toEqual({
+      title: 'Report Reviewed',
+      body: 'Your doctor reviewed your INR report.',
+      data: { notification_id: 'notif-report-reviewed' },
+    })
+  })
+
   test('falls back to configured generic copy for GENERAL or unrecognized notification types', () => {
     expect(
       buildSafePushPayload({

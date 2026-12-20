@@ -654,6 +654,8 @@ export type SafePushPayloadInput = {
   notificationId: string
   type?: unknown
   changeType?: unknown
+  reviewOutcome?: unknown
+  changedFields?: unknown
   recipientUserType?: unknown
   language?: string
   copy: (key: string) => string
@@ -694,12 +696,24 @@ export function buildSafePushPayload(input: SafePushPayloadInput): PushPayload {
             body: translate('Your doctor updated your dosage schedule.'),
             data,
           }
-        case 'REPORT_UPDATED':
-          return {
-            title: translate('Report Reviewed'),
-            body: translate('Your doctor reviewed your INR report.'),
-            data,
-          }
+        case 'REPORT_UPDATED': {
+          const isNotesOnly =
+            String(input.reviewOutcome ?? '').trim() === 'notes_updated' ||
+            (Array.isArray(input.changedFields) &&
+              input.changedFields.length > 0 &&
+              !input.changedFields.includes('inr_history.review_status'))
+          return isNotesOnly
+            ? {
+                title: translate('Doctor Note Added'),
+                body: translate('Your doctor added notes to your INR report.'),
+                data,
+              }
+            : {
+                title: translate('Report Reviewed'),
+                body: translate('Your doctor reviewed your INR report.'),
+                data,
+              }
+        }
         case 'INSTRUCTIONS_UPDATED':
           return {
             title: translate('Care Instructions Updated'),
@@ -889,6 +903,8 @@ export async function processNotificationDelivery(deliveryId: string): Promise<{
       notificationId: String(delivery.notification_id),
       type: parent.type,
       changeType: parentDataRecord?.change_type,
+      reviewOutcome: parentDataRecord?.review_outcome,
+      changedFields: parentDataRecord?.changed_fields,
       recipientUserType: recipient.user_type,
       language: recipient.preferred_locale,
       copy: key => translateTemplate(recipient.user_type === 'ADMIN' ? 'en' : recipient.preferred_locale, key, copy(key)),

@@ -598,8 +598,8 @@ const propertyDefaults = <String, String>{
   "notification.missed.doctor": "A patient on your roster has missed {count} scheduled doses in the last {days} days.",
   "notification.dosageUpdated.title": "Dosage updated",
   "notification.dosageUpdated.message": "Your weekly dosage plan was updated by your doctor.",
-  "notification.reportUpdated.title": "Report updated",
-  "notification.reportUpdated.message": "Your uploaded INR report has new doctor notes or status updates.",
+  "notification.reportUpdated.title": "Doctor note added",
+  "notification.reportUpdated.message": "Your doctor added notes to your INR report.",
   "notification.reviewUpdated.title": "Next review updated",
   "notification.reviewUpdated.message": "Your next review date was updated to {date}.",
   "notification.instructionsUpdated.title": "Instructions updated",
@@ -891,4 +891,6 @@ const propertyDefaults = <String, String>{
   "text.inr_trend_year": "Last 12 months",
   "text.inr_trend_empty": "No INR results in this period.",
   "text.inr_trend_range": "{start} to {end}\nResults: {count}",
+  "notification.reportReviewed.title": "Report reviewed",
+  "notification.reportReviewed.message": "Your doctor reviewed your INR report.",
 };

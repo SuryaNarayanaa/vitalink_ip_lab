@@ -70,18 +70,17 @@ class AppProperties extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> selectLanguage(String code) async {
     if (_admin || !languageNames.containsKey(code)) return;
+    _deviceLanguage = code;
     if (hasAccount) {
       _accountLanguage = code;
     } else {
-      _deviceLanguage = code;
       _explicitChoice = true;
     }
     _changed();
-    if (!hasAccount) {
-      try {
-        await _preferences?.setString(_languageKey, code);
-      } catch (_) { /* Device storage can be disabled on web. */ }
-    }
+    try {
+      _preferences ??= await SharedPreferences.getInstance();
+      await _preferences?.setString(_languageKey, code);
+    } catch (_) { /* Device storage can be disabled on web. */ }
   }
 
   void setAdminChallenge(bool active) {
@@ -286,6 +285,7 @@ class AppCopy {
       case 'reassigned':
       case 'dosageUpdated':
       case 'reportUpdated':
+      case 'reportReviewed':
       case 'reviewUpdated':
       case 'instructionsUpdated':
         final key = 'notification.$template.$field';

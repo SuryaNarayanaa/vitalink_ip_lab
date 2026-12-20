@@ -205,7 +205,7 @@ export async function runClinicalReminderPass(now = new Date()): Promise<Reminde
           user_type: 'PATIENT',
           is_active: true,
         })
-          .select('_id profile_id user_type is_active preferred_locale')
+          .select('_id profile_id user_type is_active preferred_locale login_id')
           .lean(),
         assignedDoctorIds.length > 0
           ? User.find({
@@ -321,9 +321,18 @@ export async function runClinicalReminderPass(now = new Date()): Promise<Reminde
                   message: userId === patientUserId
                     ? copy('notification.missed.patient', { count: missed, days: config.missedDoseEscalationWindowDays }, language)
                     : copy('notification.missed.doctor', { count: missed, days: config.missedDoseEscalationWindowDays }, language),
-                  data: { route: userId === patientUserId ? 'patient-take-dosage' : 'doctor-dashboard', patientId, reminderType: 'missed-dose', dueWindow,
+                  data: {
+                    route: userId === patientUserId ? 'patient-take-dosage' : 'doctor-dashboard',
+                    patientId,
+                    ...(userId !== patientUserId && patientUser.login_id
+                      ? { patient_op: String(patientUser.login_id) }
+                      : {}),
+                    reminderType: 'missed-dose',
+                    dueWindow,
                     template_key: userId === patientUserId ? 'missed.patient' : 'missed.doctor',
-                    count: String(missed), days: String(config.missedDoseEscalationWindowDays) },
+                    count: String(missed),
+                    days: String(config.missedDoseEscalationWindowDays),
+                  },
                   deliveryValidUntil,
                   expiresAt,
                 })

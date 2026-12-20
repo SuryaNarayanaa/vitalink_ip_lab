@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:frontend/app/routers.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tanstack_query/flutter_tanstack_query.dart';
@@ -11,6 +12,7 @@ import 'package:frontend/core/query/patient_query_keys.dart';
 import 'package:frontend/core/widgets/common/api_error_state.dart';
 import 'package:frontend/core/widgets/common/page_skeleton.dart';
 import 'package:frontend/features/doctor/data/doctor_repository.dart';
+import 'package:frontend/features/notifications/notification_destination.dart';
 import 'package:frontend/features/patient/data/patient_repository.dart';
 
 class NotificationCenterPage extends StatefulWidget {
@@ -296,13 +298,20 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                                       }
                                       final item = filteredNotifications[index];
                                       final id = item['id']?.toString() ?? '';
+                                      final destination =
+                                          resolveNotificationDestination(
+                                            item,
+                                            forDoctor: widget.forDoctor,
+                                          );
                                       return _NotificationTile(
                                         item: item,
+                                        destination: destination,
                                         isBusy:
                                             id.isNotEmpty &&
                                             _markingIds.contains(id),
-                                        onTap: () => _markSingleAsReadIfNeeded(
+                                        onTap: () => _handleNotificationTap(
                                           item,
+                                          destination,
                                           refreshAll,
                                         ),
                                       );
@@ -318,14 +327,36 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
     );
   }
 
-  Future<void> _markSingleAsReadIfNeeded(
+  Future<void> _handleNotificationTap(
+    Map<String, dynamic> item,
+    NotificationDestination? destination,
+    Future<void> Function() refetch,
+  ) async {
+    final markedOk = await _markSingleAsReadIfNeeded(item, refetch);
+    if (!markedOk || destination == null || !mounted) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop(destination);
+      return;
+    }
+    final targetRoute = widget.forDoctor
+        ? AppRoutes.doctorDashboard
+        : AppRoutes.patient;
+    await navigator.pushNamedAndRemoveUntil(
+      targetRoute,
+      (_) => false,
+      arguments: destination,
+    );
+  }
+
+  Future<bool> _markSingleAsReadIfNeeded(
     Map<String, dynamic> item,
     Future<void> Function() refetch,
   ) async {
-    if (item['isRead'] == true) return;
+    if (item['isRead'] == true) return true;
     final id = item['id']?.toString() ?? '';
-    if (id.isEmpty) return;
-    if (_markingIds.contains(id)) return;
+    if (id.isEmpty) return true;
+    if (_markingIds.contains(id)) return false;
 
     setState(() => _markingIds.add(id));
     try {
@@ -336,6 +367,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
       }
       await _invalidateNotificationKeys();
       await refetch();
+      return true;
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -346,6 +378,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
           ),
         );
       }
+      return false;
     } finally {
       if (mounted) {
         setState(() => _markingIds.remove(id));
@@ -399,10 +432,12 @@ class _NotificationTile extends StatelessWidget {
   const _NotificationTile({
     required this.item,
     required this.onTap,
+    this.destination,
     this.isBusy = false,
   });
 
   final Map<String, dynamic> item;
+  final NotificationDestination? destination;
   final VoidCallback onTap;
   final bool isBusy;
 
@@ -526,6 +561,44 @@ class _NotificationTile extends StatelessWidget {
               children: [
                 _PriorityChip(priority: priority),
                 const Spacer(),
+                if (destination != null) ...[
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF2FF),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              destination!.actionLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF4338CA),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 13.5,
+                            color: Color(0xFF4338CA),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Icon(
                   isRead ? Icons.drafts_outlined : Icons.markunread_outlined,
                   size: 15,

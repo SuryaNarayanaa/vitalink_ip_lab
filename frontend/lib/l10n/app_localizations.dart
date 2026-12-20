@@ -1735,13 +1735,13 @@ abstract class AppLocalizations {
   /// No description provided for @uiNotificationReportupdatedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Report updated'**
+  /// **'Doctor note added'**
   String get uiNotificationReportupdatedTitle;
 
   /// No description provided for @uiNotificationReportupdatedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Your uploaded INR report has new doctor notes or status updates.'**
+  /// **'Your doctor added notes to your INR report.'**
   String get uiNotificationReportupdatedMessage;
 
   /// No description provided for @uiNotificationReviewupdatedTitle.
@@ -4364,6 +4364,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 second} other{{count} seconds}}'**
   String secondCount(int count);
+
+  /// No description provided for @pushDoctorNoteAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Doctor Note Added'**
+  String get pushDoctorNoteAdded;
+
+  /// No description provided for @pushYourDoctorAddedNotesToYourInrReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Your doctor added notes to your INR report.'**
+  String get pushYourDoctorAddedNotesToYourInrReport;
+
+  /// No description provided for @uiNotificationReportreviewedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report reviewed'**
+  String get uiNotificationReportreviewedTitle;
+
+  /// No description provided for @uiNotificationReportreviewedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your doctor reviewed your INR report.'**
+  String get uiNotificationReportreviewedMessage;
+
+  /// No description provided for @uxOnePending.
+  ///
+  /// In en, this message translates to:
+  /// **'1 pending'**
+  String get uxOnePending;
+
+  /// No description provided for @uxCountPending.
+  ///
+  /// In en, this message translates to:
+  /// **'{value1} pending'**
+  String uxCountPending(String value1);
+
+  /// No description provided for @uxAttachReportOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach report (optional)'**
+  String get uxAttachReportOptional;
+
+  /// No description provided for @uxAwaitingDoctorReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting doctor review'**
+  String get uxAwaitingDoctorReview;
+
+  /// No description provided for @uxChangeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Change date'**
+  String get uxChangeDate;
+
+  /// No description provided for @uxChooseDayOnCalendarToSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a day on the calendar to save.'**
+  String get uxChooseDayOnCalendarToSave;
+
+  /// No description provided for @uxCurrentReviewDateValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Current review date: {value1}'**
+  String uxCurrentReviewDateValue(String value1);
+
+  /// No description provided for @uxDosageHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Dosage history'**
+  String get uxDosageHistory;
+
+  /// No description provided for @uxDosesNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Doses not recorded'**
+  String get uxDosesNotRecorded;
+
+  /// No description provided for @uxMarkRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark read'**
+  String get uxMarkRead;
+
+  /// No description provided for @uxNoPatientsMatchYourSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'No patients match your search.'**
+  String get uxNoPatientsMatchYourSearch;
+
+  /// No description provided for @uxNoUnrecordedDosesLast7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'No unrecorded doses in the last 7 days'**
+  String get uxNoUnrecordedDosesLast7Days;
+
+  /// No description provided for @uxNotesSavedReportStillAwaitsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes saved. Report still awaits review.'**
+  String get uxNotesSavedReportStillAwaitsReview;
+
+  /// No description provided for @uxOpenInrForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Open INR form'**
+  String get uxOpenInrForm;
+
+  /// No description provided for @uxOpenPatientChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Open patient chart'**
+  String get uxOpenPatientChart;
+
+  /// No description provided for @uxOpenPatientQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Open patient queue'**
+  String get uxOpenPatientQueue;
+
+  /// No description provided for @uxOpenTodaysDose.
+  ///
+  /// In en, this message translates to:
+  /// **'Open today\'s dose'**
+  String get uxOpenTodaysDose;
+
+  /// No description provided for @uxOpenUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open update'**
+  String get uxOpenUpdate;
+
+  /// No description provided for @uxRecordedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded today'**
+  String get uxRecordedToday;
+
+  /// No description provided for @uxReportNotesUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Report notes updated'**
+  String get uxReportNotesUpdated;
+
+  /// No description provided for @uxReviewReportsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Review reports ({value1})'**
+  String uxReviewReportsCount(String value1);
+
+  /// No description provided for @uxReviewDateShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Review {value1}'**
+  String uxReviewDateShort(String value1);
+
+  /// No description provided for @uxSaveAndMarkReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and mark reviewed'**
+  String get uxSaveAndMarkReviewed;
+
+  /// No description provided for @uxSaveDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Save date'**
+  String get uxSaveDate;
+
+  /// No description provided for @uxSaveNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Save notes'**
+  String get uxSaveNotes;
+
+  /// No description provided for @uxSaveNotesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Save notes only'**
+  String get uxSaveNotesOnly;
+
+  /// No description provided for @uxSavingNotesOnlyKeepsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving notes only keeps this report pending. Use Save and mark reviewed to complete review.'**
+  String get uxSavingNotesOnlyKeepsPending;
+
+  /// No description provided for @uxSearchingAllAssignedPatients.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching all assigned patients'**
+  String get uxSearchingAllAssignedPatients;
+
+  /// No description provided for @uxSelectedDateValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected date: {value1}'**
+  String uxSelectedDateValue(String value1);
+
+  /// No description provided for @uxUnrecordedDosesLast7DaysSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecorded doses from the last 7 days.\nTap a date to record it as taken.'**
+  String get uxUnrecordedDosesLast7DaysSubtitle;
+
+  /// No description provided for @uxViewCarePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'View care plan'**
+  String get uxViewCarePlan;
+
+  /// No description provided for @uxViewCareTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'View care team'**
+  String get uxViewCareTeam;
+
+  /// No description provided for @uxViewInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'View instructions'**
+  String get uxViewInstructions;
+
+  /// No description provided for @uxViewPrescription.
+  ///
+  /// In en, this message translates to:
+  /// **'View prescription'**
+  String get uxViewPrescription;
+
+  /// No description provided for @uxViewReportFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'View report feedback'**
+  String get uxViewReportFeedback;
+
+  /// No description provided for @uxViewReviewDate.
+  ///
+  /// In en, this message translates to:
+  /// **'View review date'**
+  String get uxViewReviewDate;
+
+  /// No description provided for @uxCountNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'{value1} not recorded'**
+  String uxCountNotRecorded(String value1);
 }
 
 class _AppLocalizationsDelegate

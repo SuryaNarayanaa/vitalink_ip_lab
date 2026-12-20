@@ -178,4 +178,22 @@ void main() {
     await tester.pump();
     expect(find.byType(PopupMenuButton<String>), findsNothing);
   });
+
+  testWidgets('LanguagePicker profileTile renders aligned profile row with divider', (tester) async {
+    await tester.pumpWidget(
+      AppPropertyScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: const [LanguagePicker(profileTile: true)],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+  });
 }

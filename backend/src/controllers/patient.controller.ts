@@ -31,7 +31,7 @@ import { MalwareScanError } from '@alias/services/malware-scan.service'
 import { FileAssetPurpose, FileAssetStatus } from '@alias/models/fileasset.model'
 import { compensateFileAsset, resolveAssetDownloadUrl, resolveAssetDownloadUrls, retireReplacedFileAsset, uploadTrackedFile } from '@alias/services/fileasset.service'
 import { config } from '@alias/config'
-import { buildDoseHistory } from '@alias/services/doctor-attention.service'
+import { buildDoseHistory, doseRecordForDay } from '@alias/services/doctor-attention.service'
 import {
 	calendarDateKeyInTimeZone,
 	formatDDMMYYYY,
@@ -49,7 +49,13 @@ import { resolveStreamUserOrThrow } from '@alias/services/notification-stream-au
 import type { AuthUserSnapshot } from '@alias/types/auth-user'
 
 type DoctorUpdateEvent = {
-	data?: {template_key: string; doctor?: string; date?: string}
+	data?: {
+		template_key?: string
+		doctor?: string
+		date?: string
+		report_id?: string
+		review_outcome?: string
+	}
 	_id: string
 	title: string
 	message: string
@@ -317,25 +323,33 @@ const notifyDoctorOfInrReport = async (input: {
 	}
 }
 
-const mapNotificationToDoctorUpdateEvent = (notification: any): DoctorUpdateEvent => ({
-	_id: String(notification?._id ?? ''),
-	title: notification?.title ?? 'Doctor update',
-	message: notification?.message ?? '',
-	change_type: notification?.data?.change_type ?? 'DOCTOR_UPDATE',
-	data: notification?.data?.template_key ? {
-		template_key: notification.data.template_key,
-		date: notification.data.date,
-		doctor: notification.data.doctor,
-	} : undefined,
-	changed_fields: Array.isArray(notification?.data?.changed_fields)
-		? notification.data.changed_fields
-		: typeof notification?.data?.changed_fields === 'string'
-			? notification.data.changed_fields.split(',').map((s: string) => s.trim()).filter(Boolean)
-			: [],
-	is_read: notification?.is_read === true,
-	created_at: notification?.createdAt ? new Date(notification.createdAt) : new Date(0),
-	changed_by_doctor_id: notification?.data?.changed_by_doctor_id,
-})
+const mapNotificationToDoctorUpdateEvent = (notification: any): DoctorUpdateEvent => {
+	const rawData = notification?.data
+	const mappedData = rawData && (rawData.template_key || rawData.report_id || rawData.review_outcome)
+		? {
+			...(rawData.template_key ? { template_key: rawData.template_key } : {}),
+			...(rawData.date ? { date: rawData.date } : {}),
+			...(rawData.doctor ? { doctor: rawData.doctor } : {}),
+			...(rawData.report_id ? { report_id: String(rawData.report_id) } : {}),
+			...(rawData.review_outcome ? { review_outcome: String(rawData.review_outcome) } : {}),
+		}
+		: undefined
+	return {
+		_id: String(notification?._id ?? ''),
+		title: notification?.title ?? 'Doctor update',
+		message: notification?.message ?? '',
+		change_type: rawData?.change_type ?? 'DOCTOR_UPDATE',
+		data: mappedData,
+		changed_fields: Array.isArray(rawData?.changed_fields)
+			? rawData.changed_fields
+			: typeof rawData?.changed_fields === 'string'
+				? rawData.changed_fields.split(',').map((s: string) => s.trim()).filter(Boolean)
+				: [],
+		is_read: notification?.is_read === true,
+		created_at: notification?.createdAt ? new Date(notification.createdAt) : new Date(0),
+		changed_by_doctor_id: rawData?.changed_by_doctor_id,
+	}
+}
 
 const mapNotificationToAppNotificationItem = (notification: any): AppNotificationItem => ({
 	_id: String(notification?._id ?? ''),
@@ -395,6 +409,7 @@ const homeFields = {
 	'medical_config.target_inr': 1, 'medical_config.next_review_date': 1, 'medical_config.instructions': 1,
 	'inr_history._id': 1, 'inr_history.test_date': 1, 'inr_history.uploaded_at': 1,
 	'inr_history.inr_value': 1, 'inr_history.notes': 1, 'inr_history.is_critical': 1,
+	'inr_history.review_status': 1,
 }
 
 // Scope the read to the authenticated profile and hospital. Each join returns
@@ -403,12 +418,24 @@ async function getPatientHome(req: Request) {
 	const user = await getPatientUserOrThrow(req.user.user_id, 'Patient not found', req.authUser)
 	const hospitalId = req.authUser?.hospital_id
 	if (!hospitalId || !user.profile_id) throw new ApiError(StatusCodes.FORBIDDEN, 'Hospital access required')
+	const todayKey = clinicalDateKey(new Date())
+	const todayUtc = utcDateFromKey(todayKey)
+	const tomorrowUtc = nextUtcDay(todayUtc)
 	const [row] = await PatientProfile.aggregate([
 		{ $match: {
 			_id: new mongoose.Types.ObjectId(user.profile_id),
 			hospital_id: new mongoose.Types.ObjectId(hospitalId),
 		} },
-		{ $project: homeFields },
+		{ $project: {
+			...homeFields,
+			_today_taken: {
+				$filter: {
+					input: { $ifNull: ['$medical_config.taken_doses', []] },
+					as: 'dose',
+					cond: { $and: [{ $gte: ['$$dose', todayUtc] }, { $lt: ['$$dose', tomorrowUtc] }] },
+				},
+			},
+		} },
 		{ $lookup: {
 			from: User.collection.name,
 			localField: '_id', foreignField: 'profile_id',
@@ -436,17 +463,37 @@ async function getPatientHome(req: Request) {
 		} },
 	])
 	if (!row) throw new ApiError(StatusCodes.NOT_FOUND, 'Patient not found')
-	const { account, doctor, doctorProfile, ...fields } = row
+	const { account, doctor, doctorProfile, _today_taken, ...fields } = row
 	const assigned = doctorProfile[0]
 	if (assigned && String(assigned.hospital_id) !== hospitalId) {
 		throw new ApiError(StatusCodes.FORBIDDEN, 'Cross-tenant doctor profile access is not allowed')
 	}
 	// Retain Mongoose defaults for legacy chart entries and weekly schedules.
 	const profile = PatientProfile.hydrate(fields, homeFields).toObject()
-	return { ...account, profile_id: {
-		...profile,
-		assigned_doctor_id: doctor.length ? { ...doctor[0], profile_id: assigned ?? null } : null,
-	} }
+	const todayDose = {
+		...doseRecordForDay(
+			{
+				medical_config: {
+					therapy_start_date: profile.medical_config?.therapy_start_date,
+					taken_doses: Array.isArray(_today_taken) ? _today_taken : [],
+				},
+				weekly_dosage: profile.weekly_dosage,
+			},
+			todayKey,
+			todayKey,
+		),
+		timezone: config.dosageReminderTimezone,
+	}
+	return {
+		patient: {
+			...account,
+			profile_id: {
+				...profile,
+				assigned_doctor_id: doctor.length ? { ...doctor[0], profile_id: assigned ?? null } : null,
+			},
+		},
+		today_dose: todayDose,
+	}
 }
 
 const fullDoctorProfileFields = {
@@ -456,9 +503,9 @@ const fullDoctorProfileFields = {
 
 export const getProfile = asyncHandler(async (req: Request, res: Response) => {
 	if (req.query.view === 'home') {
-		const patient = await getPatientHome(req)
+		const { patient, today_dose } = await getPatientHome(req)
 		setNoStore(res)
-		res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', { patient }))
+		res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched successfully', { patient, today_dose }))
 		return
 	}
 	const userIdStr = String(req.user.user_id)

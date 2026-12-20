@@ -8,6 +8,8 @@ import 'package:frontend/app/routers.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
 import 'package:frontend/core/query/patient_query_keys.dart';
 import 'package:frontend/core/widgets/index.dart';
+import 'package:frontend/features/notifications/notification_destination.dart';
+import 'package:frontend/features/patient/data/patient_repository.dart';
 import 'package:frontend/features/patient/patient_health_reports_page.dart';
 import 'package:frontend/features/patient/patient_page.dart';
 import 'package:frontend/features/patient/patient_profile_page.dart';
@@ -54,8 +56,17 @@ bool shouldShowSystemAnnouncementPopup({
 
 class PatientDashboardShellPage extends StatefulWidget {
   final int initialTabIndex;
+  final PatientNotificationDestination? initialDestination;
+  final PatientRepository? repository;
+  final DoctorUpdateRealtimeService? realtimeService;
 
-  const PatientDashboardShellPage({super.key, this.initialTabIndex = 0});
+  const PatientDashboardShellPage({
+    super.key,
+    this.initialTabIndex = 0,
+    this.initialDestination,
+    this.repository,
+    this.realtimeService,
+  });
 
   @override
   State<PatientDashboardShellPage> createState() =>
@@ -75,14 +86,19 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
   /// Keep built tab widgets so revisiting a tab preserves local UI state.
   final _tabs = PortalTabs(_tabCount);
   final List<Widget?> _tabCache = List<Widget?>.filled(_tabCount, null);
-  int? _lastObservedUnreadCount;
-  int? _lastPromptedUnreadCount;
   Timer? _unreadRefreshTimer;
-  bool _popupScheduled = false;
   bool _announcementPopupScheduled = false;
   final Set<String> _seenAnnouncementIds = <String>{};
-  final DoctorUpdateRealtimeService _realtimeService =
-      DoctorUpdateRealtimeService();
+  String? _homeFocusSection;
+  int _homeFocusNonce = 0;
+  String? _inrHighlightReportId;
+  int _inrFocusNonce = 0;
+  int _unreadDoctorUpdatesCount = 0;
+  Map<String, dynamic>? _latestDoctorUpdate;
+  late final PatientRepository _patientRepository =
+      widget.repository ?? AppDependencies.patientRepository;
+  late final DoctorUpdateRealtimeService _realtimeService =
+      widget.realtimeService ?? DoctorUpdateRealtimeService();
 
   static const Duration _unreadFallbackInterval = Duration(minutes: 2);
 
@@ -90,7 +106,13 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _currentNavIndex = widget.initialTabIndex.clamp(0, _tabCount - 1);
+    final dest = widget.initialDestination;
+    _currentNavIndex = (dest?.tabIndex ?? widget.initialTabIndex).clamp(
+      0,
+      _tabCount - 1,
+    );
+    _homeFocusSection = dest?.focusSection;
+    _inrHighlightReportId = dest?.highlightReportId;
     _activateTab(_currentNavIndex);
     _startUnreadRefreshTimer();
     unawaited(
@@ -162,6 +184,41 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
       // heavy tab trees (and their network queries).
       return const SizedBox.expand();
     }
+    // Home and Update INR accept live notification focus/banner updates while
+    // keeping their State alive via stable keys.
+    if (index == 0) {
+      return KeyedSubtree(
+        key: const ValueKey<String>('patient-shell-tab-0'),
+        child: PatientPage(
+          embedInShell: true,
+          repository: _patientRepository,
+          onTabChanged: _onNavChanged,
+          focusSection: _homeFocusSection,
+          focusNonce: _homeFocusNonce,
+          unreadDoctorUpdatesCount: _unreadDoctorUpdatesCount,
+          latestDoctorUpdate: _latestDoctorUpdate,
+          onOpenDoctorUpdate: _latestDoctorUpdate != null
+              ? () => unawaited(_openLatestDoctorUpdate(_latestDoctorUpdate!))
+              : null,
+          onDismissDoctorUpdate: _latestDoctorUpdate != null
+              ? () => unawaited(_dismissLatestDoctorUpdate(_latestDoctorUpdate!))
+              : null,
+          onOpenAllUpdates: () => unawaited(_openNotificationsCenter()),
+        ),
+      );
+    }
+    if (index == 1) {
+      return KeyedSubtree(
+        key: const ValueKey<String>('patient-shell-tab-1'),
+        child: PatientUpdateINRPage(
+          embedInShell: true,
+          repository: _patientRepository,
+          onTabChanged: _onNavChanged,
+          highlightReportId: _inrHighlightReportId,
+          focusNonce: _inrFocusNonce,
+        ),
+      );
+    }
     return _tabCache[index] ??= KeyedSubtree(
       key: ValueKey<String>('patient-shell-tab-$index'),
       child: _createTab(index),
@@ -170,65 +227,114 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
 
   Widget _createTab(int index) {
     switch (index) {
-      case 1:
-        return PatientUpdateINRPage(
-          embedInShell: true,
-          onTabChanged: _onNavChanged,
-        );
       case 2:
         return PatientTakeDosagePage(
           embedInShell: true,
+          repository: _patientRepository,
           onTabChanged: _onNavChanged,
         );
       case 3:
         return PatientHealthReportsPage(
           embedInShell: true,
+          repository: _patientRepository,
           onTabChanged: _onNavChanged,
         );
       case 4:
         return PatientProfilePage(
           embedInShell: true,
+          repository: _patientRepository,
           onTabChanged: _onNavChanged,
         );
-      case 0:
       default:
-        return PatientPage(embedInShell: true, onTabChanged: _onNavChanged);
+        return const SizedBox.expand();
     }
+  }
+
+  Future<void> _openNotificationsCenter() async {
+    final result = await Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.patientNotifications);
+    _refreshUnreadUpdates();
+    _refreshNotificationsUnread();
+    if (result is PatientNotificationDestination && mounted) {
+      _applyPatientDestination(result);
+    }
+  }
+
+  void _applyPatientDestination(PatientNotificationDestination destination) {
+    final clamped = destination.tabIndex.clamp(0, _tabCount - 1);
+    setState(() {
+      _currentNavIndex = clamped;
+      _activateTab(clamped);
+      if (clamped == 0) {
+        _homeFocusSection = destination.focusSection;
+        _homeFocusNonce++;
+      } else if (clamped == 1) {
+        _inrHighlightReportId = destination.highlightReportId;
+        _inrFocusNonce++;
+      }
+    });
+  }
+
+  Future<void> _openLatestDoctorUpdate(Map<String, dynamic> update) async {
+    final normalized = <String, dynamic>{
+      ...update,
+      'type': 'DOCTOR_UPDATE',
+      'changeType': update['change_type'] ?? update['changeType'],
+    };
+    final destination = resolveNotificationDestination(
+      normalized,
+      forDoctor: false,
+    );
+    await _dismissLatestDoctorUpdate(update);
+    if (!mounted) return;
+    if (destination is PatientNotificationDestination) {
+      _applyPatientDestination(destination);
+    } else {
+      await _openNotificationsCenter();
+    }
+  }
+
+  Future<void> _dismissLatestDoctorUpdate(Map<String, dynamic> update) async {
+    final id = (update['_id'] ?? update['id'])?.toString().trim() ?? '';
+    if (id.isNotEmpty) {
+      try {
+        await _patientRepository.markDoctorUpdateAsRead(id);
+      } catch (_) {
+        // Keep navigation responsive; refresh will reconcile read state.
+      }
+    }
+    _refreshUnreadUpdates();
+    _refreshNotificationsUnread();
   }
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    return UseQuery<int>(
-      options: QueryOptions<int>(
+    return UseQuery<Map<String, dynamic>>(
+      options: QueryOptions<Map<String, dynamic>>(
         queryKey: PatientQueryKeys.doctorUpdatesUnread(),
         refetchOnWindowFocus: false,
-        queryFn: () async {
-          final summary = await AppDependencies.patientRepository
-              .getDoctorUpdatesSummary();
-          return (summary['unread_count'] as num?)?.toInt() ?? 0;
-        },
+        queryFn: _patientRepository.getDoctorUpdatesSummary,
       ),
       builder: (context, updatesQuery) {
-        final fetchedUnread = updatesQuery.data;
+        final summary = updatesQuery.data;
         final unreadDoctorUpdates =
-            fetchedUnread ?? _lastObservedUnreadCount ?? 0;
-        if (fetchedUnread != null &&
-            fetchedUnread != _lastObservedUnreadCount) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            _maybeShowUnreadPopup(fetchedUnread);
-          });
-        }
+            (summary?['unread_count'] as num?)?.toInt() ?? 0;
+        final rawLatest = summary?['latest'];
+        final latestMap = rawLatest is Map
+            ? Map<String, dynamic>.from(rawLatest)
+            : null;
+        _unreadDoctorUpdatesCount = unreadDoctorUpdates;
+        _latestDoctorUpdate = (latestMap != null && latestMap['is_read'] != true)
+            ? latestMap
+            : null;
 
         return UseQuery<int>(
           options: QueryOptions<int>(
             queryKey: PatientQueryKeys.notificationsUnread(),
             refetchOnWindowFocus: false,
-            queryFn: () async {
-              return AppDependencies.patientRepository
-                  .getNotificationsUnreadCount();
-            },
+            queryFn: _patientRepository.getNotificationsUnreadCount,
           ),
           builder: (context, notificationsQuery) {
             final unreadNotifications = notificationsQuery.data ?? 0;
@@ -239,13 +345,7 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
               onNavChanged: _onNavChanged,
               unreadDoctorUpdatesCount: unreadDoctorUpdates,
               notificationBadgeCount: unreadNotifications,
-              onNotificationPressed: () async {
-                await Navigator.of(
-                  context,
-                ).pushNamed(AppRoutes.patientNotifications);
-                _refreshUnreadUpdates();
-                _refreshNotificationsUnread();
-              },
+              onNotificationPressed: () => unawaited(_openNotificationsCenter()),
               bodyDecoration: _currentNavIndex == 4
                   ? const BoxDecoration(color: ProfilePalette.canvas)
                   : _portalBodyDecoration,
@@ -274,77 +374,11 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
     }
     setState(() {
       _currentNavIndex = clamped;
+      if (clamped == 1) {
+        _inrHighlightReportId = null;
+        _inrFocusNonce++;
+      }
       _activateTab(clamped);
-    });
-  }
-
-  void _maybeShowUnreadPopup(int unreadCount) {
-    if (unreadCount == _lastObservedUnreadCount) {
-      return;
-    }
-    if (unreadCount <= 0) {
-      _lastObservedUnreadCount = unreadCount;
-      _lastPromptedUnreadCount = null;
-      return;
-    }
-
-    final previousUnread = _lastObservedUnreadCount;
-    _lastObservedUnreadCount = unreadCount;
-    if (_lastPromptedUnreadCount == unreadCount) {
-      return;
-    }
-
-    if (!shouldShowUnreadUpdatesPopup(
-      unreadCount: unreadCount,
-      previousUnreadCount: previousUnread,
-      popupScheduled: _popupScheduled || _announcementPopupScheduled,
-    )) {
-      return;
-    }
-
-    _popupScheduled = true;
-    _lastPromptedUnreadCount = unreadCount;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(AppCopy.text('text.new_doctor_updates_9bf78676')),
-          content: Text(
-            unreadCount == 1
-                ? AppCopy.text('text.you_have_1_unread_doctor_update_9c99f3be')
-                : AppCopy.text(
-                    'text.you_have_value1_unread_doctor_updates_dc0fdf58',
-                    arguments: {'value1': (unreadCount).toString()},
-                  ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _popupScheduled = false;
-              },
-              child: Text(AppCopy.text('text.later_f7f62b49')),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _popupScheduled = false;
-                unawaited(
-                  Navigator.of(
-                    context,
-                  ).pushNamed(AppRoutes.patientNotifications).then((_) {
-                    _refreshUnreadUpdates();
-                    _refreshNotificationsUnread();
-                  }),
-                );
-              },
-              child: Text(AppCopy.text('text.view_updates_c103f88e')),
-            ),
-          ],
-        );
-      },
-    ).whenComplete(() {
-      _popupScheduled = false;
     });
   }
 
@@ -383,7 +417,7 @@ class _PatientDashboardShellPageState extends State<PatientDashboardShellPage>
     if (!shouldShowSystemAnnouncementPopup(
       notificationId: id,
       notificationType: type,
-      popupScheduled: _popupScheduled || _announcementPopupScheduled,
+      popupScheduled: _announcementPopupScheduled,
       seenNotificationIds: _seenAnnouncementIds,
     )) {
       return;

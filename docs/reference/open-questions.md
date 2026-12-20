@@ -1,5 +1,12 @@
 # Open questions and assumptions
 
+## UX P0/P1 workflow verification, 2026-12-20
+
+P0 and P1 UX workflows (explicit report-review outcomes and notification wording, attention-independent doctor patient search, Patient Home daily dosage recording and contextual doctor update banner, direct `Review report` actions and scannable metrics on doctor cards/table, authenticated notification center and push `notification_id` deep-linking, and streamlined INR entry and direct-calendar review scheduling) were verified with backend TypeScript builds, non-container Jest unit tests, full Flutter widget/unit test runs, and localization/documentation validators. The following remain unverified from this workstation:
+
+- **Database-backed Testcontainers controller suites:** Docker Desktop and a local MongoDB instance were unavailable during this run, so `doctorcontroller.test.ts` and `patientcontroller.test.ts` need rerun against a replica-set MongoDB environment.
+- **Physical-device push and keyboard behavior:** live Android FCM cold-start/background push tap handoff, soft-keyboard auto-focus/docking on physical Android/iOS screens, and real clinician/patient task-time improvements remain unverified.
+
 ## Portal latency, 2026-12-20
 
 Local HTTP timings use synthetic data and a loopback database. Production network latency, Cloud Run startup, database contention and device rendering time still need measurement. The original slow interaction was unspecified.

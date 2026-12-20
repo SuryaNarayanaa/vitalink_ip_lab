@@ -934,11 +934,12 @@ class AppLocalizationsTa extends AppLocalizations {
       'உங்கள் வாராந்திர டோஸ் திட்டம் உங்கள் மருத்துவரால் புதுப்பிக்கப்பட்டது.';
 
   @override
-  String get uiNotificationReportupdatedTitle => 'அறிக்கை புதுப்பிக்கப்பட்டது';
+  String get uiNotificationReportupdatedTitle =>
+      'மருத்துவர் குறிப்பு சேர்க்கப்பட்டது';
 
   @override
   String get uiNotificationReportupdatedMessage =>
-      'உங்கள் பதிவேற்றப்பட்ட INR அறிக்கையில் புதிய மருத்துவர் குறிப்புகள் அல்லது நிலை புதுப்பிப்புகள் உள்ளன.';
+      'உங்கள் மருத்துவர் உங்கள் INR அறிக்கையில் குறிப்புகளைச் சேர்த்துள்ளார்.';
 
   @override
   String get uiNotificationReviewupdatedTitle =>
@@ -2483,5 +2484,153 @@ class AppLocalizationsTa extends AppLocalizations {
       one: '1 விநாடி',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get pushDoctorNoteAdded => 'மருத்துவர் குறிப்பு சேர்க்கப்பட்டது';
+
+  @override
+  String get pushYourDoctorAddedNotesToYourInrReport =>
+      'உங்கள் மருத்துவர் உங்கள் INR அறிக்கையில் குறிப்புகளைச் சேர்த்துள்ளார்.';
+
+  @override
+  String get uiNotificationReportreviewedTitle =>
+      'அறிக்கை மதிப்பாய்வு செய்யப்பட்டது';
+
+  @override
+  String get uiNotificationReportreviewedMessage =>
+      'உங்கள் மருத்துவர் உங்கள் INR அறிக்கையை மதிப்பாய்வு செய்துள்ளார்.';
+
+  @override
+  String get uxOnePending => '1 நிலுவையில் உள்ளது';
+
+  @override
+  String uxCountPending(String value1) {
+    return '$value1 நிலுவையில் உள்ளன';
+  }
+
+  @override
+  String get uxAttachReportOptional =>
+      'அறிக்கையை இணைக்கவும் (விருப்பத்திற்குரியது)';
+
+  @override
+  String get uxAwaitingDoctorReview =>
+      'மருத்துவர் மதிப்பாய்வுக்காகக் காத்திருக்கிறது';
+
+  @override
+  String get uxChangeDate => 'தேதியை மாற்றவும்';
+
+  @override
+  String get uxChooseDayOnCalendarToSave =>
+      'சேமிக்க நாள்காட்டியில் ஒரு நாளைத் தேர்ந்தெடுக்கவும்.';
+
+  @override
+  String uxCurrentReviewDateValue(String value1) {
+    return 'தற்போதைய மதிப்பாய்வு தேதி: $value1';
+  }
+
+  @override
+  String get uxDosageHistory => 'மருந்தளவு வரலாறு';
+
+  @override
+  String get uxDosesNotRecorded => 'பதிவு செய்யப்படாத மருந்தளவுகள்';
+
+  @override
+  String get uxMarkRead => 'படித்ததாகக் குறிக்கவும்';
+
+  @override
+  String get uxNoPatientsMatchYourSearch =>
+      'உங்கள் தேடலுக்குப் பொருந்தும் நோயாளிகள் இல்லை.';
+
+  @override
+  String get uxNoUnrecordedDosesLast7Days =>
+      'கடந்த 7 நாட்களில் பதிவு செய்யப்படாத மருந்தளவுகள் இல்லை';
+
+  @override
+  String get uxNotesSavedReportStillAwaitsReview =>
+      'குறிப்புகள் சேமிக்கப்பட்டன. அறிக்கை இன்னும் மதிப்பாய்வுக்காகக் காத்திருக்கிறது.';
+
+  @override
+  String get uxOpenInrForm => 'INR படிவத்தைத் திறக்கவும்';
+
+  @override
+  String get uxOpenPatientChart => 'நோயாளி விவரத்தைத் திறக்கவும்';
+
+  @override
+  String get uxOpenPatientQueue => 'நோயாளி வரிசையைத் திறக்கவும்';
+
+  @override
+  String get uxOpenTodaysDose => 'இன்றைய மருந்தளவைத் திறக்கவும்';
+
+  @override
+  String get uxOpenUpdate => 'புதுப்பிப்பைத் திறக்கவும்';
+
+  @override
+  String get uxRecordedToday => 'இன்று பதிவு செய்யப்பட்டது';
+
+  @override
+  String get uxReportNotesUpdated => 'அறிக்கை குறிப்புகள் புதுப்பிக்கப்பட்டன';
+
+  @override
+  String uxReviewReportsCount(String value1) {
+    return 'அறிக்கைகளை மதிப்பாய்வு செய் ($value1)';
+  }
+
+  @override
+  String uxReviewDateShort(String value1) {
+    return 'மதிப்பாய்வு $value1';
+  }
+
+  @override
+  String get uxSaveAndMarkReviewed =>
+      'சேமித்து மதிப்பாய்வு செய்ததாகக் குறிக்கவும்';
+
+  @override
+  String get uxSaveDate => 'தேதியைச் சேமிக்கவும்';
+
+  @override
+  String get uxSaveNotes => 'குறிப்புகளைச் சேமிக்கவும்';
+
+  @override
+  String get uxSaveNotesOnly => 'குறிப்புகளை மட்டும் சேமிக்கவும்';
+
+  @override
+  String get uxSavingNotesOnlyKeepsPending =>
+      'குறிப்புகளை மட்டும் சேமித்தால் இந்த அறிக்கை நிலுவையிலேயே இருக்கும். மதிப்பாய்வை முடிக்க சேமித்து மதிப்பாய்வு செய்ததாகக் குறிக்கவும் என்பதைப் பயன்படுத்தவும்.';
+
+  @override
+  String get uxSearchingAllAssignedPatients =>
+      'ஒதுக்கப்பட்ட அனைத்து நோயாளிகளிலும் தேடப்படுகிறது';
+
+  @override
+  String uxSelectedDateValue(String value1) {
+    return 'தேர்ந்தெடுக்கப்பட்ட தேதி: $value1';
+  }
+
+  @override
+  String get uxUnrecordedDosesLast7DaysSubtitle =>
+      'கடந்த 7 நாட்களில் பதிவு செய்யப்படாத மருந்தளவுகள்.\nஎடுத்துக்கொண்டதாகப் பதிவு செய்ய ஒரு தேதியைத் தட்டவும்.';
+
+  @override
+  String get uxViewCarePlan => 'பராமரிப்புத் திட்டத்தைப் பார்க்கவும்';
+
+  @override
+  String get uxViewCareTeam => 'பராமரிப்புக் குழுவைப் பார்க்கவும்';
+
+  @override
+  String get uxViewInstructions => 'அறிவுறுத்தல்களைப் பார்க்கவும்';
+
+  @override
+  String get uxViewPrescription => 'மருந்துச்சீட்டைப் பார்க்கவும்';
+
+  @override
+  String get uxViewReportFeedback => 'அறிக்கை கருத்தைப் பார்க்கவும்';
+
+  @override
+  String get uxViewReviewDate => 'மதிப்பாய்வு தேதியைப் பார்க்கவும்';
+
+  @override
+  String uxCountNotRecorded(String value1) {
+    return '$value1 பதிவு செய்யப்படவில்லை';
   }
 }

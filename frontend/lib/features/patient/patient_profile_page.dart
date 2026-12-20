@@ -5,15 +5,18 @@ import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/core/di/app_dependencies.dart';
 import 'package:frontend/core/query/patient_query_keys.dart';
 import 'package:frontend/core/widgets/index.dart';
+import 'package:frontend/features/patient/data/patient_repository.dart';
 
 class PatientProfilePage extends StatefulWidget {
   final bool embedInShell;
   final ValueChanged<int>? onTabChanged;
+  final PatientRepository? repository;
 
   const PatientProfilePage({
     super.key,
     this.embedInShell = false,
     this.onTabChanged,
+    this.repository,
   });
 
   @override
@@ -32,7 +35,7 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
         refetchOnWindowFocus: false,
         queryFn: () async {
           // Profile UI only needs profile + recent doctor updates.
-          final repo = AppDependencies.patientRepository;
+          final repo = widget.repository ?? AppDependencies.patientRepository;
           final results = await Future.wait([
             repo.getProfile(),
             repo.getDoctorUpdates(limit: 5),

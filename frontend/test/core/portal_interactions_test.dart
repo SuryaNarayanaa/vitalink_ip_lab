@@ -287,9 +287,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('2026-12-10 · INR 2.4'), findsOneWidget);
 
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save review'));
+      await tester.tap(find.text('Save and mark reviewed'));
       await tester.pumpAndSettle();
 
       expect(find.text('Reviewed · 2026-12-10'), findsOneWidget);
@@ -511,7 +509,7 @@ void main() {
   );
 
   testWidgets(
-    'ReportReviewSheet keeps Save review accessible above keyboard insets',
+    'ReportReviewSheet keeps Save and mark reviewed accessible above keyboard insets',
     (tester) async {
       tester.view.physicalSize = const Size(420, 860);
       tester.view.devicePixelRatio = 1;
@@ -536,7 +534,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final saveRect = tester.getRect(find.text('Save review'));
+      final saveRect = tester.getRect(find.text('Save and mark reviewed'));
       expect(saveRect.bottom, lessThanOrEqualTo(860 - 360));
       expect(tester.takeException(), isNull);
     },

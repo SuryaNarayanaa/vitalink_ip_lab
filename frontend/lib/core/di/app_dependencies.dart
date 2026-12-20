@@ -54,6 +54,7 @@ class AppDependencies {
   }
 
   static void _resetSessionState() {
+    pushNotifications.clearPendingNotificationTap();
     AppProperties.instance.endSession();
     patientRepository.resetSessionState();
     adminAccessController.clear();

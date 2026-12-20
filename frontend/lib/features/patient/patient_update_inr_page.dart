@@ -23,6 +23,9 @@ class PatientUpdateINRPage extends StatefulWidget {
   final bool embedInShell;
   final ValueChanged<int>? onTabChanged;
   final Future<PlatformFile?> Function()? filePicker;
+  final String? highlightReportId;
+  final int focusNonce;
+  final bool autofocusInr;
 
   const PatientUpdateINRPage({
     super.key,
@@ -30,6 +33,9 @@ class PatientUpdateINRPage extends StatefulWidget {
     this.repository,
     this.onTabChanged,
     this.filePicker,
+    this.highlightReportId,
+    this.focusNonce = 0,
+    this.autofocusInr = true,
   });
 
   @override
@@ -42,11 +48,15 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
 
   final TextEditingController _inrValueController = TextEditingController();
   final TextEditingController _testDateController = TextEditingController();
+  final FocusNode _inrFocusNode = FocusNode();
+  final Map<String, GlobalKey> _reportKeys = <String, GlobalKey>{};
 
   final _expanded = <String>{};
   bool _submitting = false;
   double? _progress;
   String? _failure;
+  ({String inrValue, String testDate})? _lastSubmitted;
+  String? _pendingHighlightReportId;
 
   void _onProgress(int sent, int total) {
     if (!mounted || total <= 0) return;
@@ -86,14 +96,70 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
   Uint8List? _selectedFileBytes;
   DateTime _selectedDate = DateTime.now();
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   @override
   void initState() {
     super.initState();
-    _testDateController.text = DateFormat('dd-MM-yyyy', 'en_US').format(_selectedDate);
+    _testDateController.text = DateFormat(
+      'dd-MM-yyyy',
+      'en_US',
+    ).format(_selectedDate);
+    _pendingHighlightReportId = widget.highlightReportId?.trim();
+    if (_pendingHighlightReportId != null &&
+        _pendingHighlightReportId!.isNotEmpty) {
+      _expanded.add(_pendingHighlightReportId!);
+    } else if (widget.autofocusInr) {
+      _requestInrFocus();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PatientUpdateINRPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextHighlight = widget.highlightReportId?.trim();
+    if (nextHighlight != null &&
+        nextHighlight.isNotEmpty &&
+        (nextHighlight != oldWidget.highlightReportId?.trim() ||
+            widget.focusNonce != oldWidget.focusNonce)) {
+      _pendingHighlightReportId = nextHighlight;
+      _expanded.add(nextHighlight);
+      _scrollToHighlightedReport();
+    } else if (widget.focusNonce != oldWidget.focusNonce &&
+        widget.autofocusInr &&
+        (nextHighlight == null || nextHighlight.isEmpty)) {
+      _requestInrFocus();
+    }
+  }
+
+  void _requestInrFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _inrFocusNode.requestFocus();
+    });
+  }
+
+  void _scrollToHighlightedReport() {
+    final targetId = _pendingHighlightReportId;
+    if (targetId == null || targetId.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _pendingHighlightReportId != targetId) return;
+      final ctx = _reportKeys[targetId]?.currentContext;
+      if (ctx == null) return;
+      _pendingHighlightReportId = null;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.12,
+        duration: AppMotion.duration(context, AppMotion.layout),
+        curve: AppMotion.easeOutQuart,
+      );
+    });
   }
 
   @override
   void dispose() {
+    _inrFocusNode.dispose();
     _inrValueController.dispose();
     _testDateController.dispose();
     super.dispose();
@@ -254,6 +320,8 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                 ),
         onSuccess: (data, variables) {
           if (!mounted) return;
+          final submittedInr = variables['inr_value']?.toString().trim() ?? '';
+          final submittedDate = variables['test_date']?.toString().trim() ?? '';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -271,6 +339,11 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
           queryClient.invalidateQueries(PatientQueryKeys.inrHistory());
           setState(() {
             _progress = null;
+            _failure = null;
+            _lastSubmitted = (
+              inrValue: submittedInr,
+              testDate: submittedDate,
+            );
             _inrValueController.clear();
             _selectedFile = null;
             _selectedFileBytes = null;
@@ -439,8 +512,20 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                 PortalLayout.fieldSpacer,
                                 TextFormField(
                                   controller: _inrValueController,
+                                  focusNode: _inrFocusNode,
                                   enabled: !busy,
                                   textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) =>
+                                      _submitReport(mutation),
+                                  onChanged: (_) {
+                                    if (_lastSubmitted != null ||
+                                        _failure != null) {
+                                      setState(() {
+                                        _lastSubmitted = null;
+                                        _failure = null;
+                                      });
+                                    }
+                                  },
                                   scrollPadding: const EdgeInsets.only(
                                     bottom: 88,
                                   ),
@@ -454,13 +539,46 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                   validator: validateUpdateInrValue,
                                 ),
                                 PortalLayout.sectionSpacer,
-                                Text(
-                                  AppCopy.text('text.date_of_test_3748fdec'),
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.black87,
-                                  ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      AppCopy.text('text.date_of_test_3748fdec'),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.black87,
+                                      ),
+                                    ),
+                                    if (_isSameDay(
+                                      _selectedDate,
+                                      DateTime.now(),
+                                    )) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEEF2FF),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFC7D2FE),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          AppCopy.label('Today'),
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF4338CA),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 PortalLayout.fieldSpacer,
                                 TextFormField(
@@ -483,8 +601,8 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                 ),
                                 PortalLayout.sectionSpacer,
                                 Text(
-                                  AppCopy.text('text.upload_document_ed31751d'),
-                                  style: TextStyle(
+                                  AppCopy.label('Attach report (optional)'),
+                                  style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.black87,
@@ -936,6 +1054,100 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                                         )
                                       : const SizedBox(width: double.infinity),
                                 ),
+                                AnimatedSize(
+                                  duration: reduce
+                                      ? Duration.zero
+                                      : AppMotion.state,
+                                  curve: AppMotion.easeOutQuart,
+                                  alignment: Alignment.topCenter,
+                                  child: _lastSubmitted != null
+                                      ? Semantics(
+                                          liveRegion: true,
+                                          child: Container(
+                                            key: const ValueKey(
+                                              'inr-submitted-confirmation',
+                                            ),
+                                            margin: const EdgeInsets.only(
+                                              top: 14,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 12,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFECFDF5),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              border: Border.all(
+                                                color: const Color(0xFF6EE7B7),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.check_circle_rounded,
+                                                  size: 20,
+                                                  color: Color(0xFF059669),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        'INR ${_lastSubmitted!.inrValue} · ${_lastSubmitted!.testDate}',
+                                                        style: const TextStyle(
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: Color(
+                                                            0xFF065F46,
+                                                          ),
+                                                          fontFeatures: [
+                                                            FontFeature.tabularFigures(),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        AppCopy.label(
+                                                          'Awaiting doctor review',
+                                                        ),
+                                                        style: const TextStyle(
+                                                          fontSize: 12.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: Color(
+                                                            0xFF047857,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                IconButton(
+                                                  tooltip: AppCopy.label(
+                                                    'Dismiss',
+                                                  ),
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  onPressed: () => setState(
+                                                    () => _lastSubmitted = null,
+                                                  ),
+                                                  icon: const Icon(
+                                                    Icons.close_rounded,
+                                                    size: 18,
+                                                    color: Color(0xFF065F46),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox(width: double.infinity),
+                                ),
                                 const SizedBox(height: AppSpacing.xl),
                                 if (!keyboard) submit,
                               ],
@@ -1082,6 +1294,9 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
         }
 
         final reports = query.data ?? [];
+        if (_pendingHighlightReportId != null && reports.isNotEmpty) {
+          _scrollToHighlightedReport();
+        }
 
         if (reports.isEmpty) {
           return Container(
@@ -1154,12 +1369,18 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
     final inr = (inrRaw is num) ? inrRaw.toDouble() : 0.0;
     final isCritical = report['isCritical'] == true;
     final status = (report['status'] as String?)?.trim() ?? '';
+    final reviewStatus =
+        (report['reviewStatus'] ?? report['review_status'])?.toString().trim() ??
+        '';
     final notes = (report['notes'] as String?) ?? '';
     final hasNotes = notes.isNotEmpty;
     final fileUrl = (report['fileUrl'] as String?) ?? '';
     final hasFile = fileUrl.isNotEmpty;
     final id = report['id']?.toString() ?? '${report['date']}/$inr';
     final expanded = _expanded.contains(id);
+    final isHighlighted =
+        widget.highlightReportId != null && widget.highlightReportId == id;
+    final cardKey = _reportKeys.putIfAbsent(id, () => GlobalKey());
     final reduce = AppMotion.reduce(context);
     void toggle() {
       if (!reduce) HapticFeedback.selectionClick();
@@ -1168,7 +1389,9 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
       });
     }
 
-    return Semantics(
+    return KeyedSubtree(
+      key: cardKey,
+      child: Semantics(
       expanded: hasFile || hasNotes ? expanded : null,
       child: AnimatedContainer(
         key: ValueKey(id),
@@ -1180,10 +1403,10 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: expanded
-                ? const Color(0xFF6366F1).withValues(alpha: 0.35)
+            color: (expanded || isHighlighted)
+                ? const Color(0xFF6366F1).withValues(alpha: 0.45)
                 : Colors.black.withValues(alpha: 0.08),
-            width: expanded ? 1.4 : 1,
+            width: (expanded || isHighlighted) ? 1.5 : 1,
           ),
           boxShadow: [
             BoxShadow(
@@ -1238,6 +1461,14 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
                         if (status.isNotEmpty && !isCritical) ...[
                           const SizedBox(width: 8),
                           _buildStatusChip(status),
+                        ],
+                        if (reviewStatus == 'pending') ...[
+                          const SizedBox(width: 8),
+                          _buildReviewStatusChip(reviewed: false),
+                        ] else if (reviewStatus == 'reviewed' &&
+                            status.toLowerCase() != 'reviewed') ...[
+                          const SizedBox(width: 8),
+                          _buildReviewStatusChip(reviewed: true),
                         ],
                         if (isCritical) ...[
                           const SizedBox(width: 8),
@@ -1492,6 +1723,44 @@ class _PatientUpdateINRPageState extends State<PatientUpdateINRPage> {
             ),
           ),
         ),
+      ),
+    ),
+    );
+  }
+
+  Widget _buildReviewStatusChip({required bool reviewed}) {
+    final bgColor = reviewed
+        ? const Color(0xFFECFDF5)
+        : const Color(0xFFEEF2FF);
+    final fgColor = reviewed
+        ? const Color(0xFF065F46)
+        : const Color(0xFF4338CA);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            reviewed ? Icons.verified_rounded : Icons.schedule_rounded,
+            size: 13.5,
+            color: fgColor,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            reviewed
+                ? AppCopy.label('Reviewed')
+                : AppCopy.label('Awaiting doctor review'),
+            style: TextStyle(
+              color: fgColor,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        ],
       ),
     );
   }

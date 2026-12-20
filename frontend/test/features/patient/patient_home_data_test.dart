@@ -33,6 +33,12 @@ class _HomeClient extends ApiClient {
 
 Map<String, dynamic> _profile(double value) => {
   'data': {
+    'today_dose': {
+      'date': '2026-10-03',
+      'amount': 2.5,
+      'state': 'pending',
+      'timezone': 'Asia/Kolkata',
+    },
     'patient': {
       'login_id': 'OP1',
       'profile_id': {
@@ -47,6 +53,7 @@ Map<String, dynamic> _profile(double value) => {
             'uploaded_at': '2026-10-03',
             'inr_value': value,
             'notes': 'Chart detail',
+            'review_status': 'pending',
             'file_url': 'private/key',
           },
           {
@@ -80,8 +87,15 @@ void main() {
       final history = home['history'] as List;
       expect(history, hasLength(2));
       expect(history.first['notes'], 'Chart detail');
+      expect(history.first['reviewStatus'], 'pending');
       expect(history.first['target_inr_max'], 3.5);
       expect(history.first['fileUrl'], isEmpty);
+      expect(home['todayDose'], {
+        'date': '2026-10-03',
+        'amount': 2.5,
+        'state': 'pending',
+        'timezone': 'Asia/Kolkata',
+      });
     },
   );
 

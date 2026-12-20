@@ -919,11 +919,11 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ వారపు మోతాదు ప్రణాళికను మీ వైద్యుడు నవీకరించారు.';
 
   @override
-  String get uiNotificationReportupdatedTitle => 'నివేదిక నవీకరించబడింది';
+  String get uiNotificationReportupdatedTitle => 'వైద్యుని గమనిక జోడించబడింది';
 
   @override
   String get uiNotificationReportupdatedMessage =>
-      'మీరు అప్లోడ్ చేసిన INR నివేదికలో కొత్త డాక్టర్ గమనికలు లేదా స్థితి నవీకరణలు ఉన్నాయి.';
+      'మీ వైద్యుడు మీ INR నివేదికకు గమనికలను జోడించారు.';
 
   @override
   String get uiNotificationReviewupdatedTitle => 'తదుపరి సమీక్ష నవీకరించబడింది';
@@ -2454,5 +2454,148 @@ class AppLocalizationsTe extends AppLocalizations {
       one: '1 సెకను',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get pushDoctorNoteAdded => 'వైద్యుని గమనిక జోడించబడింది';
+
+  @override
+  String get pushYourDoctorAddedNotesToYourInrReport =>
+      'మీ వైద్యుడు మీ INR నివేదికకు గమనికలను జోడించారు.';
+
+  @override
+  String get uiNotificationReportreviewedTitle => 'నివేదిక సమీక్షించబడింది';
+
+  @override
+  String get uiNotificationReportreviewedMessage =>
+      'మీ వైద్యుడు మీ INR నివేదికను సమీక్షించారు.';
+
+  @override
+  String get uxOnePending => '1 పెండింగ్‌లో ఉంది';
+
+  @override
+  String uxCountPending(String value1) {
+    return '$value1 పెండింగ్‌లో ఉన్నాయి';
+  }
+
+  @override
+  String get uxAttachReportOptional => 'నివేదికను జత చేయండి (ఐచ్ఛికం)';
+
+  @override
+  String get uxAwaitingDoctorReview => 'వైద్యుని సమీక్ష కోసం వేచి ఉంది';
+
+  @override
+  String get uxChangeDate => 'తేదీని మార్చండి';
+
+  @override
+  String get uxChooseDayOnCalendarToSave =>
+      'సేవ్ చేయడానికి క్యాలెండర్‌లో ఒక రోజును ఎంచుకోండి.';
+
+  @override
+  String uxCurrentReviewDateValue(String value1) {
+    return 'ప్రస్తుత సమీక్ష తేదీ: $value1';
+  }
+
+  @override
+  String get uxDosageHistory => 'మోతాదు చరిత్ర';
+
+  @override
+  String get uxDosesNotRecorded => 'నమోదు కాని మోతాదులు';
+
+  @override
+  String get uxMarkRead => 'చదివినట్లు గుర్తించండి';
+
+  @override
+  String get uxNoPatientsMatchYourSearch => 'మీ శోధనకు సరిపోయే రోగులు లేరు.';
+
+  @override
+  String get uxNoUnrecordedDosesLast7Days =>
+      'గత 7 రోజులలో నమోదు కాని మోతాదులు లేవు';
+
+  @override
+  String get uxNotesSavedReportStillAwaitsReview =>
+      'గమనికలు సేవ్ చేయబడ్డాయి. నివేదిక ఇంకా సమీక్ష కోసం వేచి ఉంది.';
+
+  @override
+  String get uxOpenInrForm => 'INR ఫారమ్ తెరవండి';
+
+  @override
+  String get uxOpenPatientChart => 'రోగి చార్ట్ తెరవండి';
+
+  @override
+  String get uxOpenPatientQueue => 'రోగుల క్యూను తెరవండి';
+
+  @override
+  String get uxOpenTodaysDose => 'నేటి మోతాదును తెరవండి';
+
+  @override
+  String get uxOpenUpdate => 'అప్‌డేట్ తెరవండి';
+
+  @override
+  String get uxRecordedToday => 'ఈరోజు నమోదు చేయబడింది';
+
+  @override
+  String get uxReportNotesUpdated => 'నివేదిక గమనికలు నవీకరించబడ్డాయి';
+
+  @override
+  String uxReviewReportsCount(String value1) {
+    return 'నివేదికలను సమీక్షించండి ($value1)';
+  }
+
+  @override
+  String uxReviewDateShort(String value1) {
+    return 'సమీక్ష $value1';
+  }
+
+  @override
+  String get uxSaveAndMarkReviewed => 'సేవ్ చేసి సమీక్షించినట్లు గుర్తించండి';
+
+  @override
+  String get uxSaveDate => 'తేదీని సేవ్ చేయండి';
+
+  @override
+  String get uxSaveNotes => 'గమనికలను సేవ్ చేయండి';
+
+  @override
+  String get uxSaveNotesOnly => 'గమనికలను మాత్రమే సేవ్ చేయండి';
+
+  @override
+  String get uxSavingNotesOnlyKeepsPending =>
+      'గమనికలను మాత్రమే సేవ్ చేయడం వల్ల ఈ నివేదిక పెండింగ్‌లోనే ఉంటుంది. సమీక్షను పూర్తి చేయడానికి సేవ్ చేసి సమీక్షించినట్లు గుర్తించండి ఉపయోగించండి.';
+
+  @override
+  String get uxSearchingAllAssignedPatients =>
+      'కేటాయించిన అందరు రోగులలో శోధిస్తోంది';
+
+  @override
+  String uxSelectedDateValue(String value1) {
+    return 'ఎంచుకున్న తేదీ: $value1';
+  }
+
+  @override
+  String get uxUnrecordedDosesLast7DaysSubtitle =>
+      'గత 7 రోజులలో నమోదు కాని మోతాదులు.\nతీసుకున్నట్లు నమోదు చేయడానికి తేదీని ట్యాప్ చేయండి.';
+
+  @override
+  String get uxViewCarePlan => 'సంరక్షణ ప్రణాళికను చూడండి';
+
+  @override
+  String get uxViewCareTeam => 'సంరక్షణ బృందాన్ని చూడండి';
+
+  @override
+  String get uxViewInstructions => 'సూచనలను చూడండి';
+
+  @override
+  String get uxViewPrescription => 'ప్రిస్క్రిప్షన్ చూడండి';
+
+  @override
+  String get uxViewReportFeedback => 'నివేదిక ఫీడ్‌బ్యాక్ చూడండి';
+
+  @override
+  String get uxViewReviewDate => 'సమీక్ష తేదీని చూడండి';
+
+  @override
+  String uxCountNotRecorded(String value1) {
+    return '$value1 నమోదు కాలేదు';
   }
 }

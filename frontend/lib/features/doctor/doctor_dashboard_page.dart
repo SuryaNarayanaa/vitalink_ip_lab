@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:frontend/core/widgets/common/portal_tabs.dart';
 import 'package:frontend/core/config/app_properties.dart';
 import 'package:frontend/features/doctor/widgets/patient_attention_summary.dart';
@@ -19,14 +20,27 @@ import 'package:frontend/features/doctor/add_patient_page.dart';
 import 'package:frontend/features/doctor/doctor_profile_page.dart';
 import 'package:frontend/features/doctor/doctor_reports_page.dart';
 import 'package:frontend/features/doctor/view_patient_page.dart';
+import 'package:frontend/features/notifications/notification_destination.dart';
 import 'package:frontend/features/patient/patient_dashboard_shell_page.dart'
     show computeActivatedTabsAfterSelection;
 import 'package:frontend/services/realtime/doctor_update_realtime_service.dart';
 
 class DoctorDashboardPage extends StatefulWidget {
-  const DoctorDashboardPage({super.key, this.repository, this.realtimeService});
+  const DoctorDashboardPage({
+    super.key,
+    this.repository,
+    this.realtimeService,
+    this.initialNavIndex = 0,
+    this.initialSelectedPatientOp,
+    this.initialSelectedPatientName,
+    this.initialDestination,
+  });
   final DoctorRepository? repository;
   final DoctorUpdateRealtimeService? realtimeService;
+  final int initialNavIndex;
+  final String? initialSelectedPatientOp;
+  final String? initialSelectedPatientName;
+  final DoctorNotificationDestination? initialDestination;
 
   @override
   State<DoctorDashboardPage> createState() => _DoctorDashboardPageState();
@@ -60,12 +74,73 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final dest = widget.initialDestination;
+    final initialOp = (dest?.patientOp ?? widget.initialSelectedPatientOp)
+        ?.trim();
+    final initialName =
+        (dest?.patientName ?? widget.initialSelectedPatientName)?.trim();
+    if (initialOp != null && initialOp.isNotEmpty) {
+      _selectedPatient = PatientModel(
+        id: initialOp,
+        name: (initialName != null && initialName.isNotEmpty)
+            ? initialName
+            : initialOp,
+        opNumber: initialOp,
+      );
+    }
+    final targetIndex = (dest?.tabIndex ?? widget.initialNavIndex)
+        .clamp(0, _tabCount - 1)
+        .toInt();
+    if (targetIndex != 2 || _selectedPatient != null) {
+      _currentNavIndex = targetIndex;
+      _activatedTabs.add(targetIndex);
+    }
+    if (dest != null && dest.openPatientDetail && initialOp != null && initialOp.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_openDirectPatientChart(initialOp));
+      });
+    }
     unawaited(
       _realtimeService.start(
         onDoctorUpdate: _refreshNotificationsUnread,
         onNotification: _handleRealtimeNotification,
       ),
     );
+  }
+
+  Future<void> _openDirectPatientChart(String opNumber) async {
+    final client = QueryClientProvider.of(context);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ViewPatientPage(opNumber: opNumber, repository: _doctorRepository),
+      ),
+    );
+    if (mounted) {
+      client.invalidateQueries(DoctorQueryKeys.patients());
+    }
+  }
+
+  void _applyDoctorDestination(DoctorNotificationDestination destination) {
+    final op = destination.patientOp?.trim();
+    if (destination.openPatientDetail && op != null && op.isNotEmpty) {
+      unawaited(_openDirectPatientChart(op));
+      return;
+    }
+    if (destination.tabIndex == 2 && op != null && op.isNotEmpty) {
+      _openPatientReports(
+        PatientModel(
+          id: op,
+          name: destination.patientName?.trim().isNotEmpty == true
+              ? destination.patientName!.trim()
+              : op,
+          opNumber: op,
+        ),
+      );
+      return;
+    }
+    _onNavChanged(destination.tabIndex);
   }
 
   @override
@@ -198,10 +273,13 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
           reportsEnabled: _selectedPatient != null,
           notificationBadgeCount: unreadNotifications,
           onNotificationPressed: () async {
-            await Navigator.of(
+            final result = await Navigator.of(
               context,
             ).pushNamed(AppRoutes.doctorNotifications);
             _refreshNotificationsUnread();
+            if (result is DoctorNotificationDestination && mounted) {
+              _applyDoctorDestination(result);
+            }
           },
           bodyDecoration: _currentNavIndex == 3
               ? const BoxDecoration(color: ProfilePalette.canvas)
@@ -264,6 +342,26 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     }
   }
 
+  void _openPatientReports(PatientModel patient) {
+    final op = patient.opNumber?.trim();
+    if (op == null || op.isEmpty) return;
+    setState(() {
+      _selectedPatient = patient;
+      _tabCache[2] = null;
+      _reportActivation++;
+      _currentNavIndex = 2;
+      final updated = computeActivatedTabsAfterSelection(
+        activated: _activatedTabs,
+        selectedIndex: 2,
+        tabCount: _tabCount,
+      );
+      _activatedTabs
+        ..clear()
+        ..addAll(updated);
+    });
+    _refreshClinicalData(patientOp: op);
+  }
+
   Widget _tabForIndex(int index) {
     if (!_activatedTabs.contains(index)) {
       return const SizedBox.expand();
@@ -275,12 +373,14 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
         child: _PatientsView(
           repository: _doctorRepository,
           selectedPatientId: _selectedPatient?.id,
+          selectedPatientOp: _selectedPatient?.opNumber,
           isTableView: _isTableView,
           onToggleView: (value) => setState(() => _isTableView = value),
           onPatientSelected: (patient) => setState(() {
             _selectedPatient = patient;
             _tabCache[2] = null;
           }),
+          onReviewReports: _openPatientReports,
           searchController: _searchController,
           filterPatients: _filteredPatients,
           onlyAttention: _onlyAttention,
@@ -366,9 +466,11 @@ class _PatientsView extends StatelessWidget {
   const _PatientsView({
     required this.repository,
     required this.selectedPatientId,
+    required this.selectedPatientOp,
     required this.isTableView,
     required this.onToggleView,
     required this.onPatientSelected,
+    required this.onReviewReports,
     required this.searchController,
     required this.filterPatients,
     required this.onlyAttention,
@@ -379,9 +481,11 @@ class _PatientsView extends StatelessWidget {
   final ValueChanged<bool> onAttentionChanged;
   final DoctorRepository repository;
   final String? selectedPatientId;
+  final String? selectedPatientOp;
   final bool isTableView;
   final ValueChanged<bool> onToggleView;
   final ValueChanged<PatientModel?> onPatientSelected;
+  final ValueChanged<PatientModel> onReviewReports;
   final TextEditingController searchController;
   final List<PatientModel> Function(List<PatientModel>) filterPatients;
 
@@ -403,7 +507,9 @@ class _PatientsView extends StatelessWidget {
             selectedPatientId != null &&
             !patients.any(
               (p) =>
-                  p.id == selectedPatientId &&
+                  (p.id == selectedPatientId ||
+                      (selectedPatientOp != null &&
+                          p.opNumber == selectedPatientOp)) &&
                   p.opNumber?.trim().isNotEmpty == true,
             )) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -413,9 +519,16 @@ class _PatientsView extends StatelessWidget {
         return ValueListenableBuilder<TextEditingValue>(
           valueListenable: searchController,
           builder: (context, _, _) {
-            final filtered = filterPatients(patients)
-                .where((p) => !onlyAttention || p.attentionReasons.isNotEmpty)
-                .toList();
+            final isSearching = searchController.text.trim().isNotEmpty;
+            // Search spans all assigned patients regardless of the attention filter;
+            // clearing search restores the doctor's previous attention view.
+            final filtered = isSearching
+                ? filterPatients(patients)
+                : patients
+                    .where(
+                      (p) => !onlyAttention || p.attentionReasons.isNotEmpty,
+                    )
+                    .toList();
 
             final padding = PortalLayout.doctorShellPadding;
             return CustomScrollView(
@@ -444,8 +557,11 @@ class _PatientsView extends StatelessWidget {
                                           .toString(),
                                 },
                               ),
-                              isActive: onlyAttention,
-                              onTap: () => onAttentionChanged(true),
+                              isActive: !isSearching && onlyAttention,
+                              onTap: () {
+                                if (isSearching) searchController.clear();
+                                onAttentionChanged(true);
+                              },
                             ),
                             _TogglePill(
                               label: AppCopy.text(
@@ -454,7 +570,7 @@ class _PatientsView extends StatelessWidget {
                                   'value1': (patients.length).toString(),
                                 },
                               ),
-                              isActive: !onlyAttention,
+                              isActive: isSearching || !onlyAttention,
                               onTap: () => onAttentionChanged(false),
                             ),
                           ],
@@ -480,11 +596,16 @@ class _PatientsView extends StatelessWidget {
                             ),
                           ],
                         );
-                        if (constraints.maxWidth >= 760) {
+                        if (constraints.maxWidth >= 900) {
                           return Row(
                             children: [
-                              selection,
-                              const Spacer(),
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: selection,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
                               views,
                               const SizedBox(width: 8),
                               refresh,
@@ -513,6 +634,7 @@ class _PatientsView extends StatelessWidget {
                     filteredCount: filtered.length,
                     totalCount: patients.length,
                     onlyAttention: onlyAttention,
+                    isSearching: isSearching,
                     onToggleAttention: () => onAttentionChanged(!onlyAttention),
                     horizontalPadding: padding.left,
                   ),
@@ -523,6 +645,32 @@ class _PatientsView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (isSearching && onlyAttention)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.manage_search_rounded,
+                                  size: 16,
+                                  color: Color(0xFF4F46E5),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    AppCopy.label(
+                                      'Searching all assigned patients',
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF4338CA),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         if (query.isLoading && !query.hasData)
                           const ListSkeleton(itemCount: 4, shrinkWrap: true),
                         if (query.isError)
@@ -544,6 +692,8 @@ class _PatientsView extends StatelessWidget {
                               filtered,
                               selectedPatientId: selectedPatientId,
                               onPatientSelected: onPatientSelected,
+                              onReviewReports: onReviewReports,
+                              isSearching: isSearching,
                               key: const ValueKey('patients-table-view'),
                             )
                           else
@@ -551,6 +701,8 @@ class _PatientsView extends StatelessWidget {
                               filtered,
                               selectedPatientId: selectedPatientId,
                               onPatientSelected: onPatientSelected,
+                              onReviewReports: onReviewReports,
+                              isSearching: isSearching,
                               key: const ValueKey('patients-card-view'),
                             ),
                       ],
@@ -572,6 +724,7 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.filteredCount,
     required this.totalCount,
     required this.onlyAttention,
+    required this.isSearching,
     required this.onToggleAttention,
     required this.horizontalPadding,
   });
@@ -580,6 +733,7 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
   final int filteredCount;
   final int totalCount;
   final bool onlyAttention;
+  final bool isSearching;
   final VoidCallback onToggleAttention;
   final double horizontalPadding;
 
@@ -603,6 +757,8 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
         : t;
     final reduce = AppMotion.reduce(context);
     final vPad = lerpDouble(10, 6, t)!;
+    // Show compact attention filter only once the top filter bar has scrolled away.
+    final showPinnedFilter = surfaceT > 0.35 && !isSearching;
 
     return SizedBox.expand(
       child: Container(
@@ -634,69 +790,71 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
             Expanded(
               child: _SearchBar(
                 controller: controller,
-                count: filteredCount,
+                count: totalCount,
                 condenseT: surfaceT,
               ),
             ),
-            const SizedBox(width: 8),
-            Tooltip(
-              message: onlyAttention
-                  ? AppCopy.label('Showing needs attention. Show all patients')
-                  : AppCopy.label('Showing all patients. Show needs attention'),
-              child: Semantics(
-                button: true,
-                toggled: onlyAttention,
-                label: onlyAttention
-                    ? AppCopy.label('Attention filter active ({value1})', {'value1': (filteredCount).toString()})
-                    : AppCopy.label('Showing all patients ({value1})', {'value1': (totalCount).toString()}),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
+            if (showPinnedFilter) ...[
+              const SizedBox(width: 8),
+              Tooltip(
+                message: onlyAttention
+                    ? AppCopy.label('Showing needs attention. Show all patients')
+                    : AppCopy.label('Showing all patients. Show needs attention'),
+                child: Semantics(
+                  button: true,
+                  toggled: onlyAttention,
+                  label: onlyAttention
+                      ? AppCopy.label(
+                          'Attention filter active ({value1})',
+                          {'value1': (filteredCount).toString()},
+                        )
+                      : AppCopy.label(
+                          'Showing all patients ({value1})',
+                          {'value1': (totalCount).toString()},
+                        ),
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
-                    onTap: () {
-                      if (!reduce) HapticFeedback.selectionClick();
-                      onToggleAttention();
-                    },
-                    child: AnimatedContainer(
-                      duration: reduce ? Duration.zero : AppMotion.state,
-                      curve: AppMotion.easeOutExpo,
-                      height: 44,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: surfaceT > 0.45 ? 12 : 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: onlyAttention
-                            ? const Color(0xFF5940AB)
-                            : Color.lerp(
-                                Colors.white,
-                                const Color(0xFFF3F4F6),
-                                surfaceT,
-                              ),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () {
+                        if (!reduce) HapticFeedback.selectionClick();
+                        onToggleAttention();
+                      },
+                      child: AnimatedContainer(
+                        duration: reduce ? Duration.zero : AppMotion.state,
+                        curve: AppMotion.easeOutExpo,
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
                           color: onlyAttention
                               ? const Color(0xFF5940AB)
-                              : const Color(0xFFE5E7EB),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            onlyAttention
-                                ? Icons.filter_alt_rounded
-                                : Icons.filter_alt_outlined,
-                            size: 18,
+                              : const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
                             color: onlyAttention
-                                ? Colors.white
-                                : const Color(0xFF4B5563),
+                                ? const Color(0xFF5940AB)
+                                : const Color(0xFFE5E7EB),
                           ),
-                          if (surfaceT > 0.35) ...[
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              onlyAttention
+                                  ? Icons.filter_alt_rounded
+                                  : Icons.filter_alt_outlined,
+                              size: 18,
+                              color: onlyAttention
+                                  ? Colors.white
+                                  : const Color(0xFF4B5563),
+                            ),
                             const SizedBox(width: 6),
                             Text(
-                              onlyAttention ? '$filteredCount' : AppCopy.label('All'),
+                              onlyAttention
+                                  ? '$filteredCount'
+                                  : AppCopy.label('All'),
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -709,13 +867,13 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
                               ),
                             ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -728,6 +886,7 @@ class _MorphingSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
       old.filteredCount != filteredCount ||
       old.totalCount != totalCount ||
       old.onlyAttention != onlyAttention ||
+      old.isSearching != isSearching ||
       old.horizontalPadding != horizontalPadding;
 }
 
@@ -846,10 +1005,14 @@ class DoctorPatientTable extends StatelessWidget {
     super.key,
     this.selectedPatientId,
     this.onPatientSelected,
+    this.onReviewReports,
+    this.isSearching = false,
   });
   final List<PatientModel> patients;
   final String? selectedPatientId;
   final ValueChanged<PatientModel?>? onPatientSelected;
+  final ValueChanged<PatientModel>? onReviewReports;
+  final bool isSearching;
 
   Future<void> _openPatient(BuildContext context, int index) async {
     await _openPatientDetails(context, patients, index);
@@ -858,7 +1021,7 @@ class DoctorPatientTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
-    if (patients.isEmpty) return const _EmptyState();
+    if (patients.isEmpty) return _EmptyState(isSearching: isSearching);
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -882,27 +1045,60 @@ class DoctorPatientTable extends StatelessWidget {
                   ),
                 ],
                 rows: patients.asMap().entries.map((entry) {
-                  final canOpen =
-                      entry.value.opNumber?.trim().isNotEmpty == true;
+                  final patient = entry.value;
+                  final canOpen = patient.opNumber?.trim().isNotEmpty == true;
+                  final showReviewAction =
+                      canOpen &&
+                      patient.hasPendingReports &&
+                      onReviewReports != null;
                   return DataRow(
-                    selected: canOpen && selectedPatientId == entry.value.id,
+                    selected: canOpen && selectedPatientId == patient.id,
                     onSelectChanged: canOpen && onPatientSelected != null
-                        ? (_) => onPatientSelected!(entry.value)
+                        ? (_) => onPatientSelected!(patient)
                         : null,
                     cells: [
                       DataCell(
                         SizedBox(
                           width: constraints.maxWidth >= 900 ? 220 : 110,
-                          child: PatientIdentity(patient: entry.value),
+                          child: PatientIdentity(patient: patient),
                         ),
                       ),
-                      DataCell(Text(entry.value.opNumber ?? '-')),
+                      DataCell(Text(patient.opNumber ?? '-')),
                       DataCell(
                         canOpen
-                            ? TextButton(
-                                onPressed: () =>
-                                    _openPatient(context, entry.key),
-                                child: Text(AppCopy.text('text.view_5e4baa18')),
+                            ? Wrap(
+                                spacing: 4,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (showReviewAction)
+                                    FilledButton.tonal(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(0xFFEEF2FF),
+                                        foregroundColor: const Color(0xFF4338CA),
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                      ),
+                                      onPressed: () => onReviewReports!(patient),
+                                      child: Text(
+                                        AppCopy.label('Review report'),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        _openPatient(context, entry.key),
+                                    child: Text(
+                                      AppCopy.text('text.view_5e4baa18'),
+                                    ),
+                                  ),
+                                ],
                               )
                             : Text(
                                 AppCopy.text('text.doctor_table_missing_op'),
@@ -912,7 +1108,7 @@ class DoctorPatientTable extends StatelessWidget {
                         SizedBox(
                           width: 290,
                           child: PatientAttentionSummary(
-                            patient: entry.value,
+                            patient: patient,
                             stacked: true,
                           ),
                         ),
@@ -980,14 +1176,18 @@ class DoctorPatientCards extends StatelessWidget {
     super.key,
     this.selectedPatientId,
     this.onPatientSelected,
+    this.onReviewReports,
+    this.isSearching = false,
   });
   final List<PatientModel> patients;
   final String? selectedPatientId;
   final ValueChanged<PatientModel?>? onPatientSelected;
+  final ValueChanged<PatientModel>? onReviewReports;
+  final bool isSearching;
 
   @override
   Widget build(BuildContext context) {
-    if (patients.isEmpty) return const _EmptyState();
+    if (patients.isEmpty) return _EmptyState(isSearching: isSearching);
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / 360).floor().clamp(1, 4);
@@ -1027,6 +1227,10 @@ class DoctorPatientCards extends StatelessWidget {
     final patient = patients[index];
     final canOpen = patient.opNumber?.trim().isNotEmpty == true;
     final selected = canOpen && patient.id == selectedPatientId;
+    final showReviewAction =
+        canOpen && patient.hasPendingReports && onReviewReports != null;
+    final metrics = _buildClinicalMetrics(patient);
+
     return Semantics(
       selected: selected,
       child: Material(
@@ -1072,18 +1276,66 @@ class DoctorPatientCards extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (metrics.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 6, children: metrics),
+                ],
                 const SizedBox(height: 12),
                 PatientAttentionSummary(patient: patient),
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerRight,
                   child: canOpen
-                      ? TextButton(
-                          onPressed: () =>
-                              _openPatientDetails(context, patients, index),
-                          child: Text(
-                            AppCopy.text('text.view_details_e2c15a0e'),
-                          ),
+                      ? Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            TextButton(
+                              onPressed: () =>
+                                  _openPatientDetails(context, patients, index),
+                              child: Text(
+                                AppCopy.text('text.view_details_e2c15a0e'),
+                              ),
+                            ),
+                            if (showReviewAction)
+                              FilledButton.icon(
+                                key: ValueKey('review-report-${patient.opNumber}'),
+                                onPressed: () => onReviewReports!(patient),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF5940AB),
+                                  foregroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.rate_review_outlined,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  patient.pendingReportsCount > 1
+                                      ? AppCopy.label(
+                                          'Review reports ({value1})',
+                                          {
+                                            'value1': patient
+                                                .pendingReportsCount
+                                                .toString(),
+                                          },
+                                        )
+                                      : AppCopy.label('Review report'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
                         )
                       : Text(AppCopy.text('text.doctor_table_missing_op')),
                 ),
@@ -1094,22 +1346,153 @@ class DoctorPatientCards extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _buildClinicalMetrics(PatientModel patient) {
+    final pills = <Widget>[];
+    final inr = patient.latestInrValue;
+    if (inr != null) {
+      final targetMin = patient.targetMin;
+      final targetMax = patient.targetMax;
+      final targetText = (targetMin != null && targetMax != null)
+          ? ' · ${targetMin.toStringAsFixed(1)}–${targetMax.toStringAsFixed(1)}'
+          : '';
+      final outside = patient.outsideTarget == true;
+      pills.add(
+        _MetricPill(
+          icon: Icons.water_drop_outlined,
+          label: 'INR ${inr.toStringAsFixed(1)}$targetText',
+          background: outside
+              ? const Color(0xFFFEF3C7)
+              : const Color(0xFFECFDF5),
+          foreground: outside
+              ? const Color(0xFF92400E)
+              : const Color(0xFF065F46),
+        ),
+      );
+    }
+    if (patient.pendingReportsCount > 0) {
+      final waiting = _formatWaitingAge(patient.waitingSince);
+      final countText = patient.pendingReportsCount == 1
+          ? AppCopy.label('1 pending')
+          : AppCopy.label('{value1} pending', {
+              'value1': patient.pendingReportsCount.toString(),
+            });
+      pills.add(
+        _MetricPill(
+          icon: Icons.schedule_rounded,
+          label: waiting != null ? '$countText · $waiting' : countText,
+          background: const Color(0xFFEEF2FF),
+          foreground: const Color(0xFF4338CA),
+        ),
+      );
+    }
+    final review = _formatShortIsoDate(patient.nextReviewDate);
+    if (review != null) {
+      final overdue = patient.attentionReasons.contains('review_overdue');
+      pills.add(
+        _MetricPill(
+          icon: Icons.event_outlined,
+          label: AppCopy.label('Review {value1}', {'value1': review}),
+          background: overdue
+              ? const Color(0xFFFEF2F2)
+              : const Color(0xFFF3F4F6),
+          foreground: overdue
+              ? const Color(0xFFB91C1C)
+              : const Color(0xFF374151),
+        ),
+      );
+    }
+    if (patient.recordingGaps > 0) {
+      pills.add(
+        _MetricPill(
+          icon: Icons.medication_outlined,
+          label: AppCopy.label('{value1} not recorded', {
+            'value1': patient.recordingGaps.toString(),
+          }),
+          background: const Color(0xFFF8FAFC),
+          foreground: const Color(0xFF475569),
+        ),
+      );
+    }
+    return pills;
+  }
+
+  static String? _formatWaitingAge(DateTime? since) {
+    if (since == null) return null;
+    final diff = DateTime.now().difference(since);
+    if (diff.isNegative) return null;
+    if (diff.inDays >= 1) return '${diff.inDays}d';
+    if (diff.inHours >= 1) return '${diff.inHours}h';
+    final mins = diff.inMinutes;
+    return mins <= 1 ? '1m' : '${mins}m';
+  }
+
+  static String? _formatShortIsoDate(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return raw;
+    return DateFormat('dd MMM').format(parsed);
+  }
+}
+
+class _MetricPill extends StatelessWidget {
+  const _MetricPill({
+    required this.icon,
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.5, color: foreground),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: foreground,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({this.isSearching = false});
+  final bool isSearching;
 
   @override
   Widget build(BuildContext context) {
     AppProperties.watch(context);
     return Column(
           children: [
-            Icon(Icons.search_off, size: 36, color: Colors.black54),
-            SizedBox(height: AppSpacing.xs),
+            const Icon(Icons.search_off, size: 36, color: Colors.black54),
+            const SizedBox(height: AppSpacing.xs),
             Text(
-              AppCopy.text(
-                'text.no_patients_match_this_view_try_all_patients_or__71870c3',
-              ),
+              isSearching
+                  ? AppCopy.label('No patients match your search.')
+                  : AppCopy.text(
+                      'text.no_patients_match_this_view_try_all_patients_or__71870c3',
+                    ),
             ),
           ],
         )

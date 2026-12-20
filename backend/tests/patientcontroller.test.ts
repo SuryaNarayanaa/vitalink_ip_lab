@@ -156,8 +156,13 @@ describe('Patient Routes', () => {
                 });
                 expect(response.status).toBe(200);
                 expect(response.headers['cache-control']).toBe('no-store');
-                const { patient, doctor_updates } = response.data.data;
+                const { patient, doctor_updates, today_dose } = response.data.data;
                 expect(doctor_updates).toBeUndefined();
+                expect(today_dose).toBeDefined();
+                expect(typeof today_dose.date).toBe('string');
+                expect(['pending', 'taken', 'not_scheduled', 'unknown']).toContain(today_dose.state);
+                expect(typeof today_dose.amount).toBe('number');
+                expect(typeof today_dose.timezone).toBe('string');
                 expect(patient.login_id).toBe('patient001');
                 expect(patient.password).toBeUndefined();
                 const profile = patient.profile_id;

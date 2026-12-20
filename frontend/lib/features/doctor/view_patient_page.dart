@@ -674,7 +674,7 @@ class _QuickActionsCard extends StatelessWidget {
               Expanded(
                 child: _ActionButton(
                   icon: Icons.calendar_month,
-                  label: AppCopy.text('text.update_review_bc953400'),
+                  label: AppCopy.label('Change date'),
                   color: const Color(0xFF6366F1),
                   onTap: () => _showUpdateReviewDialog(context),
                 ),
@@ -696,68 +696,157 @@ class _QuickActionsCard extends StatelessWidget {
   }
 
   void _showUpdateReviewDialog(BuildContext context) {
+    final messenger = ScaffoldMessenger.of(context);
+    final queryClient = QueryClientProvider.of(context);
+    final rawCurrent = patient.medicalConfig?['next_review_date'];
+    DateTime? currentReviewDate;
+    if (rawCurrent is DateTime) {
+      currentReviewDate = DateTime(
+        rawCurrent.year,
+        rawCurrent.month,
+        rawCurrent.day,
+      );
+    } else if (rawCurrent != null) {
+      final parsed = DateTime.tryParse(rawCurrent.toString());
+      if (parsed != null) {
+        currentReviewDate = DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final lastDate = today.add(const Duration(days: 365));
+    final initialCalendarDate =
+        (currentReviewDate != null &&
+            !currentReviewDate.isBefore(today) &&
+            !currentReviewDate.isAfter(lastDate))
+        ? currentReviewDate
+        : today.add(const Duration(days: 7));
+
     DateTime? selectedDate;
     var isSaving = false;
     String? saveError;
-    final messenger = ScaffoldMessenger.of(context);
 
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
+          final currentLabel = currentReviewDate != null
+              ? DateFormat('dd-MM-yyyy', 'en_US').format(currentReviewDate)
+              : AppCopy.text('text.not_set_d7958fc6');
           return PopScope(
             canPop: !isSaving,
             child: AlertDialog(
               title: Text(
                 AppCopy.text('text.update_next_review_date_c90de269'),
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.calendar_today),
-                    title: Text(
-                      selectedDate != null
-                          ? DateFormat('dd-MM-yyyy', 'en_US').format(selectedDate!)
-                          : AppCopy.text('text.select_date_8c838bf3'),
-                    ),
-                    onTap: isSaving
-                        ? null
-                        : () async {
-                            final date = await showDatePicker(
-                              context: context,
-                              initialDate: DateTime.now().add(
-                                const Duration(days: 7),
+              contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              content: SizedBox(
+                width: 340,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.event_outlined,
+                              size: 16,
+                              color: Color(0xFF4F46E5),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                AppCopy.label(
+                                  'Current review date: {value1}',
+                                  {'value1': currentLabel},
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF374151),
+                                ),
                               ),
-                              firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(
-                                const Duration(days: 365),
-                              ),
-                            );
-                            if (date != null && ctx.mounted) {
-                              setDialogState(() => selectedDate = date);
-                            }
-                          },
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: const BorderSide(color: Color(0xFFE5E7EB)),
-                    ),
-                  ),
-                  if (saveError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          saveError!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      IgnorePointer(
+                        ignoring: isSaving,
+                        child: Opacity(
+                          opacity: isSaving ? 0.55 : 1,
+                          child: Theme(
+                            data: Theme.of(context).copyWith(
+                              colorScheme: Theme.of(context).colorScheme
+                                  .copyWith(primary: const Color(0xFF6366F1)),
+                            ),
+                            child: CalendarDatePicker(
+                              initialDate: selectedDate ?? initialCalendarDate,
+                              firstDate: today,
+                              lastDate: lastDate,
+                              onDateChanged: (date) {
+                                setDialogState(() {
+                                  selectedDate = date;
+                                  saveError = null;
+                                });
+                              },
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          selectedDate != null
+                              ? AppCopy.label('Selected date: {value1}', {
+                                  'value1': DateFormat(
+                                    'dd-MM-yyyy',
+                                    'en_US',
+                                  ).format(selectedDate!),
+                                })
+                              : AppCopy.label(
+                                  'Choose a day on the calendar to save.',
+                                ),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: selectedDate != null
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: selectedDate != null
+                                ? const Color(0xFF4338CA)
+                                : const Color(0xFF6B7280),
+                          ),
+                        ),
+                      ),
+                      if (saveError != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              saveError!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
               actions: [
                 TextButton(
@@ -792,6 +881,9 @@ class _QuickActionsCard extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                              );
+                              queryClient.invalidateQueries(
+                                DoctorQueryKeys.patients(),
                               );
                               onPatientUpdated();
                             }
@@ -829,7 +921,7 @@ class _QuickActionsCard extends StatelessWidget {
                             ],
                           ),
                         )
-                      : Text(AppCopy.text('text.update_6e230e94')),
+                      : Text(AppCopy.label('Save date')),
                 ),
               ],
             ),

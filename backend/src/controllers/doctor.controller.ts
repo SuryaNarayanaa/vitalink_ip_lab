@@ -371,7 +371,13 @@ const notifyPatientDoctorUpdate = async (
   title: string,
   message: string,
   changedFields: string[] = [],
-  options: { session?: mongoose.ClientSession; idempotencyKey?: string; templateParams?: Record<string, string> } = {},
+  options: {
+    session?: mongoose.ClientSession
+    idempotencyKey?: string
+    templateKeyOverride?: string
+    templateParams?: Record<string, string>
+    extraData?: Record<string, string>
+  } = {},
 ) => {
   // Persists both the in-app notification and durable push outbox before the
   // request completes; queue publication itself remains best-effort.
@@ -382,7 +388,9 @@ const notifyPatientDoctorUpdate = async (
     title,
     message,
     changedFields,
+    templateKeyOverride: options.templateKeyOverride,
     templateParams: options.templateParams,
+    extraData: options.extraData,
     session: options.session,
     idempotencyKey: options.idempotencyKey,
   })
@@ -816,6 +824,7 @@ export const reassignPatient = asyncHandler(async (
         data: {
           template_key: 'assignment',
           patient_id: String(patient._id),
+          patient_op: String(patientUser.login_id ?? ''),
           previous_doctor_id: String(currentDoctorUser._id),
         },
         push_delivery_required: true,
@@ -1025,14 +1034,22 @@ export const updateReport = asyncHandler(async (req: Request<UpdateReportInput['
     throw new ApiError(StatusCodes.NOT_FOUND, 'Report not found')
   }
 
-  const changedFields: string[] = []
-  if (notes !== undefined) changedFields.push('inr_history.notes')
-  if (is_critical !== undefined) changedFields.push('inr_history.is_critical')
+  const existingNotes = (existingReport.notes ?? '').trim()
+  const notesChanged = notes !== undefined && notes !== existingNotes
+  const criticalChanged = is_critical !== undefined && is_critical !== Boolean(existingReport.is_critical)
+  const reviewedNow = Boolean(mark_reviewed && existingReport.review_status !== 'reviewed')
 
+  const changedFields: string[] = []
   const reportSet: Record<string, unknown> = {}
-  if (notes !== undefined) reportSet['inr_history.$.notes'] = notes
-  if (is_critical !== undefined) reportSet['inr_history.$.is_critical'] = is_critical
-  if (mark_reviewed && existingReport.review_status !== 'reviewed') {
+  if (notesChanged) {
+    changedFields.push('inr_history.notes')
+    reportSet['inr_history.$.notes'] = notes
+  }
+  if (criticalChanged) {
+    changedFields.push('inr_history.is_critical')
+    reportSet['inr_history.$.is_critical'] = is_critical
+  }
+  if (reviewedNow) {
     changedFields.push('inr_history.review_status')
     reportSet['inr_history.$.review_status'] = 'reviewed'
     reportSet['inr_history.$.reviewed_at'] = new Date()
@@ -1054,19 +1071,34 @@ export const updateReport = asyncHandler(async (req: Request<UpdateReportInput['
 
   if (changedFields.length > 0) {
     const copy = await getServerCopy(patientUser.preferred_locale)
+    const notificationTitle = reviewedNow
+      ? copy('notification.reportReviewed.title')
+      : copy('notification.reportUpdated.title')
+    const notificationMessage = reviewedNow
+      ? copy('notification.reportReviewed.message')
+      : copy('notification.reportUpdated.message')
     await notifyPatientDoctorUpdate(
       patientUser._id,
       doctor._id,
       'REPORT_UPDATED',
-      copy('notification.reportUpdated.title'),
-      copy('notification.reportUpdated.message'),
-      changedFields
+      notificationTitle,
+      notificationMessage,
+      changedFields,
+      {
+        templateKeyOverride: reviewedNow ? 'reportReviewed' : 'reportUpdated',
+        extraData: {
+          report_id: String(report_id),
+          review_outcome: reviewedNow ? 'reviewed' : 'notes_updated',
+        },
+      },
     )
     await recordDoctorAudit({
       req,
       actor: doctor,
       action: AuditAction.REPORT_UPDATE,
-      description: 'Doctor updated patient INR report',
+      description: reviewedNow
+        ? 'Doctor reviewed patient INR report'
+        : 'Doctor updated patient INR report notes',
       resourceType: 'Report',
       resourceId: String(report_id),
       resourceHospitalId: patientProfile.hospital_id,

@@ -28,6 +28,12 @@ class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
   Future<void> _resolveAndNavigate() async {
     final destination = await _resolveDestination();
     if (!mounted) return;
+    if (destination.allowPendingPush &&
+        AppDependencies.pushNotifications.hasPendingNotificationTap) {
+      final handled = await AppDependencies.pushNotifications
+          .consumePendingNotificationTap();
+      if (handled || !mounted) return;
+    }
     Navigator.of(context).pushNamedAndRemoveUntil(
       destination.route,
       (_) => false,
@@ -71,11 +77,13 @@ class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
       if (user.isDoctor) {
         return _BootstrapDestination(
           resolveSessionLandingRoute('DOCTOR', widget.requestedRoute),
+          allowPendingPush: true,
         );
       }
       if (user.isPatient) {
         return _BootstrapDestination(
           resolveSessionLandingRoute('PATIENT', widget.requestedRoute),
+          allowPendingPush: true,
         );
       }
 
@@ -88,6 +96,7 @@ class _SessionBootstrapPageState extends State<SessionBootstrapPage> {
   }
 
   Future<void> _cleanupSession() async {
+    AppDependencies.pushNotifications.clearPendingNotificationTap();
     AppProperties.instance.endSession();
     try {
       await _storage.clearAuthData();
@@ -132,8 +141,13 @@ String resolveSessionLandingRoute(String role, String? requestedRoute) {
 }
 
 class _BootstrapDestination {
-  const _BootstrapDestination(this.route, {this.arguments});
+  const _BootstrapDestination(
+    this.route, {
+    this.arguments,
+    this.allowPendingPush = false,
+  });
 
   final String route;
   final Object? arguments;
+  final bool allowPendingPush;
 }

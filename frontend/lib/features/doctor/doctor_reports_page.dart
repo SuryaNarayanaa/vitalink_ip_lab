@@ -652,8 +652,10 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
       return;
     }
     final isAlreadyReviewed = report['review_status'] == 'reviewed';
+    final initialNotes = (report['notes']?.toString() ?? '').trim();
     final client = QueryClientProvider.of(context);
     var confirmed = false;
+    var notesUpdated = false;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -666,11 +668,16 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
         initialNotes: report['notes']?.toString() ?? '',
         isAlreadyReviewed: isAlreadyReviewed,
         onSave: (notes, reviewed) async {
-          await repository.updateReport(op, reportId, {
-            'notes': notes,
-            if (reviewed && !isAlreadyReviewed) 'mark_reviewed': true,
-          });
-          confirmed = reviewed && !isAlreadyReviewed;
+          final notesChanged = notes != initialNotes;
+          final shouldMarkReviewed = reviewed && !isAlreadyReviewed;
+          final payload = <String, dynamic>{
+            if (notesChanged) 'notes': notes,
+            if (shouldMarkReviewed) 'mark_reviewed': true,
+          };
+          if (payload.isEmpty) return;
+          await repository.updateReport(op, reportId, payload);
+          confirmed = shouldMarkReviewed;
+          notesUpdated = notesChanged;
         },
       ),
     );
@@ -683,10 +690,14 @@ class _DoctorReportsPageState extends State<DoctorReportsPage> {
     client.invalidateQueries(DoctorQueryKeys.patientReports(op));
     client.invalidateQueries(DoctorQueryKeys.patients());
     client.invalidateQueries(DoctorQueryKeys.patientDetail(op));
-    if (confirmed || !context.mounted) return;
+    if (confirmed || !notesUpdated || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(AppCopy.text('text.report_review_saved_94bda632')),
+        content: Text(
+          isAlreadyReviewed
+              ? AppCopy.label('Report notes updated')
+              : AppCopy.label('Notes saved. Report still awaits review.'),
+        ),
       ),
     );
   }

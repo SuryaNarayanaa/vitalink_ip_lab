@@ -664,9 +664,10 @@ paths:
           description: >-
             Omit for the full profile and doctor update summary. The home view
             includes identity, demographics, assigned doctor name, care plan,
-            health logs and INR chart entries with notes and upload dates.
-            It omits doctor_updates, medical history, recorded dose dates,
-            profile pictures, report file references and review metadata.
+            health logs, INR chart entries (with notes, upload dates and review
+            status), and today's server-computed dosage status (`today_dose`).
+            It omits `doctor_updates`, medical history, recorded `taken_doses`
+            arrays, profile pictures and report file references.
       responses:
         "200":
           description: Full patient profile or compact home snapshot
@@ -4552,6 +4553,23 @@ components:
                       anyOf:
                         - $ref: "#/components/schemas/DoctorUpdateEvent"
                         - type: "null"
+                today_dose:
+                  type: object
+                  description: >-
+                    Present on `view=home`. Server-calculated recording state
+                    for the current clinical day without disclosing historical
+                    `taken_doses` dates.
+                  properties:
+                    date:
+                      type: string
+                      format: date
+                    amount:
+                      type: number
+                    state:
+                      type: string
+                      enum: [taken, pending, not_scheduled, not_recorded, upcoming, unknown]
+                    timezone:
+                      type: string
 
     PatientReportsPayload:
       type: object
@@ -4928,7 +4946,12 @@ components:
         mark_reviewed:
           type: boolean
           const: true
-          description: Explicitly record review with server-owned reviewer and timestamp. Notes alone do not mark reviewed.
+          description: >-
+            Explicitly record review with server-owned reviewer and timestamp.
+            Notes alone do not mark reviewed. Requests whose fields match
+            persisted values without transitioning review state are no-ops and
+            do not emit notifications; notes-only updates emit distinct
+            notes-updated notification metadata rather than review-complete copy.
         is_critical:
           type: boolean
         notes:
