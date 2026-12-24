@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project=gen-lang-client-0346067430
-runtime=${RUNTIME_SA:-455291217215-compute@developer.gserviceaccount.com}
+runtime=${RUNTIME_SA:-vitalink-runtime@$project.iam.gserviceaccount.com}
 service=$(gcloud run services describe vitalink-api --project="$project" --region=europe-west1 --format=json)
 origin=$(jq -er '.status.url' <<< "$service")
 jq -e --arg runtime "$runtime" '

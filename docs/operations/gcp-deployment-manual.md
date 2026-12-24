@@ -101,13 +101,11 @@ Preserve the existing TOTP encryption key during routine deployments. Replacing 
 
 The repository includes project-scoped CI/CD scripts for Cloud Build, Artifact Registry, Cloud Run with the Managed Prometheus sidecar, and verification (see [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md)):
 
-1. **Developer-only CI/CD mode (default when project-owner IAM is unavailable):**
-   - Create the `vitalink` Artifact Registry Docker repository once in `europe-west1`.
-   - Connect `SuryaNarayanaa/vitalink_ip_lab` in Cloud Build Console (`europe-west1`) and create the `vitalink-main` trigger (via Console or `deploy/gcp/trigger.sh`, which defaults to the project's pre-configured build/runtime service account `455291217215-compute@developer.gserviceaccount.com`) executing `deploy/gcp/cloudbuild.yaml` and `deploy/gcp/release.sh`.
-   - Configure the sensitive runtime environment variables once on the `vitalink-api` Cloud Run service (Console or one-time `gcloud run services update`). `deploy/gcp/release.sh` uses `--update-env-vars` so subsequent automatic Cloud Build pushes preserve those variables without storing secrets in Git.
-2. **Owner-hardened mode (optional, when project owner executes setup):**
-   - Review and disable GCS soft delete if permanent patient purge is required, create enabled versions matching `deploy/gcp/secrets.txt` (`vitalink-<KEY>`), and run `deploy/gcp/owner-setup.sh` to create dedicated `vitalink-build` and `vitalink-runtime` service accounts.
-   - Set `USE_SECRET_MANAGER=true`, `RUNTIME_SA=vitalink-runtime@gen-lang-client-0346067430.iam.gserviceaccount.com`, and `BUILD_SA=vitalink-build@gen-lang-client-0346067430.iam.gserviceaccount.com` when invoking `trigger.sh`, `release.sh`, and `verify.sh`.
+1. **Hardened CI/CD mode (default):**
+   - After the project owner creates the `vitalink` Artifact Registry repo, clears GCS soft delete, creates `vitalink-build` and `vitalink-runtime`, enables `iamcredentials.googleapis.com`, and grants the developer `roles/secretmanager.admin`, `roles/cloudbuild.connectionAdmin`, `roles/run.admin`, and bucket admin on `gs://vitalink-<project>-files`, create version `1` of each secret listed in `deploy/gcp/secrets.txt` (`vitalink-<KEY>`) and grant `roles/secretmanager.secretAccessor` to `vitalink-runtime` on each secret.
+   - Connect `SuryaNarayanaa/vitalink_ip_lab` in Cloud Build Console (`europe-west1`) and create the `vitalink-main` trigger (via Console or `deploy/gcp/trigger.sh`, which defaults to `vitalink-build`) executing `deploy/gcp/cloudbuild.yaml` and `deploy/gcp/release.sh` (which defaults to `vitalink-runtime`, `check_bucket.py`, and pinned Secret Manager secrets).
+2. **Fallback non-Secret-Manager mode (optional):**
+   - If Secret Manager or separated identities are not provisioned in another environment, override `USE_SECRET_MANAGER=false`, `RUNTIME_SA`, and `BUILD_SA` so `release.sh` preserves Cloud Run environment variables via `--update-env-vars`.
 3. **Release verification:** run `deploy/gcp/verify.sh` to validate the runtime service account, `api` + `collector` containers, authenticated `/health/live` and `/health/ready`, and confirm `/metrics` returns `404` on ingress.
 4. **Frontend build and Grafana:** after approving public API ingress (or gateway) and CORS origins, run `deploy/gcp/build-web.sh <cloud-run-origin>` and import `deploy/gcp/grafana.json` into Grafana backed by Cloud Monitoring Managed Prometheus.
 

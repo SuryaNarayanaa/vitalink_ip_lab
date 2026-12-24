@@ -4,11 +4,11 @@ project=${1:?project}
 [[ "$project" == gen-lang-client-0346067430 ]] || exit 2
 region=europe-west1
 bucket=vitalink-$project-files
-runtime=${RUNTIME_SA:-455291217215-compute@developer.gserviceaccount.com}
+runtime=${RUNTIME_SA:-vitalink-runtime@$project.iam.gserviceaccount.com}
 image=$region-docker.pkg.dev/$project/vitalink/api:${2:?build ID}
 
 extra_args=()
-if [[ "${USE_SECRET_MANAGER:-false}" == true ]]; then
+if [[ "${USE_SECRET_MANAGER:-true}" == true ]]; then
   # Reject a retention mismatch before accepting clinical uploads.
   gcloud storage buckets describe "gs://$bucket" --project="$project" --raw --format=json |
     python3 deploy/gcp/check_bucket.py

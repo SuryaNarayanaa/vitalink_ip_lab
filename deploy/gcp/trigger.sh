@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project=gen-lang-client-0346067430
-build_sa=${BUILD_SA:-455291217215-compute@developer.gserviceaccount.com}
+build_sa=${BUILD_SA:-vitalink-build@$project.iam.gserviceaccount.com}
 gcloud builds triggers create github --project="$project" --region=europe-west1 \
   --name=vitalink-main --repo-owner=SuryaNarayanaa --repo-name=vitalink_ip_lab \
   --branch-pattern='^main$' --build-config=deploy/gcp/cloudbuild.yaml \
