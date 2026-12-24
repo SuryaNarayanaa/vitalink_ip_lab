@@ -10,8 +10,11 @@ image=$region-docker.pkg.dev/$project/vitalink/api:${2:?build ID}
 extra_args=()
 if [[ "${USE_SECRET_MANAGER:-true}" == true ]]; then
   # Reject a retention mismatch before accepting clinical uploads.
+  # cloud-sdk:slim ships bundled Python rather than system python3 on PATH.
+  py="$(command -v python3 || gcloud info --format='value(basic.python_location)')"
+  [[ -x "$py" ]] || { echo "ERROR: python3 not found" >&2; exit 1; }
   gcloud storage buckets describe "gs://$bucket" --project="$project" --raw --format=json |
-    python3 deploy/gcp/check_bucket.py
+    "$py" deploy/gcp/check_bucket.py
 
   # Version pins are reviewed with each release. Values never enter the build.
   secrets=()
