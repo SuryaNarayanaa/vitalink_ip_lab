@@ -29,7 +29,7 @@ gcloud run deploy vitalink-api --project="$project" --region="$region" \
   --service-account="$runtime" --no-cpu-throttling --max-instances=3 \
   --container=api --image="$image" --port=3000 --memory=1Gi \
   --startup-probe='httpGet.path=/health/ready,httpGet.port=3000,periodSeconds=5,timeoutSeconds=4,failureThreshold=36' \
-  --update-env-vars="GCS_BUCKET=$bucket,METRICS_ENABLED=true,MALWARE_SCAN_ENABLED=true,FCM_ENABLED=false" \
+  --update-env-vars="GCS_BUCKET=$bucket,METRICS_ENABLED=true,MALWARE_SCAN_ENABLED=false,FCM_ENABLED=false" \
   "${extra_args[@]}" \
   --container=collector --depends-on=api \
   --image=us-docker.pkg.dev/cloud-ops-agents-artifacts/cloud-run-gmp-sidecar/cloud-run-gmp-sidecar:1.2.0 \

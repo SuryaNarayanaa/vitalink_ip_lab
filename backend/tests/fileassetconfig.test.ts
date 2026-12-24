@@ -99,7 +99,7 @@ describe('FileAsset legacy cutoff config validation', () => {
     expect(getMissingEnvironmentVariables()).toContain('MALWARE_SCAN_URL')
   })
 
-  test('rejects explicitly disabled malware scanning in production readiness', () => {
+  test('allows explicitly disabled malware scanning in production readiness when opted out', () => {
     process.env = {
       ...originalEnv,
       NODE_ENV: 'production',
@@ -114,14 +114,13 @@ describe('FileAsset legacy cutoff config validation', () => {
       TWILIO_AUTH_TOKEN: 'test-token',
       TWILIO_VERIFY_SERVICE_SID: 'VA-test',
       MALWARE_SCAN_ENABLED: 'false',
-      MALWARE_SCAN_URL: 'https://scanner.example/scan',
+      MALWARE_SCAN_URL: '',
     }
     jest.resetModules()
 
-    const { getMissingEnvironmentVariables } = require('@alias/config')
-    expect(getMissingEnvironmentVariables()).toEqual(
-      expect.arrayContaining([expect.stringContaining('MALWARE_SCAN_ENABLED')]),
-    )
+    const { getMissingEnvironmentVariables, config } = require('@alias/config')
+    expect(config.malwareScanEnabled).toBe(false)
+    expect(getMissingEnvironmentVariables()).toEqual([])
   })
 
   test.each(['scanner.internal/scan', 'http://scanner.internal/scan'])('rejects non-absolute or non-HTTPS scanner URL %s', (url) => {

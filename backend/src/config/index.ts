@@ -241,18 +241,14 @@ export function getMissingEnvironmentVariables(): string[] {
     required.push('FIREBASE_SERVICE_ACCOUNT')
   }
 
-  // Malware scanning is mandatory in production/staging readiness checks.
-  required.push('MALWARE_SCAN_URL')
-  // Use the parsed flag (not only the literal "false") so 0/no/off/garbage cannot
-  // silently disable scanning while readiness still passes.
-  if (!malwareScanEnabled) {
-    required.push('MALWARE_SCAN_ENABLED(must be true in production/staging)')
+  // Malware scanning defaults on in production/staging and requires an HTTPS URL
+  // whenever enabled. Operators may explicitly set MALWARE_SCAN_ENABLED=false
+  // when no scanner service is deployed yet.
+  if (malwareScanEnabled) {
+    required.push('MALWARE_SCAN_URL')
   }
 
-  return required.filter((key) => {
-    if (key === 'MALWARE_SCAN_ENABLED(must be true in production/staging)') return true
-    return !(process.env[key] || '').trim()
-  })
+  return required.filter((key) => !(process.env[key] || '').trim())
 }
 
 export const config: Config = {

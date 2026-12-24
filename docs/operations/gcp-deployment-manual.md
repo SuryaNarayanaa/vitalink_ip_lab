@@ -157,7 +157,7 @@ Set the following ordinary variables in the container configuration. Map sensiti
 | S3_BUCKET_NAME | Matching Filebase bucket name when retaining or migrating legacy `S3_COMPATIBLE` objects (must differ from `GCS_BUCKET`) |
 | METRICS_ENABLED | `true` on Cloud Run with the Managed Prometheus sidecar (binds loopback `127.0.0.1:8080/metrics`, requires `PORT != 8080`) |
 | FILE_ASSET_LEGACY_CUTOFF_AT | Approved migration timestamp in ISO 8601 format |
-| MALWARE_SCAN_ENABLED | true in production and staging |
+| MALWARE_SCAN_ENABLED | Defaults to `true` in production and staging; `deploy/gcp/release.sh` currently sets `false` until an HTTPS scanner service is deployed |
 | MALWARE_SCAN_URL | Reachable HTTPS scanner endpoint |
 | FCM_ENABLED | true only when Firebase push is configured; otherwise false |
 | NOTIFICATION_DELIVERY_ENABLED | Enable only with working Redis and intended delivery configuration |

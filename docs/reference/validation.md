@@ -131,7 +131,7 @@ Added dual-provider Google Cloud Storage support (`backend/src/config/gcs-client
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Backend TypeScript build | Pass | `npm.cmd run build` (`tsc && tsc-alias`) in `backend/` |
-| Focused GCS, purge, backfill, config, and metrics suites | Pass | 5 suites, 53 tests (`gcp.test`, `fileupload.test`, `patientfilepurge.test`, `backfillfileassets.test`, `fileassetconfig.test`) |
+| Focused GCS, purge, backfill, config, and metrics suites | Pass | 6 suites, 60 tests (`gcp.test`, `fileupload.test`, `patientfilepurge.test`, `backfillfileassets.test`, `fileassetconfig.test`, `malwarescan.test`), re-verified after allowing explicit `MALWARE_SCAN_ENABLED=false` opt-out in production readiness and updating `deploy/gcp/release.sh` / `secrets.txt` |
 | All non-container backend suites | Pass | 33 suites, 259 tests with `npx.cmd jest --runInBand --runTestsByPath` |
 | GCP script & config validation | Pass | `bash -n` on all 5 `deploy/gcp/*.sh` scripts (re-verified on 2026-12-24 after switching defaults back to `vitalink-build`, `vitalink-runtime`, and `USE_SECRET_MANAGER=true` following owner setup); LF-only check on scripts and `secrets.txt`; JSON/YAML parse of `grafana.json` and `cloudbuild.yaml`; synthetic pass/fail/null-field tests on `deploy/gcp/check_bucket.py` |
 | Production dependency audit | Existing upstream advisories | `npm.cmd audit --omit=dev --audit-level=high` reported pre-existing advisories in `mongodb`/`mongoose`, `websocket-driver` (`firebase-admin`), and `cross-spawn`; neither `@google-cloud/storage` nor `prom-client` added high/critical advisories |

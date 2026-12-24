@@ -171,7 +171,7 @@ At minimum, production readiness requires:
 - `MONGO_URI`, `JWT_SECRET`, and `ADMIN_TOTP_ENCRYPTION_KEY`
 - Either `GCS_BUCKET` (bare Google Cloud Storage bucket name) or Filebase `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, and `S3_BUCKET_NAME` (or both with distinct bucket names during a mixed-provider rollout), plus `FILE_ASSET_LEGACY_CUTOFF_AT`
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID`
-- `MALWARE_SCAN_ENABLED=true` and an HTTPS `MALWARE_SCAN_URL`
+- `MALWARE_SCAN_URL` (HTTPS) when `MALWARE_SCAN_ENABLED=true` (defaults on in production/staging; set `MALWARE_SCAN_ENABLED=false` only when deliberately deploying without an external scanner)
 - `API_DOCS_USERNAME` and `API_DOCS_PASSWORD` when `API_DOCS_ENABLED=true`
 - `FIREBASE_SERVICE_ACCOUNT` when `FCM_ENABLED=true`
 
