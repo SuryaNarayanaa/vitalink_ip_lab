@@ -28,12 +28,11 @@ fi
 # --update-env-vars preserves sensitive runtime variables configured once on the
 # Cloud Run service (when Secret Manager is not provisioned) while still keeping
 # non-secret operational flags source-controlled.
-gcloud run deploy vitalink-api --project="$project" --region="$region" \
+gcloud run deploy vitalink-api --project="$project" --region="$region" --quiet \
   --service-account="$runtime" --no-cpu-throttling --max-instances=3 \
   --container=api --image="$image" --port=3000 --memory=1Gi \
   --startup-probe='httpGet.path=/health/ready,httpGet.port=3000,periodSeconds=5,timeoutSeconds=4,failureThreshold=36' \
   --update-env-vars="GCS_BUCKET=$bucket,METRICS_ENABLED=true,MALWARE_SCAN_ENABLED=false,FCM_ENABLED=false" \
   "${extra_args[@]}" \
   --container=collector --depends-on=api \
-  --image=us-docker.pkg.dev/cloud-ops-agents-artifacts/cloud-run-gmp-sidecar/cloud-run-gmp-sidecar:1.2.0 \
-  --quiet
+  --image=us-docker.pkg.dev/cloud-ops-agents-artifacts/cloud-run-gmp-sidecar/cloud-run-gmp-sidecar:1.2.0
