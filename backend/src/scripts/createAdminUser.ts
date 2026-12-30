@@ -2,6 +2,7 @@ import 'dotenv/config'
 import mongoose from 'mongoose'
 import { createInterface } from 'readline/promises'
 import { config } from '@alias/config'
+import { databaseOptions } from '@alias/config/firestore'
 import { User, AdminProfile, AuditLog } from '@alias/models'
 import { AdminRole } from '@alias/models/adminprofile.model'
 import { AuditAction } from '@alias/models/auditlog.model'
@@ -134,7 +135,7 @@ async function createAdminUser() {
       throw new Error('Admin bootstrap requires an interactive terminal; do not run it in CI or redirected logs')
     }
 
-    await mongoose.connect(config.databaseUrl)
+    await mongoose.connect(config.databaseUrl, databaseOptions())
     console.log('Connected to database')
 
     const requiresConfiguredCredentials = ['production', 'staging'].includes(config.nodeEnv)

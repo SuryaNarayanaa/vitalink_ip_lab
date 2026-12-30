@@ -43,7 +43,7 @@ Doctor/patient first-login SMS verification challenge. It binds the password-aut
 <!-- model: AdminMfaChallenge -->
 ### `AdminMfaChallenge` / `adminmfachallenges`
 
-Administrator authenticator challenge bound to factor and user security generations. It records expiry, attempts, outcome, verification time, metadata, and a later 30-day default purge boundary.
+Administrator authenticator challenge bound to factor and user security generations. It records expiry, attempts, outcome, verification time, metadata, and a later 30-day default purge boundary. The Atlas auth migration creates a partial unique index for pending challenges. Firestore stores a sparse unique `pending_user` ObjectId only while pending. Status changes release or reclaim it atomically.
 
 <!-- model: DeviceToken -->
 ### `DeviceToken` / `devicetokens`
@@ -65,7 +65,7 @@ Authorization and integrity metadata for stored clinical and profile objects: ho
 <!-- model: Invoice -->
 ### `Invoice` / `invoices`
 
-Hospital billing document with unique invoice number, `YYYY-MM` billing period, plan, non-negative amount, status, issue/due dates, and provider/session metadata. A partial unique `(hospital_id, billing_period)` index makes generation idempotent for migrated records.
+Hospital billing document with unique invoice number, `YYYY-MM` billing period, plan, non-negative amount, status, issue/due dates, and provider/session metadata. Atlas uses partial uniqueness on `(hospital_id, billing_period)`. In Firestore the sparse unique `period_slot` contains the hospital ObjectId in hex, a colon and the billing month. Legacy records without a period omit the field.
 
 ## Notifications and audit
 
@@ -104,7 +104,7 @@ Legacy role catalog containing unique role key, label, color, and permission map
 <!-- model: SystemConfig -->
 ### `SystemConfig` / `systemconfigs`
 
-One active runtime configuration with INR critical thresholds, session timeout, compatibility rate-limit settings, and feature flags (`maintenance_mode`, `patient_registration_enabled`, `notifications_enabled`). A partial unique index permits only one active document.
+One active runtime configuration with INR critical thresholds, session timeout, compatibility rate-limit settings, and feature flags (`maintenance_mode`, `patient_registration_enabled`, `notifications_enabled`). Atlas uses a partial unique index on active documents. Firestore uses sparse unique `active_slot`, set to true for the active record and omitted for inactive records.
 
 ## Native collection
 

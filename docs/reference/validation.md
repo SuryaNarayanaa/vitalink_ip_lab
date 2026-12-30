@@ -1,5 +1,10 @@
 # Documentation validation report
 
+## Firestore demo preparation, 2026-12-30
+
+The 71-index verification, synthetic uniqueness races, transaction seed, runtime OIDC job and local doctor/patient API rehearsal passed. The Docker recovery test initially lacked a running engine. After starting Docker Desktop all seven recovery cases passed. The TypeScript build and six Jest suites passed (71 tests across authentication, admin TOTP recovery and bootstrap, Firestore isolation, Redis startup and scheduling). Documentation validation and strict MkDocs passed. OpenAPI lint accepted the unchanged contract with 108 existing warnings. All 29 Mermaid diagrams rendered. Structurizr inputs were unchanged. See the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md#phase-10-fresh-gcp-demo-database-2026-12-30).
+
+
 ## Final Cloud Run release, 2026-12-30
 
 All three Cloud Builds succeeded. `deploy/gcp/verify.sh` passed on the serving API. `python scripts/gcp/verify_web.py` passed for each web origin, 10 HTTP checks per origin. Vercel served a bundle referencing Render and returned JSON from its API index. HTTP checks did not use patient data or sign in to the application. See [verified revisions](../operations/gcp-setup-and-troubleshooting-log.md#phase-9-cors-release-and-public-invocation-2026-12-30).

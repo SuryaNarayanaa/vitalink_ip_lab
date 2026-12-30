@@ -144,7 +144,7 @@ The independent Vercel bundle contained the Render origin and no Cloud Run hostn
 
 ### Firestore compatibility check during the web build
 
-The [synthetic Firestore test](../reference/gcp-database-storage-research.md#live-firestore-compatibility-test-2026-12-30) authenticated after configuring the exact OIDC host, verified a join and rollback, and reproduced three unsupported partial indexes. The cleanup request timed out but a fresh connection confirmed the temporary collection was gone. Keep `vitalink-MONGO_URI` at version 1. The Phase 6 connection string is a historical setup output and lacks the load-balancing and retry settings used in the test.
+The [synthetic Firestore test](../reference/gcp-database-storage-research.md#live-firestore-compatibility-test-2026-12-30) authenticated after configuring the exact OIDC host, verified a join and rollback, and reproduced three unsupported partial indexes. The cleanup request timed out but a fresh connection confirmed the temporary collection was gone. The web rollout kept `vitalink-MONGO_URI` at version 1 until the separate demo preparation below. The Phase 6 connection string is a historical setup output and lacks the load-balancing and retry settings used in the test.
 
 ### Phase 9 - CORS release and public invocation (2026-12-30)
 
@@ -164,6 +164,17 @@ Run [the web verification command](gcp-deployment-manual.md#cloud-run-web-servic
 ### Windows operator notes
 
 Use a new terminal after installing the SDK. Run `gcloud.cmd auth list` and confirm the intended account. Pass the project and region explicitly. In Git Bash, use jq and gcloud with LF output (strip Windows carriage returns from tokens and URLs). Do not globally disable MSYS path conversion because curl needs to resolve `/dev/null`. The corrected Git Bash run of `deploy/gcp/verify.sh` passed against the Redis revision.
+
+### Phase 10 - Fresh GCP demo database (2026-12-30)
+
+The operator chose an independent synthetic dataset. No Atlas data or accounts were copied, no synchronization was added and Render keeps its existing configuration. Follow [the fresh database runbook](../data/schema-evolution.md#fresh-firestore-demo) and [ADR-0023](../decisions/0023-firestore-demo.md).
+
+1. Probed sparse unique indexes, duplicate-key handling (11000), aggregation pipeline updates, array filters, upserts and TTL support. Removed the temporary collections.
+2. Added sparse unique fields for active configuration, monthly invoices and pending MFA. Provisioned 71 declared indexes. The initial inventory check expected the empty unindexed `appproperties` collection to be listed. Firestore omitted it. Changed verification to check the declared indexes on indexed models, including retention and the refresh history multikey option. The resulting startup check passed.
+3. A temporary Cloud Run job using the API image and `vitalink-runtime` successfully connected with OIDC, read configuration and listed indexes. Execution `vitalink-db-probe-125611-2v9zz` completed and the job was deleted. No service account key was created.
+4. The first race fixture omitted mandatory MFA attempt and version fields. Corrected the fixture and reran all three races. Each produced exactly one winner. Verified deactivation, invoice upserts, missing periods, separate tenants, MFA consumption, re-opening, locking and cancellation. Verified cleanup of the test IDs.
+5. Seeded one hospital, three profiles and users, administrator policies and configuration in one transaction. Kept the random credentials outside the repository. Exercised the API against Firestore locally with both non-admin accounts. Login, session checks, doctor profile, assigned roster, patient home, token refresh, stale-token rejection and logout passed.
+6. Created and byte-checked `vitalink-MONGO_URI` version 2. Retained version 1 and revision `vitalink-api-00004-pcz` for rollback. Restoring that revision reconnects the old dataset, so coordinate any rollback and do not split database traffic.
 
 ## Errors encountered and resolutions
 
@@ -192,7 +203,7 @@ Use a new terminal after installing the SDK. Run `gcloud.cmd auth list` and conf
 ### Pending verification or implementation
 
 1. **Exercise Redis coordination** across multiple API instances with synthetic data. Startup connectivity is verified.
-2. **Evaluate and cut over to Cloud Firestore Enterprise:** resolve three rejected partial indexes (`SystemConfig`, `Invoice`, pending admin MFA challenges — see [GCP database and storage research](../reference/gcp-database-storage-research.md)) in isolation before switching `vitalink-MONGO_URI` from Atlas to the `MONGODB-OIDC` URI.
+2. **Verify the demo cutover** on the serving revision and check the authenticated doctor and patient workflows.
 3. **Check signed-in workflows** using approved test accounts. Anonymous access and browser preflight checks passed.
 4. **Production readiness & observability tuning:** evaluate `--min-instances=1` to eliminate cold-start latency and keep background schedulers warm, configure an HTTPS malware scanner so `MALWARE_SCAN_ENABLED=true` can be re-enabled, and host Grafana with `deploy/gcp/grafana.json`.
 

@@ -38,12 +38,13 @@ flowchart LR
     API --> GCS["Private GCS bucket<br/>GCS_BUCKET"]
     API --> Secrets["Secret Manager<br/>pinned versions"]
     API -->|Direct VPC egress| RedisGCP["Memorystore for Redis"]
-    API --> External["MongoDB, Twilio, optional scanner"]
+    API --> Firestore["Firestore Enterprise via MongoDB OIDC<br/>GCP demo only"]
+    API --> External["Twilio, optional scanner"]
     Sidecar --> GMP["Cloud Monitoring<br/>Managed Prometheus"]
     Grafana["Grafana dashboard<br/>deploy/gcp/grafana.json"] -. "queries" .-> GMP
 ```
 
-The Secret Manager release uses the regional default subnet for private ranges and requires a Redis PONG before starting the API. Render and standalone Docker keep their existing Redis settings. See [ADR-0021](../decisions/0021-cloud-run-memorystore.md), the [GCP deployment manual](../operations/gcp-deployment-manual.md) and the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md) for deployment evidence.
+The GCP demo selects [Firestore Enterprise](../decisions/0023-firestore-demo.md) through a pinned database URI. Render remains independently configured. The Secret Manager release uses the regional default subnet for private ranges and requires a Redis PONG before starting the API. Render and standalone Docker keep their existing Redis settings. See [ADR-0021](../decisions/0021-cloud-run-memorystore.md), the [GCP deployment manual](../operations/gcp-deployment-manual.md) and the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md) for deployment evidence.
 
 ## Checked-in EC2/Docker design
 

@@ -1,6 +1,6 @@
 # MongoDB, GCP databases and object storage
 
-Initial research on 2026-10-28. Updated after a synthetic Firestore test on 2026-12-30. Atlas remains the API database.
+Initial research on 2026-10-28. Updated after a synthetic Firestore test on 2026-12-30. The GCP demo uses a separate [fresh database procedure](../data/schema-evolution.md#fresh-firestore-demo). These original migration findings still apply to historical Atlas data.
 
 ## Recommendation
 

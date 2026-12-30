@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import logger from '@alias/utils/logger'
 import { config } from '@alias/config'
+import { databaseOptions, useFirestore, verifyFirestoreIndexes } from './firestore'
 import { AdminMfaChallenge, AuthSession, OtpChallenge, User } from '@alias/models'
 import { sanitizeLogText } from '@alias/utils/logger'
 
@@ -28,6 +29,7 @@ export type AuthGenerationDefaultsSummary = {
  * IndexNotFound is treated as success.
  */
 export async function ensureChallengeAuditRetention(): Promise<ChallengeAuditRetentionSummary> {
+  if (useFirestore) throw new Error('Use the fresh Firestore index provisioning procedure')
   const collections: ChallengeAuditRetentionSummary['collections'] = []
 
   for (const model of [OtpChallenge, AdminMfaChallenge]) {
@@ -108,6 +110,7 @@ export async function ensureChallengeAuditRetention(): Promise<ChallengeAuditRet
  * Safe to re-run (idempotent).
  */
 export async function ensureAuthGenerationDefaults(): Promise<AuthGenerationDefaultsSummary> {
+  if (useFirestore) throw new Error('Atlas auth backfills are not applicable to the fresh Firestore database')
   const usersSecurity = await User.collection.updateMany(
     { security_version: { $exists: false } },
     { $set: { security_version: 0 } },
@@ -154,7 +157,11 @@ export async function ensureAuthGenerationDefaults(): Promise<AuthGenerationDefa
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(config.databaseUrl);
+    const conn = await mongoose.connect(config.databaseUrl, databaseOptions());
+    if (useFirestore) {
+      await verifyFirestoreIndexes()
+      logger.info('firestore.indexes_verified')
+    }
     // Full-collection auth schema backfills and index repairs are operational
     // migrations (see migrateAuthSchemaDefaults). Do not run them on every
     // boot — that adds startup latency, multiplies work across replicas, and

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import crypto from 'crypto'
 import { config } from '@alias/config'
+import { databaseOptions } from '@alias/config/firestore'
 import { Notification, PatientProfile, User } from '@alias/models'
 import { NotificationPriority, NotificationType } from '@alias/models/notification.model'
 import logger from '@alias/utils/logger'
@@ -53,7 +54,7 @@ function eventIdempotencyKey(patientUserId: string, event: LegacyEvent, index: n
 
 async function run() {
   const options = parseCliArgs(process.argv.slice(2))
-  await mongoose.connect(config.databaseUrl)
+  await mongoose.connect(config.databaseUrl, databaseOptions())
   logger.info('Connected to MongoDB for doctor-change-event migration', {
     mode: options.execute ? 'EXECUTE' : 'DRY_RUN',
   })

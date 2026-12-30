@@ -26,6 +26,8 @@ curl -fsS https://<api-host>/health/live
 curl -fsS https://<api-host>/health/ready
 ```
 
+The exact reviewed `MONGO_URI` in `backend/src/config/firestore.ts` selects the [Firestore demo](data/schema-evolution.md#fresh-firestore-demo). Other MongoDB deployments keep their native indexes. Do not copy the Firestore pin into Render.
+
 The Secret Manager release of `vitalink-api` sets `REDIS_REQUIRED_ON_STARTUP=true` and uses private Direct VPC egress. The API waits for a Redis PONG before opening its HTTP listener. Other deployments can leave the variable unset. This startup check does not change the readiness response or guarantee later Redis availability.
 
 `/health/live` only confirms that the HTTP process is running. `/health/ready` also checks MongoDB, Firebase initialization, the notification worker, and the required UAT/production configuration.

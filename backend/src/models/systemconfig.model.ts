@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { useFirestore } from '@alias/config/firestore'
 
 const SystemConfigSchema = new mongoose.Schema({
   inr_thresholds: {
@@ -30,10 +31,28 @@ const SystemConfigSchema = new mongoose.Schema({
   },
 }, { timestamps: true })
 
-SystemConfigSchema.index(
-  { is_active: 1 },
-  { unique: true, partialFilterExpression: { is_active: true } },
-)
+if (useFirestore) {
+  SystemConfigSchema.add({ active_slot: { type: Boolean, select: false } })
+  SystemConfigSchema.index({ active_slot: 1 }, { sparse: true, unique: true })
+  SystemConfigSchema.set('toJSON', { transform: (_doc, ret) => { Reflect.deleteProperty(ret, 'active_slot') } })
+  SystemConfigSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function () {
+    const update = this.getUpdate()
+    if (!update || Array.isArray(update) || this.getOptions().upsert) {
+      throw new Error('Use document creation or a direct active status update')
+    }
+    const active = update.$set?.is_active ?? update.is_active
+    if (active === true) update.$set = { ...update.$set, active_slot: true }
+    else if (active === false || update.$unset?.is_active) update.$unset = { ...update.$unset, active_slot: 1 }
+  })
+  SystemConfigSchema.pre('validate', function () {
+    if (this.isNew || this.isModified('is_active')) this.set('active_slot', this.is_active ? true : undefined)
+  })
+} else {
+  SystemConfigSchema.index(
+    { is_active: 1 },
+    { unique: true, partialFilterExpression: { is_active: true } },
+  )
+}
 
 export interface SystemConfigDocument extends mongoose.InferSchemaType<typeof SystemConfigSchema> {}
 

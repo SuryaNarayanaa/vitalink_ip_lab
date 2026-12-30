@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { useFirestore } from '@alias/config/firestore'
 import { UserType } from '@alias/validators'
 
 export enum AdminMfaChallengeStatus {
@@ -68,6 +69,26 @@ const AdminMfaChallengeSchema = new mongoose.Schema({
 
 AdminMfaChallengeSchema.index({ purge_at: 1 }, { expireAfterSeconds: 0 })
 AdminMfaChallengeSchema.index({ user_id: 1, status: 1, createdAt: -1 })
+
+if (useFirestore) {
+  AdminMfaChallengeSchema.add({ pending_user: { type: mongoose.Schema.Types.ObjectId, select: false } })
+  AdminMfaChallengeSchema.index({ pending_user: 1 }, { unique: true, sparse: true })
+  AdminMfaChallengeSchema.pre('validate', function () {
+    if (this.isNew || this.isModified('status') || this.isModified('user_id')) {
+      this.set('pending_user', this.status === 'PENDING' ? this.user_id : undefined)
+    }
+  })
+  AdminMfaChallengeSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], function () {
+    const update = this.getUpdate()
+    if (Array.isArray(update)) {
+      // Derive from the resulting status, including failed enrollment compensation.
+      update.push({ $set: { pending_user: { $cond: [{ $eq: ['$status', 'PENDING'] }, '$user_id', '$$REMOVE'] } } })
+    } else if (update && (update.$set?.status || update.status)) {
+      if ((update.$set?.status ?? update.status) === 'PENDING') throw new Error('Reopening a challenge requires a pipeline')
+      update.$unset = { ...update.$unset, pending_user: 1 }
+    }
+  })
+}
 
 export interface AdminMfaChallengeDocument extends mongoose.Document, mongoose.InferSchemaType<typeof AdminMfaChallengeSchema> {}
 

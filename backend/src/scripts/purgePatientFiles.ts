@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import mongoose from 'mongoose'
 import { config } from '@alias/config'
+import { databaseOptions } from '@alias/config/firestore'
 import { PatientProfile, User } from '@alias/models'
 import { UserType } from '@alias/validators'
 import { getPatientFilePurgePlan, purgePatientFileAssets } from '@alias/services/patient-file-purge.service'
@@ -26,7 +27,7 @@ async function resolvePatient(identifier: string) {
 
 export async function run(argv = process.argv.slice(2)) {
   const args = parseArgs(argv)
-  await mongoose.connect(config.databaseUrl)
+  await mongoose.connect(config.databaseUrl, databaseOptions())
   const target = await resolvePatient(args.patientArg)
   const plan = await getPatientFilePurgePlan(target)
   console.log(JSON.stringify({ mode: args.execute ? 'execute' : 'dry-run', ...plan }, null, 2))

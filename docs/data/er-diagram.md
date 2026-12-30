@@ -112,11 +112,17 @@ erDiagram
         string status
         date expires_at
     }
+    SYSTEM_CONFIG {
+        ObjectId _id PK
+        boolean is_active
+        boolean active_slot UK "Firestore only"
+    }
     INVOICE {
         ObjectId _id PK
         ObjectId hospital_id FK
         string invoice_number UK
         string billing_period
+        string period_slot UK "Firestore only"
         string status
     }
     ADMIN_ROLE_POLICY {
@@ -138,6 +144,7 @@ erDiagram
         date purge_at
     }
     ADMIN_MFA_CHALLENGE {
+        ObjectId pending_user UK "Firestore only"
         ObjectId _id PK
         ObjectId user_id FK
         string status

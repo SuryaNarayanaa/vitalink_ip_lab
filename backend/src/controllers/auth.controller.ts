@@ -1289,7 +1289,7 @@ export const activateAdminTotpEnrollmentController = asyncHandler(async (req: Re
               { $set: { status: AdminMfaChallengeStatus.PENDING } },
               { $unset: 'verified_at' },
             ],
-          { new: true },
+          { new: true, updatePipeline: true },
         )
         if (chargeAttempt) {
           await recordFailedLoginAttempt(user._id)

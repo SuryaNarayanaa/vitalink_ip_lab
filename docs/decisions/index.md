@@ -27,5 +27,6 @@ These records use MADR headings. They document important decisions already embod
 | [0020](0020-patient-and-doctor-localization.md) | Accepted for local implementation | Patient and doctor localization in English and five Indian languages |
 | [0021](0021-cloud-run-memorystore.md) | Accepted | Direct VPC egress and a Redis startup check on Cloud Run |
 | [0022](0022-cloud-run-flutter-web.md) | Accepted | Independent Flutter web builds for Cloud Run and Vercel |
+| [0023](0023-firestore-demo.md) | Accepted | Fresh GCP demo on Firestore Enterprise with sparse uniqueness |
 
 Future architecture changes should add a new decision or explicitly supersede an existing record. Historical accepted records should not be rewritten to imply a decision was never made.

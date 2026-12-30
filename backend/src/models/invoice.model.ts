@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { useFirestore } from '@alias/config/firestore'
 
 export enum InvoiceStatus {
   PENDING = 'Pending',
@@ -56,13 +57,32 @@ InvoiceSchema.index({ status: 1, due_date: 1 })
 // Prevent duplicate generation for a tenant/month even when two requests race.
 // Legacy invoices have no billing period; exclude them so their null values do
 // not prevent this index from being created on an existing deployment.
-InvoiceSchema.index(
-  { hospital_id: 1, billing_period: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { billing_period: { $type: 'string' } },
-  },
-)
+if (useFirestore) {
+  InvoiceSchema.add({ period_slot: { type: String, select: false } })
+  InvoiceSchema.index({ period_slot: 1 }, { unique: true, sparse: true })
+  InvoiceSchema.pre('validate', function () {
+    if (this.isNew || this.isModified('hospital_id') || this.isModified('billing_period')) {
+      this.set('period_slot', typeof this.billing_period === 'string'
+        ? `${this.hospital_id}:${this.billing_period}` : undefined)
+    }
+  })
+  InvoiceSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function () {
+    const update = this.getUpdate()
+    if (!update || Array.isArray(update) || ['hospital_id', 'billing_period'].some(field =>
+      field in update || field in (update.$set ?? {}) || field in (update.$unset ?? {}))) {
+      throw new Error('Invoice identity cannot change through a query')
+    }
+    if (!this.getOptions().upsert) return
+    const insert = update.$setOnInsert
+    if (!insert?.hospital_id || !insert.billing_period) throw new Error('Missing invoice identity')
+    insert.period_slot = `${insert.hospital_id}:${insert.billing_period}`
+  })
+} else {
+  InvoiceSchema.index(
+    { hospital_id: 1, billing_period: 1 },
+    { unique: true, partialFilterExpression: { billing_period: { $type: 'string' } } },
+  )
+}
 
 export interface InvoiceDocument extends mongoose.InferSchemaType<typeof InvoiceSchema> {}
 

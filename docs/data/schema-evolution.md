@@ -2,7 +2,31 @@
 
 Mongoose schema declarations are the current model source of truth. Existing MongoDB documents are not automatically rewritten when a TypeScript default changes, so compatibility and explicit migrations matter.
 
-The backend pins Mongoose 8.24.4. The previous 9.10.2 dependency did not compile against the repository's model and test types; the older 9.1.6 release compiled but carried a known security advisory. This dependency change does not alter stored document shapes or require a data migration. Run the backend build and database-backed test suites before deploying a dependency upgrade.
+The tested backend uses Mongoose 9.13.5. Atlas retains its standard model definitions and migration commands below.
+
+## Fresh Firestore demo
+
+The [GCP demo decision](../decisions/0023-firestore-demo.md) applies only to the named `vitalink` Enterprise database in `eur3`. No Atlas export, sync or backfill is part of this procedure. Operator tools set the reviewed URI and ignore local dotenv configuration. Use the developer identity with data and index management permissions. Never paste access tokens into logs. Run from the repository root in Bash after installing backend dependencies.
+
+```bash
+npm run build --prefix backend
+gcloud auth print-access-token | node scripts/gcp/firestore-indexes.cjs --create
+gcloud auth print-access-token | node scripts/gcp/firestore-indexes.cjs
+```
+
+Create missing indexes with one request per index, then check the result. Empty collections without indexes may be absent from the collection listing. On a fresh database run these steps once before serving traffic. Choose a private credentials path outside the repository. The seed refuses existing data and never overwrites a file.
+
+```bash
+umask 077
+demo="$HOME/vitalink-firestore-demo.json"
+gcloud auth print-access-token | node scripts/gcp/firestore-constraints.cjs
+gcloud auth print-access-token | node scripts/gcp/firestore-demo.cjs "$demo"
+gcloud auth print-access-token | node scripts/gcp/firestore-smoke.cjs "$demo"
+```
+
+The rehearsal creates temporary synthetic records and removes its own IDs. The seed transaction creates a demo hospital, configuration, three administrator policies and three users with profiles. The doctor and assigned patient have fictional numbers with preverified fixture state. The administrator must enroll an authenticator and change the temporary password. Never reuse these fixtures in a clinical environment.
+
+Store the exact URI from `backend/src/config/firestore.ts` in a new `vitalink-MONGO_URI` version. Change only the GCP deployment pin. Runtime OIDC uses the Cloud Run identity with index auto-creation disabled. Check the serving revision, startup log `firestore.indexes_verified` and public web probes before running `node scripts/gcp/firestore-smoke.cjs "$demo" --live`. The smoke check exercises doctor and patient read paths, rotates tokens and logs out, creating session and audit history. Use the legacy auth backfills only on MongoDB deployments. Startup checks index definitions, not imported field values.
 
 ## Tracked migration commands
 

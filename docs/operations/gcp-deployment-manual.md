@@ -12,7 +12,7 @@ The deployment has a Cloud Run API, a separately built Flutter frontend, and ext
 | --- | --- |
 | Backend API | Cloud Run container built from backend/Dockerfile, optionally paired with `cloud-run-gmp-sidecar:1.2.0` (`deploy/gcp/release.sh`) |
 | Web application | Cloud Run via `deploy/web/cloudbuild.yaml` with the API origin compiled into Flutter, or Vercel with the existing Render rewrite |
-| Database | MongoDB Atlas or another approved MongoDB deployment |
+| Database | Fresh Firestore Enterprise demo via MongoDB OIDC on GCP. Render retains its separate MongoDB URI. |
 | Shared coordination | Redis reachable from Cloud Run for queues and shared security state |
 | Clinical files | Private Google Cloud Storage bucket (`GCS_BUCKET`, Workload Identity / `signBlob`) or legacy Filebase S3 (`S3_BUCKET_NAME`) |
 | External delivery | Twilio Verify and optional Firebase Cloud Messaging |
@@ -49,7 +49,7 @@ Prepare the project and dependencies, build the backend, configure the service a
 
 ## Prepare external services
 
-MongoDB must be reachable before the server starts listening because server startup awaits the database connection. Use the intended database user and database name in MONGO_URI. Confirm DNS, TLS, credentials, and Atlas network access from the Cloud Run network path. Cloud Run does not automatically provide a fixed outbound address; arrange approved private connectivity or controlled egress when the database allowlist requires a stable address. Do not treat a successful workstation connection as proof of container connectivity.
+For GCP follow the [fresh Firestore procedure](../data/schema-evolution.md#fresh-firestore-demo). The runtime verifies declared indexes before listening. Do not mix Atlas and Firestore revisions. The following networking notes apply to Atlas deployments. Use the intended database user and database name in MONGO_URI. Confirm DNS, TLS, credentials, and Atlas network access from the Cloud Run network path. Cloud Run does not automatically provide a fixed outbound address; arrange approved private connectivity or controlled egress when the database allowlist requires a stable address. Do not treat a successful workstation connection as proof of container connectivity.
 
 Redis must use a reachable external endpoint. The Compose value redis://redis:6379 resolves only inside that Compose network and must not be copied into Cloud Run. Use an approved managed or private Redis service and configure the required network path. Use rediss:// where that endpoint requires TLS. The backend supports process-local fallbacks for some Redis consumers, so missing Redis can reduce shared behavior even when a basic HTTP check succeeds.
 
