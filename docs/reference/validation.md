@@ -1,4 +1,10 @@
 # Documentation validation report
+
+## Memorystore release, 2026-12-30
+
+The TypeScript build and both Jest suites (`redis-startup.unit`, `schedulers.unit`) passed, 8 tests total. Bash syntax checks passed for release and verification. Documentation validation, strict MkDocs, whitespace checks and all 29 Mermaid renders passed. OpenAPI lint accepted the unchanged contract with 108 existing warnings. No Structurizr input changed.
+
+Before rollout, authenticated live and ready probes returned 200 and metrics returned 404 on the old revision. Secret Manager reported both Redis versions enabled. See the [GCP log](../operations/gcp-setup-and-troubleshooting-log.md) for live evidence.
 ## GCP setup and troubleshooting log, 2026-12-30
 
 Added [`docs/operations/gcp-setup-and-troubleshooting-log.md`](../operations/gcp-setup-and-troubleshooting-log.md), registered it in `mkdocs.yml`, and updated [`docs/reference/open-questions.md`](open-questions.md#gcp-cloud-run-gcs-and-managed-prometheus-rollout-verification-2026-12-12) to capture the complete GCP rollout history (2026-12-12 through 2026-12-30), live resource inventory, and all 8 setup/CI/CD/VPC errors and resolutions across both GCP threads.

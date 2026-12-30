@@ -11,7 +11,7 @@ This operational log records every Google Cloud Platform (GCP) provisioning step
 | Resource | Identifier / Value | Notes |
 | --- | --- | --- |
 | GCP project | `gen-lang-client-0346067430` (number `455291217215`) | Owner-managed academic GCP project |
-| Project owner account | `lsj.cse@psgtech.ac.in` | Executes one-time IAM/API/resource bootstrap scripts |
+| Project owner account | `$OWNER_EMAIL` | Executes one-time IAM/API/resource bootstrap scripts |
 | Developer account | `$DEPLOYER_EMAIL` | Manages CI/CD triggers, Secret Manager, Cloud Run, and bucket ops |
 | Primary region | `europe-west1` (Belgium) | Cloud Run, Cloud Build, Artifact Registry, GCS, Memorystore |
 | Firestore location | `eur3` (Europe multi-region) | Cloud Firestore Enterprise (MongoDB-compatible) |
@@ -163,7 +163,7 @@ Goal: prepare GCP-native replacements for MongoDB Atlas (Cloud Firestore Enterpr
 
 ## Reusable developer verification commands
 
-Run these read-only commands in Google Cloud Shell as `$DEPLOYER_EMAIL`:
+Run these read-only commands in Google Cloud Shell using the developer account. Set `DEPLOYER_EMAIL` to its email address when following the setup history.
 
 ```bash
 PROJECT_ID="gen-lang-client-0346067430"
