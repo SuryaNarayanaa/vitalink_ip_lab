@@ -1,0 +1,47 @@
+steps:
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -euc
+      - |
+        origin=$$(gcloud run services describe vitalink-api --project="$PROJECT_ID" --region=europe-west1 --format='value(status.url)')
+        [[ "$$origin" =~ ^https://vitalink-api-[a-z0-9.-]+\.run\.app$ ]]
+        printf '%s' "$$origin" > /workspace/api-origin
+  - name: debian:bookworm-slim
+    entrypoint: bash
+    args:
+      - -euc
+      - |
+        apt-get update -qq
+        apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils libglu1-mesa
+        curl -fsSL --retry 3 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.44.8-stable.tar.xz -o /tmp/flutter.tar.xz
+        echo '672089e001571a9fbb209a495c583580c0c6c73ef98999264ba07fa93ace332d  /tmp/flutter.tar.xz' | sha256sum -c -
+        tar --no-same-owner -xf /tmp/flutter.tar.xz -C /opt
+        export PATH="/opt/flutter/bin:$$PATH"
+        cd frontend
+        flutter pub get --enforce-lockfile
+        flutter build web --release --no-pub --dart-define="API_BASE_URL=$$(cat /workspace/api-origin)" --dart-define=API_PATH_PREFIX=/api/v1
+        mkdir ../deploy/web/site
+        cd build/web
+        cp -r assets canvaskit icons favicon.png index.html manifest.json version.json *.js ../../../deploy/web/site/
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, 'europe-west1-docker.pkg.dev/$PROJECT_ID/vitalink/web:$BUILD_ID', deploy/web]
+  - name: gcr.io/cloud-builders/docker
+    args: [push, 'europe-west1-docker.pkg.dev/$PROJECT_ID/vitalink/web:$BUILD_ID']
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - vitalink-web
+      - --project=$PROJECT_ID
+      - --region=europe-west1
+      - --image=europe-west1-docker.pkg.dev/$PROJECT_ID/vitalink/web:$BUILD_ID
+      - --service-account=vitalink-web@$PROJECT_ID.iam.gserviceaccount.com
+      - --port=8080
+      - --min-instances=0
+      - --max-instances=3
+      - --quiet
+timeout: 1500s
+options:
+  logging: CLOUD_LOGGING_ONLY

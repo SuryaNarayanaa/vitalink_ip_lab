@@ -130,6 +130,7 @@ nav:
       - "ADR-0019: Push-triggered Android builds": decisions/0019-android-push.md
       - "ADR-0020: Patient and doctor localization": decisions/0020-patient-and-doctor-localization.md
       - "ADR-0021: Cloud Run and Memorystore": decisions/0021-cloud-run-memorystore.md
+      - "ADR-0022: Flutter Web on Cloud Run": decisions/0022-cloud-run-flutter-web.md
   - Reference:
       - GCP database and storage research: reference/gcp-database-storage-research.md
       - Environments: environments.md

@@ -1,5 +1,9 @@
 # Documentation validation report
 
+## Cloud Run web build, 2026-12-30
+
+Local Flutter 3.44.4 compiled a release with the Cloud Run API origin and /api/v1. The cloud recipe uses the CI version 3.44.8. YAML parsing and Bash syntax checks passed. Live release evidence appears in the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md).
+
 ## Memorystore release, 2026-12-30
 
 The TypeScript build and both Jest suites (`redis-startup.unit`, `schedulers.unit`) passed, 8 tests total. Bash syntax checks passed for release and verification. Documentation validation, strict MkDocs, whitespace checks and all 29 Mermaid renders passed. OpenAPI lint accepted the unchanged contract with 108 existing warnings. No Structurizr input changed.

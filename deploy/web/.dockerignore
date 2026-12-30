@@ -1,0 +1,6 @@
+*
+!nginx.conf
+!site/
+site/**/.*
+site/**/.*/**
+site/vercel.json

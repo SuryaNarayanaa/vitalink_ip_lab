@@ -17,14 +17,14 @@ This operational log records every Google Cloud Platform (GCP) provisioning step
 | Firestore location | `eur3` (Europe multi-region) | Cloud Firestore Enterprise (MongoDB-compatible) |
 | Artifact Registry | `europe-west1-docker.pkg.dev/gen-lang-client-0346067430/vitalink` | Docker repository for backend images |
 | Private GCS bucket | `gs://vitalink-gen-lang-client-0346067430-files` | Uniform access, public-access prevention enforced, soft delete cleared |
-| Cloud Run API service | `vitalink-api` (`https://vitalink-api-5hnsssdjga-ew.a.run.app`) | Revision `vitalink-api-00002-clj`, 2 containers (`api` + `collector`) |
+| Cloud Run API service | `vitalink-api` (`https://vitalink-api-5hnsssdjga-ew.a.run.app`) | Revision `vitalink-api-00003-b5x`, 2 containers (`api` + `collector`) |
 | Cloud Build trigger | `vitalink-main` (`^main$`, `deploy/gcp/cloudbuild.yaml`) | Watches `backend/**,deploy/gcp/**` |
 | Cloud Build SA | `vitalink-build@gen-lang-client-0346067430.iam.gserviceaccount.com` | Separated CI/CD builder identity |
 | Cloud Run API SA | `vitalink-runtime@gen-lang-client-0346067430.iam.gserviceaccount.com` | Separated least-privilege backend runtime identity |
 | Flutter Web SA | `vitalink-web@gen-lang-client-0346067430.iam.gserviceaccount.com` | Zero-privilege identity for future Flutter Web Cloud Run service |
 | Grafana reader SA | `vitalink-grafana-reader@gen-lang-client-0346067430.iam.gserviceaccount.com` | Keyless `roles/monitoring.viewer` identity |
 | Firestore Enterprise DB | `vitalink` (UID `ea5ffc41-7c00-4a96-b8bf-6db9f70020b7`) | `MONGODB-OIDC` passwordless auth; not yet wired into live `vitalink-api` |
-| Memorystore Redis | `vitalink-redis` (`europe-west1`, Basic 1 GiB, Redis 7.2, `DIRECT_PEERING`) | **READY** at `redis://<private-host>:6379`; not yet wired into live `vitalink-api` |
+| Memorystore Redis | `vitalink-redis` (`europe-west1`, Basic 1 GiB, Redis 7.2, `DIRECT_PEERING`) | **READY** at `redis://<private-host>:6379`; API v2 Redis pin verified |
 
 ## Chronological rollout log
 
@@ -130,6 +130,12 @@ Goal: prepare GCP-native replacements for MongoDB Atlas (Cloud Firestore Enterpr
 4. After confirming version 1 was the only Redis version, added the verified endpoint over stdin with no trailing newline. Confirmed both versions enabled. The previous revision remains pinned to v1.
 5. Updated the release, verification and server startup checks. See [ADR-0021](../decisions/0021-cloud-run-memorystore.md) and the [cutover procedure](gcp-deployment-manual.md#memorystore-cutover-and-rollback). Render and Vercel retain their previous configuration.
 
+6. Commit `0e4a739` triggered build `bce3ad7d-0d90-4c68-8142-c021a8f582b0`. Revision `vitalink-api-00003-b5x` received 100% of traffic. The API logged `redis.startup_ping_passed` at 07:00:06 UTC. Verified Redis v2, MongoDB v1, the default network and subnet, and private-ranges-only egress. Both health endpoints returned 200, metrics 404 and the session endpoint 401 without an application token.
+
+### Phase 8 - Separate GCP web build (2026-12-30)
+
+Built the Flutter web release locally using the Cloud Run API origin. Found stale local dotfiles in the ignored output. The cloud build uses a fresh checkout and copies only selected static assets. Created the `vitalink-web-main` trigger under the existing build account. Windows command processing removed the leading caret from the branch pattern and the CLI update returned INVALID_ARGUMENT. Reapplied the trigger via the Cloud Build API and verified `^main$`. Use the [Cloud Shell procedure](gcp-deployment-manual.md#cloud-run-web-service) to reproduce it.
+
 ## Errors encountered and resolutions
 
 | # | Phase | Error message / symptom | Root cause | Resolution | Prevention for future work |
@@ -147,7 +153,7 @@ Goal: prepare GCP-native replacements for MongoDB Atlas (Cloud Firestore Enterpr
 
 ### Completed and verified
 
-- `vitalink-api` Cloud Run service live at `https://vitalink-api-5hnsssdjga-ew.a.run.app` (revision `vitalink-api-00002-clj`) with `vitalink-runtime` SA, 9 pinned Secret Manager secrets, private GCS bucket (`softDeletePolicy = 0`), and loopback Managed Prometheus sidecar (`deploy/gcp/verify.sh` passed).
+- `vitalink-api` Cloud Run service live at `https://vitalink-api-5hnsssdjga-ew.a.run.app` (revision `vitalink-api-00003-b5x`) with `vitalink-runtime` SA, 9 pinned Secret Manager secrets, private GCS bucket (`softDeletePolicy = 0`), and loopback Managed Prometheus sidecar (`deploy/gcp/verify.sh` passed).
 - Automated GitHub → Cloud Build → Artifact Registry → Cloud Run CI/CD trigger `vitalink-main` active on `main`.
 - Cloud Firestore Enterprise (MongoDB-compatible) database `vitalink` created in `eur3` with IAM bound for `vitalink-runtime` and `$DEPLOYER_EMAIL`.
 - Zero-privilege `vitalink-web` service account created and bound to `$DEPLOYER_EMAIL` and `vitalink-build`.
@@ -156,7 +162,7 @@ Goal: prepare GCP-native replacements for MongoDB Atlas (Cloud Firestore Enterpr
 
 ### Pending verification or implementation
 
-1. **Verify the Redis rollout** on the serving revision using the checks below. Version 2 exists and the release scripts now select it.
+1. **Exercise Redis coordination** across multiple API instances with synthetic data. Startup connectivity is verified.
 2. **Evaluate and cut over to Cloud Firestore Enterprise:** test Mongoose compatibility, `retryWrites=false`, and partial-index replacements (`SystemConfig`, `Invoice` — see [GCP database and storage research](../reference/gcp-database-storage-research.md)) in isolation before switching `vitalink-MONGO_URI` from Atlas to the `MONGODB-OIDC` URI.
 3. **Deploy Flutter Web (`vitalink-web`) on Cloud Run:** add the static Nginx Dockerfile/Cloud Build config for `frontend/`, deploy with `--service-account=vitalink-web@gen-lang-client-0346067430.iam.gserviceaccount.com`, and add its origin to `vitalink-CORS_ALLOWED_ORIGINS`.
 4. **Production readiness & observability tuning:** approve public ingress on `vitalink-api` (or gateway), evaluate `--min-instances=1` to eliminate cold-start latency and keep background schedulers warm, configure an HTTPS malware scanner so `MALWARE_SCAN_ENABLED=true` can be re-enabled, and host Grafana with `deploy/gcp/grafana.json`.

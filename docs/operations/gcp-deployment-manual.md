@@ -200,7 +200,19 @@ Set maximum instances and concurrency from measured database, Redis, provider, a
 
 ## Connect the Flutter web application
 
-The existing frontend is hosted by Vercel. This manual keeps that frontend and points it to the Cloud Run API. It does not migrate web hosting to GCP.
+### Cloud Run web service
+
+Keep Vercel and Render independent. From the repo root in Cloud Shell, create the regional GitHub trigger once with `bash deploy/web/trigger.sh`. Check that the branch pattern is exactly `^main$` and the file filters are `frontend/**` and `deploy/web/**`. The separate API trigger watches `backend/**` and `deploy/gcp/**`.
+
+`deploy/web/cloudbuild.yaml` looks up the Cloud Run API URL and builds the locked frontend with Flutter 3.44.8 and the existing `API_BASE_URL` and `API_PATH_PREFIX` defines. It copies selected static assets into an unprivileged Nginx image, pushes `vitalink/web` tagged with the build ID and deploys on port 8080 with `vitalink-web` as the runtime identity. Never upload a developer's whole build directory. It can contain unrelated dotfiles.
+
+For a new environment, start private. Obtain `status.url` for the web service, append that exact HTTPS origin without a trailing slash to the existing comma-separated `vitalink-CORS_ALLOWED_ORIGINS` value, and pin the returned version in `deploy/gcp/secrets.txt`. Keep prior origins. After verifying the new API revision, enable public invocation on the two services if approved. This is a one-time service setting separate from the image builds.
+
+Check the web root, bootstrap script and main bundle, a preflight for `POST /api/v1/auth/login` from the web origin, denial of an unrelated origin, and rejection of anonymous `GET /api/v1/auth/me`. Confirm the API health endpoints and ingress metrics isolation. To roll back the web app, route traffic to its last healthy revision independently. For a first launch without an earlier revision, restore private invocation if needed.
+
+### Vercel alternative
+
+The normal Vercel build keeps its same-origin rewrite to Render. The following optional steps apply only when intentionally redirecting a Vercel environment to Cloud Run.
 
 1. Open the Vercel project vitalinkwebapp. Confirm the linked repository and production branch main.
 2. Confirm Root Directory is frontend, Framework Preset is Other, and Output Directory is build/web.
