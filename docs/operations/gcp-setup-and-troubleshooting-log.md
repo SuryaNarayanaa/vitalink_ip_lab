@@ -18,10 +18,11 @@ This operational log records every Google Cloud Platform (GCP) provisioning step
 | Artifact Registry | `europe-west1-docker.pkg.dev/gen-lang-client-0346067430/vitalink` | Docker repository for backend images |
 | Private GCS bucket | `gs://vitalink-gen-lang-client-0346067430-files` | Uniform access, public-access prevention enforced, soft delete cleared |
 | Cloud Run API service | `vitalink-api` (`https://vitalink-api-5hnsssdjga-ew.a.run.app`) | Revision `vitalink-api-00003-b5x`, 2 containers (`api` + `collector`) |
+| Flutter Web | `vitalink-web` ([web origin](https://vitalink-web-5hnsssdjga-ew.a.run.app)) | Revision `vitalink-web-00001-jfj`, trigger `vitalink-web-main` |
 | Cloud Build trigger | `vitalink-main` (`^main$`, `deploy/gcp/cloudbuild.yaml`) | Watches `backend/**,deploy/gcp/**` |
 | Cloud Build SA | `vitalink-build@gen-lang-client-0346067430.iam.gserviceaccount.com` | Separated CI/CD builder identity |
 | Cloud Run API SA | `vitalink-runtime@gen-lang-client-0346067430.iam.gserviceaccount.com` | Separated least-privilege backend runtime identity |
-| Flutter Web SA | `vitalink-web@gen-lang-client-0346067430.iam.gserviceaccount.com` | Zero-privilege identity for future Flutter Web Cloud Run service |
+| Flutter Web SA | `vitalink-web@gen-lang-client-0346067430.iam.gserviceaccount.com` | Zero-privilege identity for Flutter Web Cloud Run service |
 | Grafana reader SA | `vitalink-grafana-reader@gen-lang-client-0346067430.iam.gserviceaccount.com` | Keyless `roles/monitoring.viewer` identity |
 | Firestore Enterprise DB | `vitalink` (UID `ea5ffc41-7c00-4a96-b8bf-6db9f70020b7`) | `MONGODB-OIDC` passwordless auth; not yet wired into live `vitalink-api` |
 | Memorystore Redis | `vitalink-redis` (`europe-west1`, Basic 1 GiB, Redis 7.2, `DIRECT_PEERING`) | **READY** at `redis://<private-host>:6379`; API v2 Redis pin verified |
@@ -129,12 +130,23 @@ Goal: prepare GCP-native replacements for MongoDB Atlas (Cloud Firestore Enterpr
 3. Checked Redis state, network, port, direct peering, transit encryption and the regional default subnet. Redis was READY. Transit encryption was disabled and AUTH was not enabled. The default subnet was `10.132.0.0/20`.
 4. After confirming version 1 was the only Redis version, added the verified endpoint over stdin with no trailing newline. Confirmed both versions enabled. The previous revision remains pinned to v1.
 5. Updated the release, verification and server startup checks. See [ADR-0021](../decisions/0021-cloud-run-memorystore.md) and the [cutover procedure](gcp-deployment-manual.md#memorystore-cutover-and-rollback). Render and Vercel retain their previous configuration.
-
 6. Commit `0e4a739` triggered build `bce3ad7d-0d90-4c68-8142-c021a8f582b0`. Revision `vitalink-api-00003-b5x` received 100% of traffic. The API logged `redis.startup_ping_passed` at 07:00:06 UTC. Verified Redis v2, MongoDB v1, the default network and subnet, and private-ranges-only egress. Both health endpoints returned 200, metrics 404 and the session endpoint 401 without an application token.
 
 ### Phase 8 - Separate GCP web build (2026-12-30)
 
 Built the Flutter web release locally using the Cloud Run API origin. Found stale local dotfiles in the ignored output. The cloud build uses a fresh checkout and copies only selected static assets. Created the `vitalink-web-main` trigger under the existing build account. Windows command processing removed the leading caret from the branch pattern and the CLI update returned INVALID_ARGUMENT. Reapplied the trigger via the Cloud Build API and verified `^main$`. Use the [Cloud Shell procedure](gcp-deployment-manual.md#cloud-run-web-service) to reproduce it.
+
+Commit `2a13dc1` triggered build `1fcfcc89-e047-4141-bb8e-4c3cc7ceee74`. It verified the SDK checksum, built the locked Flutter release, pushed the Nginx image and deployed `vitalink-web-00001-jfj`. The private website served the root, bootstrap and JavaScript bundle with 200 and rejected `/vercel.json` with 404.
+
+Cloud Run advertised two web origins. PowerShell treated a JSON array as a nested value, so an exact set comparison rejected CORS version 2 before deployment. Version 3 preserved the four prior origins and added both service URLs. Verified all six entries and disabled the unused v2. Keep v1 for rollback. Always compare each entry, not just the total.
+
+### Firestore compatibility check during the web build
+
+The [synthetic Firestore test](../reference/gcp-database-storage-research.md#live-firestore-compatibility-test-2026-12-30) authenticated after configuring the exact OIDC host, verified a join and rollback, and reproduced three unsupported partial indexes. The cleanup request timed out but a fresh connection confirmed the temporary collection was gone. Keep `vitalink-MONGO_URI` at version 1. The Phase 6 connection string is a historical setup output and lacks the load-balancing and retry settings used in the test.
+
+### Windows operator notes
+
+Use a new terminal after installing the SDK. Run `gcloud.cmd auth list` and confirm the intended account. Pass the project and region explicitly. In Git Bash, use jq and gcloud with LF output (strip Windows carriage returns from tokens and URLs). Do not globally disable MSYS path conversion because curl needs to resolve `/dev/null`. The corrected Git Bash run of `deploy/gcp/verify.sh` passed against the Redis revision.
 
 ## Errors encountered and resolutions
 
@@ -163,8 +175,8 @@ Built the Flutter web release locally using the Cloud Run API origin. Found stal
 ### Pending verification or implementation
 
 1. **Exercise Redis coordination** across multiple API instances with synthetic data. Startup connectivity is verified.
-2. **Evaluate and cut over to Cloud Firestore Enterprise:** test Mongoose compatibility, `retryWrites=false`, and partial-index replacements (`SystemConfig`, `Invoice` — see [GCP database and storage research](../reference/gcp-database-storage-research.md)) in isolation before switching `vitalink-MONGO_URI` from Atlas to the `MONGODB-OIDC` URI.
-3. **Deploy Flutter Web (`vitalink-web`) on Cloud Run:** add the static Nginx Dockerfile/Cloud Build config for `frontend/`, deploy with `--service-account=vitalink-web@gen-lang-client-0346067430.iam.gserviceaccount.com`, and add its origin to `vitalink-CORS_ALLOWED_ORIGINS`.
+2. **Evaluate and cut over to Cloud Firestore Enterprise:** resolve three rejected partial indexes (`SystemConfig`, `Invoice`, pending admin MFA challenges — see [GCP database and storage research](../reference/gcp-database-storage-research.md)) in isolation before switching `vitalink-MONGO_URI` from Atlas to the `MONGODB-OIDC` URI.
+3. **Verify the public web release** after the CORS deployment with `scripts/gcp/verify_web.py`.
 4. **Production readiness & observability tuning:** approve public ingress on `vitalink-api` (or gateway), evaluate `--min-instances=1` to eliminate cold-start latency and keep background schedulers warm, configure an HTTPS malware scanner so `MALWARE_SCAN_ENABLED=true` can be re-enabled, and host Grafana with `deploy/gcp/grafana.json`.
 
 ## Reusable developer verification commands
@@ -176,7 +188,7 @@ PROJECT_ID="gen-lang-client-0346067430"
 REGION="europe-west1"
 
 # 1. Verify Cloud Run service, sidecar, /health/live, /health/ready, and /metrics=404
-cd ~/vitalink_ip_lab && git pull --ff-only && bash deploy/gcp/verify.sh
+cd ~/vitalink_ip_lab && bash deploy/gcp/verify.sh
 
 # 2. Verify all 9 pinned Secret Manager versions (never prints secret values)
 while read -r key version; do

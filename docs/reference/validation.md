@@ -1,8 +1,12 @@
 # Documentation validation report
 
+## Firestore pilot, 2026-12-30
+
+Mongoose connected to the isolated Firestore database. A synthetic write, lookup and abort passed. All three partial-index examples failed with code 2. A separate metadata check confirmed removal of the temporary collection. See [test details](gcp-database-storage-research.md#live-firestore-compatibility-test-2026-12-30). The API database pin and model inventory did not change.
+
 ## Cloud Run web build, 2026-12-30
 
-Local Flutter 3.44.4 compiled a release with the Cloud Run API origin and /api/v1. The cloud recipe uses the CI version 3.44.8. YAML parsing and Bash syntax checks passed. Live release evidence appears in the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md).
+Private Cloud Run web root, bootstrap and bundle checks passed. CORS v3 matched the expected six entries. Local Flutter 3.44.4 compiled a release with the Cloud Run API origin and /api/v1. The cloud recipe uses the CI version 3.44.8. YAML parsing and Bash syntax checks passed. Live release evidence appears in the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md).
 
 ## Memorystore release, 2026-12-30
 

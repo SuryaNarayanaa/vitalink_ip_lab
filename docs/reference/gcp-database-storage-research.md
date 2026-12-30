@@ -1,6 +1,6 @@
 # MongoDB, GCP databases and object storage
 
-Research date: 2026-10-28. Status: evaluation, not an approved migration. Findings combine inspected local source with provider documentation. No production database, cloud account, workload or bill was inspected.
+Initial research on 2026-10-28. Updated after a synthetic Firestore test on 2026-12-30. Atlas remains the API database.
 
 ## Recommendation
 
@@ -45,11 +45,27 @@ Provider references: [Atlas](https://www.mongodb.com/docs/atlas/reference/cloud-
 
 Outside Google-managed services, [Supabase](https://supabase.com/docs/guides/database/overview) and [Neon](https://neon.com/docs/introduction) are PostgreSQL alternatives. Both still require the core MongoDB-to-PostgreSQL rewrite. Evaluate their surrounding auth/storage products separately from the existing backend, and confirm region, networking, recovery and plan limits.
 
+## Live Firestore compatibility test, 2026-12-30
+
+The developer account connected to the named Enterprise database in eur3 through Mongoose 9.13.5 with its MongoDB driver 7.9.1. The initial OIDC callback attempt failed the driver host check. The retry allowed only the exact database DNS name through the driver option `authMechanismProperties.ALLOWED_HOSTS`, used a short-lived access token in memory and set TLS, `loadBalanced=true` and `retryWrites=false`. See [Google connection options](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/connect). This did not test the Cloud Run runtime identity.
+
+The database reported zero collections at the start. A uniquely named temporary collection held synthetic data only. Ping, insertion, a simple self-lookup and aborting a transaction passed. Each of the following index requests returned MongoDB error 2, `Partial indexes are not supported`.
+
+| Code path | Constraint that must survive migration |
+| --- | --- |
+| `backend/src/models/systemconfig.model.ts` | At most one active configuration, with any number of inactive configurations |
+| `backend/src/models/invoice.model.ts` | At most one invoice per hospital and string billing period, while allowing legacy invoices without periods |
+| `backend/src/config/db.ts` in `ensureChallengeAuditRetention` | At most one pending MFA challenge per administrator, with completed challenge history retained |
+
+The drop command exceeded the 12-second socket timeout. A fresh connection then listed zero matching probe collections. No Atlas data was read or copied by the probe. No production database secret changed.
+
+Before routing traffic, prove equivalent uniqueness under concurrent writes, lifecycle changes and transaction rollback. Test the actual aggregation pipelines, TTL behavior, outbox recovery, runtime identity, migration rehearsal, count reconciliation and rollback with synthetic fixtures. A successful ping alone cannot establish application compatibility.
+
 ## Firestore compatibility findings
 
-Google lists Mongoose and Node drivers 5.x/6.x in its [supported tools and drivers](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/supported-data-types-drivers). The installed tree has Mongoose 8.24.4 using driver 6.20.0, plus a direct driver 7.6.0 dependency. The latter is outside the listed versions. No direct driver import was found under `backend/src` in the scoped search. This is local dependency evidence, not production inventory or tested compatibility.
+Google lists Mongoose and Node drivers 5.x/6.x in its [supported tools and drivers](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/supported-data-types-drivers). The October inspection found Mongoose 8.24.4 using driver 6.20.0, plus a direct driver 7.6.0 dependency. The latter is outside the listed versions. No direct driver import was found under `backend/src` in the scoped search. This is local dependency evidence, not production inventory or tested compatibility.
 
-The [7.0 feature matrix](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/supported-features-70) and [8.0 matrix](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/supported-features-80) list unique, sparse and TTL indexes as supported, and partial indexes as unsupported. VitaLink uses partial uniqueness for active SystemConfig documents and hospital/billing-period invoices. Removing these indexes would remove concurrency protection. Possible replacements include uniquely keyed active-config records and invoice-period claim records, committed transactionally. These designs are proposed and untested.
+The [7.0 feature matrix](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/supported-features-70) and [8.0 matrix](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/supported-features-80) list unique, sparse and TTL indexes as supported, and partial indexes as unsupported. VitaLink uses partial uniqueness for active SystemConfig documents, hospital/billing-period invoices and pending MFA challenges. Removing these indexes would remove concurrency protection. Possible replacements include uniquely keyed active-config records and invoice-period claim records, committed transactionally. These designs are proposed and untested.
 
 [Behavior differences](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/behavior-differences) include disabled retryable writes, different errors, explicit multikey index configuration and different default indexing. Connection settings require `retryWrites=false`. Transactions are supported, but conflict/retry behavior, duplicate-key handling, `_id` sorting and pagination need integration tests.
 

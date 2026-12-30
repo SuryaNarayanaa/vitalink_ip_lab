@@ -1,6 +1,6 @@
 # VitaLink GCP deployment manual
 
-Version 1.0 | 22 October 2026 | Repository baseline 1f50c69
+Updated 30 December 2026. See the [rollout log](gcp-setup-and-troubleshooting-log.md) for verified revisions.
 
 This manual is for the operator who deploys and maintains the VitaLink Express backend on Google Cloud Run and connects it to the Flutter web application. Follow the sections in order for a first deployment. For an existing service, begin with the release and rollback procedure after confirming its configuration.
 
@@ -11,7 +11,7 @@ The deployment has a Cloud Run API, a separately built Flutter frontend, and ext
 | Component | Location and responsibility |
 | --- | --- |
 | Backend API | Cloud Run container built from backend/Dockerfile, optionally paired with `cloud-run-gmp-sidecar:1.2.0` (`deploy/gcp/release.sh`) |
-| Web application | Existing Vercel project vitalinkwebapp or `deploy/gcp/build-web.sh`; API origin compiled into Flutter |
+| Web application | Cloud Run via `deploy/web/cloudbuild.yaml` with the API origin compiled into Flutter, or Vercel with the existing Render rewrite |
 | Database | MongoDB Atlas or another approved MongoDB deployment |
 | Shared coordination | Redis reachable from Cloud Run for queues and shared security state |
 | Clinical files | Private Google Cloud Storage bucket (`GCS_BUCKET`, Workload Identity / `signBlob`) or legacy Filebase S3 (`S3_BUCKET_NAME`) |
@@ -20,7 +20,7 @@ The deployment has a Cloud Run API, a separately built Flutter frontend, and ext
 | Secrets | Google Secret Manager, pinned by version in `deploy/gcp/secrets.txt` and injected into Cloud Run |
 | Observability | Cloud Logging plus optional loopback Prometheus (`METRICS_ENABLED=true`) scraped by Managed Prometheus sidecar; Grafana template in `deploy/gcp/grafana.json` |
 
-The API address recorded in the existing runbook is https://vitalink-ip-lab-98286338620.europe-west1.run.app and the web address is https://vitalinkwebapp.vercel.app. Confirm both in the provider dashboards before using them. These are recorded targets, not a fresh live-health observation for this manual. The service region in that API address is europe-west1; confirm the project ID and service name in Cloud Run rather than deriving them from the hostname.
+The GCP deployment uses `vitalink-api` and `vitalink-web` in europe-west1. Resolve their origins from Cloud Run service metadata for the target project. The existing Vercel application uses its own Render rewrite.
 
 ### How to use this manual
 
@@ -208,7 +208,17 @@ Keep Vercel and Render independent. From the repo root in Cloud Shell, create th
 
 For a new environment, start private. Obtain `status.url` for the web service, append that exact HTTPS origin without a trailing slash to the existing comma-separated `vitalink-CORS_ALLOWED_ORIGINS` value, and pin the returned version in `deploy/gcp/secrets.txt`. Keep prior origins. After verifying the new API revision, enable public invocation on the two services if approved. This is a one-time service setting separate from the image builds.
 
-Check the web root, bootstrap script and main bundle, a preflight for `POST /api/v1/auth/login` from the web origin, denial of an unrelated origin, and rejection of anonymous `GET /api/v1/auth/me`. Confirm the API health endpoints and ingress metrics isolation. To roll back the web app, route traffic to its last healthy revision independently. For a first launch without an earlier revision, restore private invocation if needed.
+Run the following check from the repository root after opening access. It uses no application credentials and submits no login form.
+
+```bash
+project=gen-lang-client-0346067430
+region=europe-west1
+web=$(gcloud run services describe vitalink-web --project="$project" --region="$region" --format='value(status.url)')
+api=$(gcloud run services describe vitalink-api --project="$project" --region="$region" --format='value(status.url)')
+python3 scripts/gcp/verify_web.py "$web" "$api"
+```
+
+The script checks the web root, bootstrap script and main bundle, a preflight for `POST /api/v1/auth/login` from the web origin, denial of an unrelated origin, and rejection of anonymous `GET /api/v1/auth/me`. Confirm the API health endpoints and ingress metrics isolation. To roll back the web app, route traffic to its last healthy revision independently. For a first launch without an earlier revision, restore private invocation if needed.
 
 ### Vercel alternative
 
@@ -321,7 +331,7 @@ Run migrations only when the release requires them. Review the exact script, sup
 
 ### Implementation references
 
-Repository paths at baseline 1f50c69: backend/Dockerfile; backend/.dockerignore; backend/.env.example; backend/src/config/index.ts; backend/src/config/s3-client.ts; backend/src/config/redis.ts; backend/src/server.ts; backend/src/app.ts; backend/src/jobs/dosage.scheduler.ts; frontend/lib/app/routers.dart; frontend/lib/features/admin/admin_dashboard_page.dart; .github/workflows/backend-cd.yml; .github/workflows/deploy_web.yml; docs/environments.md; docs/operations/deployment-runbook.md. The Word edition and this page describe the same procedure.
+Repository paths at baseline 1f50c69: backend/Dockerfile; backend/.dockerignore; backend/.env.example; backend/src/config/index.ts; backend/src/config/s3-client.ts; backend/src/config/redis.ts; backend/src/server.ts; backend/src/app.ts; backend/src/jobs/dosage.scheduler.ts; frontend/lib/app/routers.dart; frontend/lib/features/admin/admin_dashboard_page.dart; .github/workflows/backend-cd.yml; .github/workflows/deploy_web.yml; docs/environments.md; docs/operations/deployment-runbook.md. The original Word edition predates the separate Cloud Run web and Memorystore releases. Use the current procedures on this page.
 
 ### Google Cloud references
 
