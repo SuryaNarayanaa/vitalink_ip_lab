@@ -1,5 +1,9 @@
 # Documentation validation report
 
+## Final Cloud Run release, 2026-12-30
+
+All three Cloud Builds succeeded. `deploy/gcp/verify.sh` passed on the serving API. `python scripts/gcp/verify_web.py` passed for each web origin, 10 HTTP checks per origin. Vercel served a bundle referencing Render and returned JSON from its API index. HTTP checks did not use patient data or sign in to the application. See [verified revisions](../operations/gcp-setup-and-troubleshooting-log.md#phase-9-cors-release-and-public-invocation-2026-12-30).
+
 ## Firestore pilot, 2026-12-30
 
 Mongoose connected to the isolated Firestore database. A synthetic write, lookup and abort passed. All three partial-index examples failed with code 2. A separate metadata check confirmed removal of the temporary collection. See [test details](gcp-database-storage-research.md#live-firestore-compatibility-test-2026-12-30). The API database pin and model inventory did not change.

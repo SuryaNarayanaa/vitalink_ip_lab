@@ -208,6 +208,14 @@ Keep Vercel and Render independent. From the repo root in Cloud Shell, create th
 
 For a new environment, start private. Obtain `status.url` for the web service, append that exact HTTPS origin without a trailing slash to the existing comma-separated `vitalink-CORS_ALLOWED_ORIGINS` value, and pin the returned version in `deploy/gcp/secrets.txt`. Keep prior origins. After verifying the new API revision, enable public invocation on the two services if approved. This is a one-time service setting separate from the image builds.
 
+For the approved public rollout, the following service-scoped grants were applied once. To reverse public access, run the same commands with `remove-iam-policy-binding` instead. See [Cloud Run public invocation](https://docs.cloud.google.com/run/docs/authenticating/public).
+
+```bash
+for service in vitalink-api vitalink-web; do
+  gcloud run services add-iam-policy-binding "$service" --project=gen-lang-client-0346067430 --region=europe-west1 --member=allUsers --role=roles/run.invoker
+done
+```
+
 Run the following check from the repository root after opening access. It uses no application credentials and submits no login form.
 
 ```bash

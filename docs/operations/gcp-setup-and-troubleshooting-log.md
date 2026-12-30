@@ -17,7 +17,7 @@ This operational log records every Google Cloud Platform (GCP) provisioning step
 | Firestore location | `eur3` (Europe multi-region) | Cloud Firestore Enterprise (MongoDB-compatible) |
 | Artifact Registry | `europe-west1-docker.pkg.dev/gen-lang-client-0346067430/vitalink` | Docker repository for backend images |
 | Private GCS bucket | `gs://vitalink-gen-lang-client-0346067430-files` | Uniform access, public-access prevention enforced, soft delete cleared |
-| Cloud Run API service | `vitalink-api` (`https://vitalink-api-5hnsssdjga-ew.a.run.app`) | Revision `vitalink-api-00003-b5x`, 2 containers (`api` + `collector`) |
+| Cloud Run API service | `vitalink-api` (`https://vitalink-api-5hnsssdjga-ew.a.run.app`) | Revision `vitalink-api-00004-pcz`, 2 containers (`api` + `collector`) |
 | Flutter Web | `vitalink-web` ([web origin](https://vitalink-web-5hnsssdjga-ew.a.run.app)) | Revision `vitalink-web-00001-jfj`, trigger `vitalink-web-main` |
 | Cloud Build trigger | `vitalink-main` (`^main$`, `deploy/gcp/cloudbuild.yaml`) | Watches `backend/**,deploy/gcp/**` |
 | Cloud Build SA | `vitalink-build@gen-lang-client-0346067430.iam.gserviceaccount.com` | Separated CI/CD builder identity |
@@ -140,9 +140,26 @@ Commit `2a13dc1` triggered build `1fcfcc89-e047-4141-bb8e-4c3cc7ceee74`. It veri
 
 Cloud Run advertised two web origins. PowerShell treated a JSON array as a nested value, so an exact set comparison rejected CORS version 2 before deployment. Version 3 preserved the four prior origins and added both service URLs. Verified all six entries and disabled the unused v2. Keep v1 for rollback. Always compare each entry, not just the total.
 
+The independent Vercel bundle contained the Render origin and no Cloud Run hostname. The Vercel `/api/v1` rewrite returned HTTP 200 with JSON. No Vercel dashboard or Render settings were changed. The two deployments share source code and select endpoints at build or deployment time.
+
 ### Firestore compatibility check during the web build
 
 The [synthetic Firestore test](../reference/gcp-database-storage-research.md#live-firestore-compatibility-test-2026-12-30) authenticated after configuring the exact OIDC host, verified a join and rollback, and reproduced three unsupported partial indexes. The cleanup request timed out but a fresh connection confirmed the temporary collection was gone. Keep `vitalink-MONGO_URI` at version 1. The Phase 6 connection string is a historical setup output and lacks the load-balancing and retry settings used in the test.
+
+### Phase 9 - CORS release and public invocation (2026-12-30)
+
+Commit `7f930ad` triggered build `1df6d042-05dd-4c44-953f-45f260a8d7fd`. Verified API revision `vitalink-api-00004-pcz` with Redis v2, CORS v3 and MongoDB v1. The Redis startup PONG was logged at 07:14:33 UTC. Checked private health, session rejection, login preflight and metrics isolation. After approval, granted `roles/run.invoker` to `allUsers` separately on the API and web services. The application still checks authentication on protected endpoints. No project-wide role was added.
+
+| Check | Result |
+| --- | --- |
+| API / web traffic | 100% to `vitalink-api-00004-pcz` and 100% to `vitalink-web-00001-jfj` |
+| Web origins | [Service URL](https://vitalink-web-5hnsssdjga-ew.a.run.app) and [regional URL](https://vitalink-web-455291217215.europe-west1.run.app) |
+| Both web origins | Root, bootstrap and main bundle 200, compiled API origin present, Vercel config 404 |
+| API probes | Live and ready 200, metrics 404, session without application credentials 401 |
+| Login preflight | 204 for both web origins with exact allow-origin, 403 for an unrelated origin |
+| Remaining acceptance | Browser sign-in, role-specific workflows, multi-instance coordination and clinical file safety |
+
+Run [the web verification command](gcp-deployment-manual.md#cloud-run-web-service) after future releases. To restore private invocation, remove the service-level public bindings. Rolling back a revision alone does not revert IAM.
 
 ### Windows operator notes
 
@@ -165,10 +182,10 @@ Use a new terminal after installing the SDK. Run `gcloud.cmd auth list` and conf
 
 ### Completed and verified
 
-- `vitalink-api` Cloud Run service live at `https://vitalink-api-5hnsssdjga-ew.a.run.app` (revision `vitalink-api-00003-b5x`) with `vitalink-runtime` SA, 9 pinned Secret Manager secrets, private GCS bucket (`softDeletePolicy = 0`), and loopback Managed Prometheus sidecar (`deploy/gcp/verify.sh` passed).
+- `vitalink-api` Cloud Run service live at `https://vitalink-api-5hnsssdjga-ew.a.run.app` (revision `vitalink-api-00004-pcz`) with `vitalink-runtime` SA, 9 pinned Secret Manager secrets, private GCS bucket (`softDeletePolicy = 0`), and loopback Managed Prometheus sidecar (`deploy/gcp/verify.sh` passed).
 - Automated GitHub → Cloud Build → Artifact Registry → Cloud Run CI/CD trigger `vitalink-main` active on `main`.
 - Cloud Firestore Enterprise (MongoDB-compatible) database `vitalink` created in `eur3` with IAM bound for `vitalink-runtime` and `$DEPLOYER_EMAIL`.
-- Zero-privilege `vitalink-web` service account created and bound to `$DEPLOYER_EMAIL` and `vitalink-build`.
+- Flutter Web revision `vitalink-web-00001-jfj` serves the GCP build using the dedicated web service account.
 - VPC egress (`roles/compute.networkUser`) and Redis inspection (`roles/redis.viewer`) IAM roles granted.
 - Memorystore for Redis (`vitalink-redis`, `europe-west1`, Basic 1 GiB, Redis 7.2, `DIRECT_PEERING`) verified **`READY`** at `redis://<private-host>:6379`.
 
@@ -176,8 +193,8 @@ Use a new terminal after installing the SDK. Run `gcloud.cmd auth list` and conf
 
 1. **Exercise Redis coordination** across multiple API instances with synthetic data. Startup connectivity is verified.
 2. **Evaluate and cut over to Cloud Firestore Enterprise:** resolve three rejected partial indexes (`SystemConfig`, `Invoice`, pending admin MFA challenges — see [GCP database and storage research](../reference/gcp-database-storage-research.md)) in isolation before switching `vitalink-MONGO_URI` from Atlas to the `MONGODB-OIDC` URI.
-3. **Verify the public web release** after the CORS deployment with `scripts/gcp/verify_web.py`.
-4. **Production readiness & observability tuning:** approve public ingress on `vitalink-api` (or gateway), evaluate `--min-instances=1` to eliminate cold-start latency and keep background schedulers warm, configure an HTTPS malware scanner so `MALWARE_SCAN_ENABLED=true` can be re-enabled, and host Grafana with `deploy/gcp/grafana.json`.
+3. **Check signed-in workflows** using approved test accounts. Anonymous access and browser preflight checks passed.
+4. **Production readiness & observability tuning:** evaluate `--min-instances=1` to eliminate cold-start latency and keep background schedulers warm, configure an HTTPS malware scanner so `MALWARE_SCAN_ENABLED=true` can be re-enabled, and host Grafana with `deploy/gcp/grafana.json`.
 
 ## Reusable developer verification commands
 

@@ -26,6 +26,8 @@ curl -fsS https://<api-host>/health/live
 curl -fsS https://<api-host>/health/ready
 ```
 
+The Secret Manager release of `vitalink-api` sets `REDIS_REQUIRED_ON_STARTUP=true` and uses private Direct VPC egress. The API waits for a Redis PONG before opening its HTTP listener. Other deployments can leave the variable unset. This startup check does not change the readiness response or guarantee later Redis availability.
+
 `/health/live` only confirms that the HTTP process is running. `/health/ready` also checks MongoDB, Firebase initialization, the notification worker, and the required UAT/production configuration.
 
 ### Flutter app
@@ -34,7 +36,7 @@ The Flutter app reads two compile-time values. They must be supplied to every `f
 
 | Define | Meaning | Source default |
 | --- | --- | --- |
-| `API_BASE_URL` | Backend origin, without a trailing slash | `https://vitalink-uimf.onrender.com` |
+| `API_BASE_URL` | Backend origin, without a trailing slash | Empty on web (same origin), `https://vitalink-uimf.onrender.com` elsewhere |
 | `API_PATH_PREFIX` | Versioned API prefix, with a leading slash | `/api/v1` |
 
 Example:
@@ -55,7 +57,7 @@ flutter build web --release \
   --dart-define=API_PATH_PREFIX=/api/v1
 ```
 
-The hosting proxy must then forward `/api/v1/*` to the backend.
+The hosting proxy must then forward `/api/v1/*` to the backend. Vercel rewrites these requests to Render. The [Cloud Run web build](operations/gcp-deployment-manual.md#cloud-run-web-service) instead resolves and compiles the separate Google Cloud API origin from service metadata.
 
 ## Environment profiles
 

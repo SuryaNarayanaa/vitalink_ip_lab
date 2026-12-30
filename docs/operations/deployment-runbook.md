@@ -2,7 +2,7 @@
 
 This runbook describes the checked-in EC2/Docker path. It does not assert that EC2 is the current hosted production path.
 
-For the Cloud Run backend and its Vercel frontend connection, use the [GCP deployment manual](gcp-deployment-manual.md).
+For the independent Cloud Run backend and Flutter web deployment, use the [GCP deployment manual](gcp-deployment-manual.md).
 
 For one backend instance and a Redis container using hosted MongoDB Atlas, follow the [backend Docker runbook](backend-docker-runbook.md).
 
@@ -26,13 +26,15 @@ Install command, matching the Flutter version in `frontend-ci.yml`:
 git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git /tmp/vitalink-flutter && /tmp/vitalink-flutter/bin/flutter pub get
 ```
 
-Build command:
+Build command for Vercel with the checked-in Render rewrite:
 
 ```bash
-/tmp/vitalink-flutter/bin/flutter build web --release --dart-define=API_BASE_URL=https://vitalink-ip-lab-98286338620.europe-west1.run.app --dart-define=API_PATH_PREFIX=/api/v1
+/tmp/vitalink-flutter/bin/flutter build web --release --dart-define=API_BASE_URL= --dart-define=API_PATH_PREFIX=/api/v1
 ```
 
-The API origin is compiled into Flutter. Dashboard environment variables alone do not change it. Update the build command and redeploy to change origins. The checked-in `/api/*` rewrite still targets Render; the explicit Cloud Run origin sends application API calls directly to Cloud Run. Verify backend CORS for each intended frontend origin, particularly Preview URLs.
+The older 2026-10-21 build command explicitly compiled a different Cloud Run origin. For parallel deployments, use an empty API origin on Vercel so `/api/*` is rewritten to Render. Only the separate `deploy/web/cloudbuild.yaml` release compiles the current Cloud Run origin. See [ADR-0022](../decisions/0022-cloud-run-flutter-web.md).
+
+On 2026-12-30 the public Vercel main bundle contained the Render URL and no Cloud Run URL. Its `/api/v1` returned JSON with HTTP 200. These checks establish the deployed bundle and route response. They do not establish the current dashboard command or prove a signed-in workflow.
 
 These settings live in Vercel rather than a new GitHub Actions workflow. Builds use the pushed repository state, excluding uncommitted local edits. Verify the deployment's Git SHA, build logs, Ready status, assets, and an authenticated workflow after a push. See [ADR-0014](../decisions/0014-vercel-github-web-deployments.md) and [remaining verification](../reference/open-questions.md#vercel-github-deployment-verification-2026-10-21).
 

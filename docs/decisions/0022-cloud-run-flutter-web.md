@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted on 2026-12-30. Live verification is recorded in the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md).
+Accepted on 2026-12-30. Supersedes only the Vercel API-origin choice in [ADR-0014](0014-vercel-github-web-deployments.md). Live verification is recorded in the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md).
 
 ## Context
 
