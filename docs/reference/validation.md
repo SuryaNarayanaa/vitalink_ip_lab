@@ -1,4 +1,12 @@
 # Documentation validation report
+## GCP setup and troubleshooting log, 2026-12-30
+
+Added [`docs/operations/gcp-setup-and-troubleshooting-log.md`](../operations/gcp-setup-and-troubleshooting-log.md), registered it in `mkdocs.yml`, and updated [`docs/reference/open-questions.md`](open-questions.md#gcp-cloud-run-gcs-and-managed-prometheus-rollout-verification-2026-12-12) to capture the complete GCP rollout history (2026-12-12 through 2026-12-30), live resource inventory, and all 8 setup/CI/CD/VPC errors and resolutions across both GCP threads.
+
+- `python scripts/docs/validate_docs.py` passed (local links, API operations, model markers, OpenAPI parity, workflow YAML).
+- `mkdocs build --strict` passed.
+- `git diff --check` passed. No OpenAPI, schema, Mermaid, or Structurizr inputs changed.
+
 ## Patient and doctor P0/P1 UX workflows, 2026-12-20
 
 Implemented all six P0 and P1 UX improvements across the backend and Flutter portals:

@@ -25,5 +25,6 @@ These records use MADR headings. They document important decisions already embod
 | [0018](0018-private-android-downloads.md) | Accepted | Private Android test releases |
 | [0019](0019-android-push.md) | Accepted | Push-triggered private Android builds |
 | [0020](0020-patient-and-doctor-localization.md) | Accepted for local implementation | Patient and doctor localization in English and five Indian languages |
+| [0021](0021-cloud-run-memorystore.md) | Accepted | Direct VPC egress and a Redis startup check on Cloud Run |
 
 Future architecture changes should add a new decision or explicitly supersede an existing record. Historical accepted records should not be rewritten to imply a decision was never made.

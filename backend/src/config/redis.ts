@@ -1,4 +1,5 @@
 import Redis from 'ioredis'
+import { setTimeout as delay } from 'node:timers/promises'
 import { config } from '@alias/config'
 import logger from '@alias/utils/logger'
 
@@ -33,6 +34,39 @@ function parseRedisUrl(url: string): {
 
 export function isRedisConfigured(): boolean {
   return Boolean(config.redisUrl?.trim())
+}
+
+// Direct VPC egress can take over a minute to become usable on cold starts.
+// Keep retries inside the Cloud Run startup probe budget and out of request paths.
+export async function checkRedisStartup(): Promise<void> {
+  if (process.env.REDIS_REQUIRED_ON_STARTUP !== 'true') return
+  if (!isRedisConfigured()) throw new Error('REDIS_URL is required at startup')
+
+  const probe = new Redis({
+    ...parseRedisUrl(config.redisUrl.trim()),
+    lazyConnect: true,
+    connectTimeout: 2000,
+    commandTimeout: 2000,
+    retryStrategy: () => null,
+    enableReadyCheck: false,
+  })
+  // Handle connection errors through the awaited commands without logging the URI.
+  probe.on('error', () => {})
+  for (let attempt = 1; attempt <= 24; attempt++) {
+    try {
+      await probe.connect()
+      if (await probe.ping() === 'PONG') {
+        logger.info('redis.startup_ping_passed', { attempt })
+        return
+      }
+    } catch {
+      // Retry transient connection failures before opening the HTTP listener.
+    } finally {
+      probe.disconnect()
+    }
+    if (attempt < 24) await delay(2000)
+  }
+  throw new Error('Redis startup PING failed')
 }
 
 /**

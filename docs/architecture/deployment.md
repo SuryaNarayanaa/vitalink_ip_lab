@@ -36,12 +36,13 @@ flowchart LR
     CloudRun --> CloudRunPod
     API --> GCS["Private GCS bucket<br/>GCS_BUCKET"]
     API --> Secrets["Secret Manager<br/>pinned versions"]
-    API --> External["MongoDB, Redis, Twilio, scanner"]
+    API -->|Direct VPC egress| RedisGCP["Memorystore for Redis"]
+    API --> External["MongoDB, Twilio, optional scanner"]
     Sidecar --> GMP["Cloud Monitoring<br/>Managed Prometheus"]
     Grafana["Grafana dashboard<br/>deploy/gcp/grafana.json"] -. "queries" .-> GMP
 ```
 
-These scripts are checked in and locally validated, but live execution in GCP, soft-delete review, secret provisioning, and hosted Managed Prometheus/Grafana verification remain pending. See the [GCP deployment manual](../operations/gcp-deployment-manual.md) and [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md).
+The Secret Manager release uses the regional default subnet for private ranges and requires a Redis PONG before starting the API. Render and standalone Docker keep their existing Redis settings. See [ADR-0021](../decisions/0021-cloud-run-memorystore.md), the [GCP deployment manual](../operations/gcp-deployment-manual.md) and the [rollout log](../operations/gcp-setup-and-troubleshooting-log.md) for deployment evidence.
 
 ## Checked-in EC2/Docker design
 

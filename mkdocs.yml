@@ -103,6 +103,7 @@ nav:
       - Monitoring and logging: operations/monitoring-and-logging.md
       - Deployment runbook: operations/deployment-runbook.md
       - GCP deployment manual: operations/gcp-deployment-manual.md
+      - GCP setup and troubleshooting log: operations/gcp-setup-and-troubleshooting-log.md
       - GCP Docker image tutorial: operations/gcp-docker-image-tutorial.md
       - Rollback runbook: operations/rollback-runbook.md
       - Incident runbook: operations/incident-runbook.md
@@ -128,6 +129,7 @@ nav:
       - "ADR-0018: Private Android test releases": decisions/0018-private-android-downloads.md
       - "ADR-0019: Push-triggered Android builds": decisions/0019-android-push.md
       - "ADR-0020: Patient and doctor localization": decisions/0020-patient-and-doctor-localization.md
+      - "ADR-0021: Cloud Run and Memorystore": decisions/0021-cloud-run-memorystore.md
   - Reference:
       - GCP database and storage research: reference/gcp-database-storage-research.md
       - Environments: environments.md

@@ -102,12 +102,37 @@ Preserve the existing TOTP encryption key during routine deployments. Replacing 
 The repository includes project-scoped CI/CD scripts for Cloud Build, Artifact Registry, Cloud Run with the Managed Prometheus sidecar, and verification (see [ADR-0017](../decisions/0017-gcp-cloud-run-gcs-and-prometheus-sidecar.md)):
 
 1. **Hardened CI/CD mode (default):**
-   - After the project owner creates the `vitalink` Artifact Registry repo, clears GCS soft delete, creates `vitalink-build` and `vitalink-runtime`, enables `iamcredentials.googleapis.com`, and grants the developer `roles/secretmanager.admin`, `roles/cloudbuild.connectionAdmin`, `roles/run.admin`, and bucket admin on `gs://vitalink-<project>-files`, create version `1` of each secret listed in `deploy/gcp/secrets.txt` (`vitalink-<KEY>`) and grant `roles/secretmanager.secretAccessor` to `vitalink-runtime` on each secret.
+   - After the project owner creates the `vitalink` Artifact Registry repo, clears GCS soft delete, creates `vitalink-build` and `vitalink-runtime`, enables `iamcredentials.googleapis.com`, and grants the developer `roles/secretmanager.admin`, `roles/cloudbuild.connectionAdmin`, `roles/run.admin`, and bucket admin on `gs://vitalink-<project>-files`, create and verify the exact version of each secret pinned in `deploy/gcp/secrets.txt` (`vitalink-<KEY>`) and grant `roles/secretmanager.secretAccessor` to `vitalink-runtime` on each secret.
    - Connect `SuryaNarayanaa/vitalink_ip_lab` in Cloud Build Console (`europe-west1`) and create the `vitalink-main` trigger (via Console or `deploy/gcp/trigger.sh`, which defaults to `vitalink-build`) executing `deploy/gcp/cloudbuild.yaml` and `deploy/gcp/release.sh` (which defaults to `vitalink-runtime`, `check_bucket.py`, and pinned Secret Manager secrets).
 2. **Fallback non-Secret-Manager mode (optional):**
    - If Secret Manager or separated identities are not provisioned in another environment, override `USE_SECRET_MANAGER=false`, `RUNTIME_SA`, and `BUILD_SA` so `release.sh` preserves Cloud Run environment variables via `--update-env-vars`.
 3. **Release verification:** run `deploy/gcp/verify.sh` to validate the runtime service account, `api` + `collector` containers, authenticated `/health/live` and `/health/ready`, and confirm `/metrics` returns `404` on ingress.
 4. **Frontend build and Grafana:** after approving public API ingress (or gateway) and CORS origins, run `deploy/gcp/build-web.sh <cloud-run-origin>` and import `deploy/gcp/grafana.json` into Grafana backed by Cloud Monitoring Managed Prometheus.
+
+### Memorystore cutover and rollback
+
+Run from the repository root in Cloud Shell. Check the service's current traffic and retain its revision name for rollback. Confirm the instance is READY on the correct network and that the regional subnet exists. Confirm that the deployer and build account can use it.
+
+```bash
+project=gen-lang-client-0346067430
+region=europe-west1
+gcloud run services describe vitalink-api --project="$project" --region="$region" --format='yaml(status.traffic)'
+gcloud redis instances describe vitalink-redis --project="$project" --region="$region" --format='yaml(state,authorizedNetwork,connectMode,transitEncryptionMode,authEnabled,port)'
+gcloud compute networks subnets describe default --region="$region" --project="$project" --format='value(ipCidrRange)'
+gcloud secrets versions list vitalink-REDIS_URL --project="$project" --format='table(name.basename(),state)'
+```
+
+For the existing instance the endpoint has already been saved as version 2. Only when rotating an endpoint, use `printf %s "$REDIS_URL" | gcloud secrets versions add vitalink-REDIS_URL --data-file=- --project="$project"` with the verified URI. Pin the returned number in `deploy/gcp/secrets.txt`. Keep the previous version enabled. Coordinate a quiet window and check pending jobs. Redis counters, locks, tickets and pub/sub are independent during revision overlap. Reconnect streams and reconcile pending deliveries against the MongoDB outbox.
+
+The Secret Manager release sets `--network=default --subnet=default --vpc-egress=private-ranges-only` before the container options. With `REDIS_REQUIRED_ON_STARTUP=true`, the API retries up to 24 times with two seconds between attempts. The HTTP listener opens only after PONG and database startup. Without this flag, Redis remains optional at startup. The ongoing HTTP readiness payload is unchanged.
+
+```bash
+bash deploy/gcp/verify.sh
+revision=$(gcloud run services describe vitalink-api --project="$project" --region="$region" --format='value(status.latestReadyRevisionName)')
+gcloud logging read "resource.type=cloud_run_revision AND resource.labels.revision_name=$revision AND textPayload:redis.startup_ping_passed" --project="$project" --limit=1 --format='value(timestamp)'
+```
+
+If verification fails, send all traffic to the recorded healthy revision with `gcloud run services update-traffic vitalink-api --project="$project" --region="$region" --to-revisions="$previous_revision=100"`. Recheck the original health probes. This pins traffic until restored with `--to-latest` after a corrected deployment. Revert the bad pin in source before the next release. Never delete Redis or flush queues as a rollback step.
 
 ### Equivalent local build for diagnosis
 

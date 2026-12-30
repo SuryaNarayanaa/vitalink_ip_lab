@@ -5,7 +5,7 @@ import connectDB from "./config/db";
 import mongoose from "mongoose";
 import { Server } from "http";
 import logger from './utils/logger'
-import '@alias/jobs/dosage.scheduler'  
+import { checkRedisStartup } from '@alias/config/redis'
 import { initializeFirebaseMessaging } from '@alias/config/firebase.config'
 import { startNotificationDeliveryWorker, stopNotificationDeliveryWorker } from '@alias/jobs/notification-delivery.worker'
 import { startNotificationDeliveryRecovery, stopNotificationDeliveryRecovery } from '@alias/jobs/notification-delivery.recovery'
@@ -58,8 +58,10 @@ async function startServer() {
   const PORT = config.port;
 
   try {
+    await checkRedisStartup()
     initializeFirebaseMessaging()
     await connectDB();
+    await import('@alias/jobs/dosage.scheduler')
     startNotificationDeliveryWorker()
     startNotificationDeliveryRecovery()
     if (process.env.METRICS_ENABLED === 'true') {
