@@ -17,14 +17,14 @@ This operational log records every Google Cloud Platform (GCP) provisioning step
 | Firestore location | `eur3` (Europe multi-region) | Cloud Firestore Enterprise (MongoDB-compatible) |
 | Artifact Registry | `europe-west1-docker.pkg.dev/gen-lang-client-0346067430/vitalink` | Docker repository for backend images |
 | Private GCS bucket | `gs://vitalink-gen-lang-client-0346067430-files` | Uniform access, public-access prevention enforced, soft delete cleared |
-| Cloud Run API service | `vitalink-api` (`https://vitalink-api-5hnsssdjga-ew.a.run.app`) | Revision `vitalink-api-00004-pcz`, 2 containers (`api` + `collector`) |
+| Cloud Run API service | `vitalink-api` (`https://vitalink-api-5hnsssdjga-ew.a.run.app`) | Revision `vitalink-api-00005-7jf`, 2 containers (`api` + `collector`), Firestore v2 + Redis v2 |
 | Flutter Web | `vitalink-web` ([web origin](https://vitalink-web-5hnsssdjga-ew.a.run.app)) | Revision `vitalink-web-00001-jfj`, trigger `vitalink-web-main` |
 | Cloud Build trigger | `vitalink-main` (`^main$`, `deploy/gcp/cloudbuild.yaml`) | Watches `backend/**,deploy/gcp/**` |
 | Cloud Build SA | `vitalink-build@gen-lang-client-0346067430.iam.gserviceaccount.com` | Separated CI/CD builder identity |
 | Cloud Run API SA | `vitalink-runtime@gen-lang-client-0346067430.iam.gserviceaccount.com` | Separated least-privilege backend runtime identity |
 | Flutter Web SA | `vitalink-web@gen-lang-client-0346067430.iam.gserviceaccount.com` | Zero-privilege identity for Flutter Web Cloud Run service |
 | Grafana reader SA | `vitalink-grafana-reader@gen-lang-client-0346067430.iam.gserviceaccount.com` | Keyless `roles/monitoring.viewer` identity |
-| Firestore Enterprise DB | `vitalink` (UID `ea5ffc41-7c00-4a96-b8bf-6db9f70020b7`) | `MONGODB-OIDC` passwordless auth; not yet wired into live `vitalink-api` |
+| Firestore Enterprise DB | `vitalink` (UID `ea5ffc41-7c00-4a96-b8bf-6db9f70020b7`) | `MONGODB-OIDC` passwordless auth; live on `vitalink-api-00005-7jf` (`vitalink-MONGO_URI` v2) |
 | Memorystore Redis | `vitalink-redis` (`europe-west1`, Basic 1 GiB, Redis 7.2, `DIRECT_PEERING`) | **READY** at `redis://<private-host>:6379`; API v2 Redis pin verified |
 
 ## Chronological rollout log
@@ -175,6 +175,9 @@ The operator chose an independent synthetic dataset. No Atlas data or accounts w
 4. The first race fixture omitted mandatory MFA attempt and version fields. Corrected the fixture and reran all three races. Each produced exactly one winner. Verified deactivation, invoice upserts, missing periods, separate tenants, MFA consumption, re-opening, locking and cancellation. Verified cleanup of the test IDs.
 5. Seeded one hospital, three profiles and users, administrator policies and configuration in one transaction. Kept the random credentials outside the repository. Exercised the API against Firestore locally with both non-admin accounts. Login, session checks, doctor profile, assigned roster, patient home, token refresh, stale-token rejection and logout passed.
 6. Created and byte-checked `vitalink-MONGO_URI` version 2. Retained version 1 and revision `vitalink-api-00004-pcz` for rollback. Restoring that revision reconnects the old dataset, so coordinate any rollback and do not split database traffic.
+7. Commit `2be3503` triggered Cloud Build `85ca53d1-d879-4c01-a1ea-67bb14dd5e01` (`vitalink-main`, finished `SUCCESS` at `2026-12-30T07:44:13Z`), deploying revision `vitalink-api-00005-7jf` with 100% traffic, `vitalink-runtime` SA, `api` + `collector` containers, Direct VPC egress (`private-ranges-only` on `default`/`default`), `vitalink-MONGO_URI` v2, `vitalink-REDIS_URL` v2, and `vitalink-CORS_ALLOWED_ORIGINS` v3.
+8. Verified `vitalink-api-00005-7jf` startup logs at `07:44:02Z`: `redis.startup_ping_passed {"attempt":1}`, `firestore.indexes_verified`, `MongoDB Connected: ea5ffc41-7c00-4a96-b8bf-6db9f70020b7.eur3.firestore.goog`, scheduler and notification worker start, `/health/ready` startup probe success (`07:44:07Z`), and `run-gmp-sidecar` 1.2.0 ready (`07:44:09Z`). Observed non-fatal BullMQ warning `Eviction policy is volatile-lru. It should be "noeviction"` on Memorystore Redis (recorded for future Redis policy tuning).
+9. Verified live HTTP endpoints: `GET /health/ready` returned HTTP 200 (`database.connected=true`, `notification_worker.started=true`, `configuration.ready=true`), `python scripts/gcp/verify_web.py` passed all 10 checks on both Cloud Run web origins, `node scripts/gcp/firestore-smoke.cjs <local-demo-file> --live` passed all 17 authenticated `DEMODOCTOR` and `DEMOPATIENT` requests (login, profile, assigned roster, patient home, token refresh, stale-token 401, logout, post-logout 401) against `https://vitalink-api-5hnsssdjga-ew.a.run.app`, and `https://vitalinkwebapp.vercel.app/api/v1` remained HTTP 200.
 
 ## Errors encountered and resolutions
 
@@ -193,19 +196,19 @@ The operator chose an independent synthetic dataset. No Atlas data or accounts w
 
 ### Completed and verified
 
-- `vitalink-api` Cloud Run service live at `https://vitalink-api-5hnsssdjga-ew.a.run.app` (revision `vitalink-api-00004-pcz`) with `vitalink-runtime` SA, 9 pinned Secret Manager secrets, private GCS bucket (`softDeletePolicy = 0`), and loopback Managed Prometheus sidecar (`deploy/gcp/verify.sh` passed).
-- Automated GitHub → Cloud Build → Artifact Registry → Cloud Run CI/CD trigger `vitalink-main` active on `main`.
-- Cloud Firestore Enterprise (MongoDB-compatible) database `vitalink` created in `eur3` with IAM bound for `vitalink-runtime` and `$DEPLOYER_EMAIL`.
-- Flutter Web revision `vitalink-web-00001-jfj` serves the GCP build using the dedicated web service account.
+- `vitalink-api` Cloud Run service live at `https://vitalink-api-5hnsssdjga-ew.a.run.app` (revision `vitalink-api-00005-7jf`) with `vitalink-runtime` SA, 9 pinned Secret Manager secrets (`MONGO_URI` v2 Firestore, `REDIS_URL` v2 Memorystore, `CORS_ALLOWED_ORIGINS` v3), Direct VPC egress (`default`/`default`, `private-ranges-only`), private GCS bucket (`softDeletePolicy = 0`), and loopback Managed Prometheus sidecar.
+- Automated GitHub → Cloud Build → Artifact Registry → Cloud Run CI/CD triggers `vitalink-main` and `vitalink-web-main` active on `main`.
+- Cloud Firestore Enterprise (MongoDB-compatible) database `vitalink` live in `eur3` with 71 verified indexes, `firestore.indexes_verified` startup check, and live `DEMODOCTOR` / `DEMOPATIENT` API smoke checks passed (`scripts/gcp/firestore-smoke.cjs --live`).
+- Flutter Web revision `vitalink-web-00001-jfj` serves the GCP build using the dedicated `vitalink-web` service account; both Cloud Run web origins passed all 10 `scripts/gcp/verify_web.py` checks against `vitalink-api-00005-7jf`.
+- Parallel Vercel + Render deployment preserved on the same `main` branch (`https://vitalinkwebapp.vercel.app/api/v1` returned HTTP 200).
 - VPC egress (`roles/compute.networkUser`) and Redis inspection (`roles/redis.viewer`) IAM roles granted.
-- Memorystore for Redis (`vitalink-redis`, `europe-west1`, Basic 1 GiB, Redis 7.2, `DIRECT_PEERING`) verified **`READY`** at `redis://<private-host>:6379`.
+- Memorystore for Redis (`vitalink-redis`, `europe-west1`, Basic 1 GiB, Redis 7.2, `DIRECT_PEERING`) verified **`READY`** and live (`redis.startup_ping_passed` on `vitalink-api-00005-7jf`).
 
 ### Pending verification or implementation
 
-1. **Exercise Redis coordination** across multiple API instances with synthetic data. Startup connectivity is verified.
-2. **Verify the demo cutover** on the serving revision and check the authenticated doctor and patient workflows.
-3. **Check signed-in workflows** using approved test accounts. Anonymous access and browser preflight checks passed.
-4. **Production readiness & observability tuning:** evaluate `--min-instances=1` to eliminate cold-start latency and keep background schedulers warm, configure an HTTPS malware scanner so `MALWARE_SCAN_ENABLED=true` can be re-enabled, and host Grafana with `deploy/gcp/grafana.json`.
+1. **Exercise Redis coordination and tune eviction policy:** test multi-instance coordination with synthetic data and review changing Memorystore `maxmemory-policy` from `volatile-lru` to `noeviction` for BullMQ queues.
+2. **Check signed-in browser and admin workflows:** verify interactive Flutter Web rendering and role workflows (including `DEMOADMIN` authenticator enrollment and password change) in a browser session.
+3. **Production readiness & observability tuning:** evaluate `--min-instances=1` to eliminate cold-start latency and keep background schedulers warm, configure an HTTPS malware scanner so `MALWARE_SCAN_ENABLED=true` can be re-enabled, verify live GCS signed upload/download/purge acceptance, and host Grafana with `deploy/gcp/grafana.json`.
 
 ## Reusable developer verification commands
 
